@@ -111,7 +111,7 @@ function bookingRow(booking, trip, full) {
   ${booking.notes ? `<p class="notes">${e(booking.notes)}</p>` : ''}
   ${full && booking.cost != null ? `<p class="amount">${money(trip, bookingShare(booking))}${wholeSharePercent(booking) !== 100 ? ` <span class="muted">${t('yourShare')} · ${shareText(booking)} · ${t('bookingTotal')} ${money(trip, booking.cost)}</span>` : ''}</p>` : ''}
   <div class="item-actions">${booking.files.map(file => `<button type="button" data-action="file" data-id="${e(file.id)}" class="ticket-button"><span aria-hidden="true">▤</span> ${t('openFile')}<small>${e(file.name)}</small></button>`).join('')}
-  ${full ? button(status === 'booked' ? 'markTodo' : 'markBooked', 'toggle', booking.id) + button('edit', 'booking', booking.id, 'quiet') : ''}</div></article>`;
+  ${full ? button(status === 'booked' ? 'markTodo' : 'markBooked', 'toggle', booking.id) + button('edit', 'booking', booking.id, 'quiet') + button('remove', 'delete-booking', booking.id, 'quiet danger') : ''}</div></article>`;
 }
 
 function bookings(trip) {
@@ -446,7 +446,7 @@ function editBooking(trip, bookingId) {
       const records = booking ? trip.bookings.map(old => old.id === item.id ? item : old) : [...trip.bookings, item];
       await persist({ ...trip, bookings: records }, { files: added, remove: removed });
       if (imported) bookingFilter = 'all';
-    }, booking ? () => persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== booking.id) }, { remove: files.map(file => file.id) }) : null);
+    });
   const link = editor.querySelector('[name=link]');
   const date = editor.querySelector('[name=date]');
   const update = () => { date.disabled = link.value !== 'date'; date.required = !date.disabled; date.parentElement.hidden = date.disabled; };
@@ -511,6 +511,16 @@ async function quickEdit(trip, action, entityId) {
   if (busy) return;
   busy = true;
   try {
+    if (action === 'delete-booking') {
+      const booking = trip.bookings.find(item => item.id === entityId);
+      if (!booking || !confirm(t('deleteBookingPrompt').replace('{booking}', () => booking.title))) return;
+      await persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== entityId) },
+        { remove: booking.files.map(file => file.id) });
+      render();
+      announce(t('bookingDeleted'));
+      app.querySelector('[data-action="booking"][data-id=""]')?.focus();
+      return;
+    }
     if (action === 'toggle') {
       await persist({ ...trip, bookings: trip.bookings.map(item => item.id === entityId ? { ...item, status: item.status === 'booked' ? 'todo' : 'booked' } : item) });
     } else {

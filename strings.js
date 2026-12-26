@@ -59,6 +59,8 @@ export const labels = {
   saveFile: ['Open or save file','打开或保存文件'], removeFile: ['Remove file','移除文件'],
   save: ['Save changes','保存更改'], cancel: ['Cancel','取消'], close: ['Close','关闭'], edit: ['Edit','编辑'], remove: ['Delete','删除'],
   deleteTrip: ['Delete trip','删除旅行'], deleteTripPrompt: ['Delete this trip and its saved tickets?','删除这次旅行及已保存的票券？'],
+  deleteBookingPrompt: ['Delete “{booking}” and its saved tickets?','删除「{booking}」及已保存的票券？'],
+  bookingDeleted: ['Booking deleted','预订已删除'],
   deletePrompt: ['Delete this item?','删除此条目？'], moveUp: ['Move up','上移'], moveDown: ['Move down','下移'],
   bookingCosts: ['Booking costs','预订费用'], otherExpenses: ['Other expenses','其他开支'], total: ['Total costs','总费用'],
   remaining: ['Remaining budget','剩余预算'], over: ['Over budget','超出预算'], noBudget: ['No budget set','尚未设置预算'],
