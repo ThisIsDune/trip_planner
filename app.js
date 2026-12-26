@@ -275,6 +275,7 @@ function editBooking(trip, bookingId) {
   ];
   const files = booking?.files ?? [];
   openEditor(booking ? 'editBooking' : 'addBooking',
+    (booking ? '' : '<p class="muted" data-import-summary role="status" hidden></p>') +
     input('title', 'title', initial?.title, 'text', 'required maxlength="120"') +
     `<div class="field-row">${select('category', 'category', options(categories), initial?.category)}${select('status', 'status', options(['todo', 'booked']), booking?.status ?? (imported?.reference ? 'booked' : undefined))}</div>
     ${select('showInItinerary', 'link', links, linked, 'itinerary-placement-help')}
@@ -321,14 +322,22 @@ function editBooking(trip, bookingId) {
         fields.namedItem('reference').value = draft.reference;
         fields.namedItem('status').value = 'booked';
       }
+      const messages = [t('reviewHelp')];
+      if (draft.foreignPrice) {
+        messages.push(t('importForeignPrice').replace('{price}', draft.foreignPrice).replace('{currency}', trip.currency));
+      }
       if (draft.date >= trip.start && draft.date <= trip.end) {
         link.value = 'date';
         date.value = draft.date;
         update();
+      } else if (draft.date) {
+        messages.push(t('importOutsideDates').replace('{date}', dateText(draft.date)));
       }
       imported = true;
+      const summary = editor.querySelector('[data-import-summary]');
+      summary.hidden = false;
+      summary.textContent = messages.join(' ');
       editor.querySelector('[name=title]').focus();
-      announce(t('reviewHelp'));
     });
   });
 }
