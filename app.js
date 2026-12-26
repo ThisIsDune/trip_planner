@@ -1,0 +1,354 @@
+import { id, totals, minorUnits, currencyDigits } from './model.js';
+import { loadTrips, loadFile, saveTrip, deleteTrip } from './storage.js';
+import { labels } from './strings.js';
+
+const app = document.querySelector('#app');
+const editor = document.querySelector('#editor');
+const viewer = document.querySelector('#ticket');
+const language = document.querySelector('#language');
+const notice = document.querySelector('#notice');
+const categories = ['transport', 'stay', 'attraction'];
+const tabs = ['itinerary', 'bookings', 'budget'];
+let locale = 'en';
+try { if (localStorage.getItem('trip-language') === 'zh-Hans') locale = 'zh-Hans'; } catch {}
+let trips = [];
+let ready = false;
+let loadFailed = false;
+let bookingFilter = 'all';
+let noticeTimeout;
+let busy = false;
+let objectURL;
+
+const t = key => labels[key][locale === 'en' ? 0 : 1];
+const e = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const today = () => new Date().toLocaleDateString('sv-SE');
+const dateText = value => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z'));
+const dates = trip => trip.start === trip.end ? dateText(trip.start) : dateText(trip.start) + ' – ' + dateText(trip.end);
+const money = (trip, value) => new Intl.NumberFormat(locale, { style: 'currency', currency: trip.currency }).format(value / 10 ** currencyDigits(trip.currency));
+const amountValue = (trip, value) => value == null ? '' : (value / 10 ** currencyDigits(trip.currency)).toFixed(currencyDigits(trip.currency));
+const button = (label, action, value = '', style = '') => `<button type="button" class="${style}" data-action="${action}" data-id="${e(value)}">${t(label)}</button>`;
+const tripHref = (trip, tab = 'itinerary') => '#trip/' + trip.id + '/' + tab;
+const route = () => location.hash.slice(1).split('/');
+const activeTrip = () => trips.find(item => item.id === route()[1]);
+const currentTab = () => tabs.includes(route()[2]) ? route()[2] : 'itinerary';
+const formatTime = value => new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date('2000-01-01T' + value + ':00Z'));
+
+function announce(message) {
+  window.clearTimeout(noticeTimeout);
+  notice.textContent = message;
+  notice.classList.toggle('visible', Boolean(message));
+  noticeTimeout = window.setTimeout(() => notice.classList.remove('visible'), 4200);
+}
+
+function renderHeader() {
+  document.documentElement.lang = locale;
+  document.title = t('brand');
+  document.querySelector('#brand').textContent = t('brand');
+  document.querySelector('#language-label').textContent = t('language');
+  const offline = document.querySelector('#offline');
+  offline.textContent = navigator.onLine ? (ready ? t('offlineReady') : '') : t('offline');
+  language.value = locale;
+}
+
+function render() {
+  renderHeader();
+  if (loadFailed) {
+    app.innerHTML = `<p class="empty">${t('readError')}</p>`;
+    return;
+  }
+  const trip = activeTrip();
+  app.innerHTML = trip ? tripView(trip) : hub();
+}
+
+function hub() {
+  return `<section class="hub-hero"><div><h1>${t('trips')}</h1><p>${t('intro')}</p></div>${button('newTrip', 'trip', '', 'primary')}</section>
+  ${trips.length ? `<ul class="trip-list">${[...trips].sort((a, b) => a.start.localeCompare(b.start)).map(trip => `
+  <li><a class="trip-card" href="${tripHref(trip)}"><span class="trip-date">${e(dates(trip))}</span><span class="trip-name">${e(trip.title)}</span>
+  ${trip.destination ? `<span class="muted">${e(trip.destination)}</span>` : ''}<span class="trip-arrow" aria-hidden="true">↗</span></a></li>`).join('')}</ul>`
+  : `<div class="empty hub-empty"><span class="empty-mark" aria-hidden="true">✦</span><h2>${t('emptyTrips')}</h2><p>${t('startTrip')}</p></div>`}`;
+}
+
+function tripView(trip) {
+  const tab = currentTab();
+  const summary = totals(trip);
+  const booked = trip.bookings.filter(booking => booking.status === 'booked').length;
+  return `<a class="back" href="#">‹ ${t('trips')}</a>
+    <div class="trip-hero"><div><p class="trip-date">${e(dates(trip))}</p><h1>${e(trip.title)}</h1>${trip.destination ? `<p>${e(trip.destination)}</p>` : ''}</div>
+    ${button('editTrip', 'trip', trip.id)}</div>
+    <nav class="tabs" aria-label="${t('tripDetails')}">${tabs.map(key => `<a href="${tripHref(trip, key)}" ${tab === key ? 'aria-current="page"' : ''}>${t(key)}</a>`).join('')}</nav>
+    <div class="trip-layout"><section class="panel">${tab === 'itinerary' ? itinerary(trip) : tab === 'bookings' ? bookings(trip) : budget(trip)}</section>
+    <aside class="rail"><a href="${tripHref(trip, 'bookings')}" class="summary"><span>${t('bookings')}</span><strong>${booked} <small>/ ${trip.bookings.length}</small></strong><span>${t('booked')}</span></a>
+    <a href="${tripHref(trip, 'budget')}" class="summary"><span>${t(summary.remaining === null ? 'total' : summary.remaining < 0 ? 'over' : 'remaining')}</span><strong>${money(trip, summary.remaining === null ? summary.total : Math.abs(summary.remaining))}</strong></a></aside></div>`;
+}
+
+function itinerary(trip) {
+  const days = [...new Set([...trip.stops.map(stop => stop.date), ...trip.bookings.map(booking => booking.date).filter(Boolean)])].sort();
+  return `<div class="section-head"><h2>${t('itinerary')}</h2>${button('addStop', 'stop', '', 'primary')}</div>
+    ${days.length ? days.map(day => {
+      const stops = trip.stops.filter(stop => stop.date === day);
+      return `<section class="day"><div class="day-title"><h3>${dateText(day)}</h3>${button('addStop', 'stop-day', day, 'quiet')}</div>
+        ${trip.bookings.filter(booking => booking.date === day).map(booking => bookingRow(booking, trip, false)).join('')}
+        <ol class="timeline">${stops.map((stop, index) => `<li><article>
+        ${stop.time ? `<span class="muted">${e(formatTime(stop.time))}</span>` : ''}
+        <div class="item-head"><h4>${e(stop.title)}</h4>${button('edit', 'stop', stop.id, 'quiet')}</div>
+        ${stop.notes ? `<p class="notes">${e(stop.notes)}</p>` : ''}
+        ${trip.bookings.filter(booking => booking.stopId === stop.id).map(booking => bookingRow(booking, trip, false)).join('')}
+        ${stops.length > 1 ? `<div class="move">${index ? button('moveUp', 'move-up', stop.id, 'quiet') : ''}${index < stops.length - 1 ? button('moveDown', 'move-down', stop.id, 'quiet') : ''}</div>` : ''}
+        </article></li>`).join('')}</ol></section>`;
+    }).join('') : `<p class="empty">${t('noStops')}</p>`}`;
+}
+
+function bookingRow(booking, trip, full) {
+  const status = booking.status === 'booked' ? 'booked' : 'todo';
+  const stop = trip.stops.find(item => item.id === booking.stopId);
+  return `<article class="booking ${full ? '' : 'embedded'}"><div class="item-head"><div><span class="muted">${t(booking.category)}</span><h4>${e(booking.title)}</h4></div><span class="status ${status}">${t(status)}</span></div>
+  ${full && (stop || booking.date) ? `<p class="muted">${stop ? e(stop.title) + ' · ' + dateText(stop.date) : dateText(booking.date)}</p>` : ''}
+  ${booking.reference ? `<p class="notes"><span class="muted">${t('reference')}</span> ${e(booking.reference)}</p>` : ''}
+  ${booking.notes ? `<p class="notes">${e(booking.notes)}</p>` : ''}
+  ${full && booking.cost != null ? `<p class="amount">${money(trip, booking.cost)}</p>` : ''}
+  <div class="item-actions">${booking.files.map(file => `<button type="button" data-action="file" data-id="${e(file.id)}" class="ticket-button"><span aria-hidden="true">▤</span> ${t('openFile')}<small>${e(file.name)}</small></button>`).join('')}
+  ${booking.url ? `<a class="button" href="${e(booking.url)}" rel="noopener noreferrer" target="_blank">${t('url')}</a>` : ''}
+  ${full ? button(status === 'booked' ? 'markTodo' : 'markBooked', 'toggle', booking.id) + button('edit', 'booking', booking.id, 'quiet') : ''}</div></article>`;
+}
+
+function bookings(trip) {
+  const shown = trip.bookings.filter(item => bookingFilter === 'all' || item.status === bookingFilter);
+  return `<div class="section-head"><h2>${t('bookings')}</h2>${button('addBooking', 'booking', '', 'primary')}</div>
+  <div class="filters">${['all', 'todo', 'booked'].map(filter => `<button type="button" data-action="filter" data-id="${filter}" aria-pressed="${bookingFilter === filter}">${t(filter)}</button>`).join('')}</div>
+  ${shown.map(item => bookingRow(item, trip, true)).join('') || `<p class="empty">${t(trip.bookings.length ? 'none' : 'noBookings')}</p>`}`;
+}
+
+function budget(trip) {
+  const sum = totals(trip);
+  const rows = [...trip.bookings.filter(item => item.cost != null).map(item => ({ ...item, booking: true, amount: item.cost })), ...trip.expenses];
+  return `<div class="section-head"><h2>${t('budget')}</h2><div class="item-actions">${button('setBudget', 'set-budget')}${button('addExpense', 'expense', '', 'primary')}</div></div>
+  <div class="budget-total"><div><span>${t(sum.remaining === null ? 'total' : sum.remaining < 0 ? 'over' : 'remaining')}</span><strong>${money(trip, sum.remaining === null ? sum.total : Math.abs(sum.remaining))}</strong></div>
+  <span>${trip.budget == null ? t('noBudget') : t('budget') + ' ' + money(trip, trip.budget)}</span></div>
+  <dl class="budget-breakdown"><div><dt>${t('bookingCosts')}</dt><dd>${money(trip, sum.bookings)}</dd></div><div><dt>${t('otherExpenses')}</dt><dd>${money(trip, sum.expenses)}</dd></div><div><dt>${t('total')}</dt><dd>${money(trip, sum.total)}</dd></div></dl>
+  ${rows.length ? `<ul class="expense-list">${rows.map(item => `<li><div><strong>${e(item.title)}</strong><span class="muted">${item.booking ? t('fromBooking') + ' · ' + t(item.status) : e(dateText(item.date) + (item.category ? ' · ' + item.category : ''))}</span></div><span class="amount">${money(trip, item.amount)}</span>${button('edit', item.booking ? 'booking' : 'expense', item.id, 'quiet')}</li>`).join('')}</ul>`
+  : `<p class="empty">${t('noExpenses')}</p>`}`;
+}
+
+const input = (label, name, value, type = 'text', attributes = '') =>
+  `<label>${t(label)}<input name="${name}" type="${type}" value="${e(value)}" ${attributes}></label>`;
+const notes = value => `<label>${t('notes')}<textarea name="notes" maxlength="4000">${e(value)}</textarea></label>`;
+const select = (label, name, entries, selected) => `<label>${t(label)}<select name="${name}">${entries.map(([key, text]) => `<option value="${e(key)}" ${key === selected ? 'selected' : ''}>${e(text)}</option>`).join('')}</select></label>`;
+const options = keys => keys.map(key => [key, t(key)]);
+const currencyOptions = () => {
+  const names = new Intl.DisplayNames([locale], { type: 'currency' });
+  return Intl.supportedValuesOf('currency').map(code => [code, code + ' · ' + names.of(code)]);
+};
+
+function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove') {
+  editor.innerHTML = `<form><div class="section-head"><h2 id="editor-title">${t(title)}</h2>${button('close', 'close-editor', '', 'quiet')}</div>
+    <div class="form-fields">${fields}</div><p class="error" role="alert"></p>
+    <div class="form-actions">${onDelete ? button(deleteLabel, 'delete-item', '', 'danger') : ''}<div>${button('cancel', 'close-editor')}<button class="primary" type="submit">${t('save')}</button></div></div></form>`;
+  const form = editor.querySelector('form');
+  const run = async operation => {
+    if (busy) return;
+    busy = true;
+    const controls = [...form.elements].filter(control => !control.disabled);
+    controls.forEach(control => { control.disabled = true; });
+    try {
+      await operation();
+      editor.close();
+      render();
+      announce(t('saved'));
+    } catch (error) {
+      editor.querySelector('.error').textContent = labels[error.message] ? t(error.message) : t('saveError');
+    } finally {
+      controls.forEach(control => { control.disabled = false; });
+      busy = false;
+    }
+  };
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const files = [...(form.elements.namedItem('files')?.files ?? [])];
+    const removed = [...form.querySelectorAll('[name="remove-file"]:checked')].map(control => control.value);
+    void run(() => onSave(values, files, removed));
+  });
+  editor.querySelector('[data-action="delete-item"]')?.addEventListener('click', () => {
+    if (!busy && confirm(t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete);
+  });
+  editor.querySelectorAll('[data-action="close-editor"]').forEach(control => control.addEventListener('click', () => editor.close()));
+  editor.showModal();
+}
+
+function validateName(value) {
+  if (!value.trim()) throw new Error('invalidName');
+  return value.trim();
+}
+
+function parseAmount(value, trip) {
+  try { return minorUnits(value, trip.currency); } catch { throw new Error('amountError'); }
+}
+
+async function persist(trip, changes) {
+  await saveTrip(trip, changes);
+  trips = [...trips.filter(item => item.id !== trip.id), trip];
+}
+
+function editTrip(trip) {
+  const draft = trip ?? { id: id(), title: '', destination: '', start: today(), end: today(), currency: 'USD', budget: null, stops: [], bookings: [], expenses: [] };
+  openEditor(trip ? 'editTrip' : 'newTrip',
+    input('title', 'title', draft.title, 'text', 'required maxlength="120"') + input('destination', 'destination', draft.destination, 'text', 'maxlength="150"') +
+    `<div class="field-row">${input('start', 'start', draft.start, 'date', 'required')}${input('end', 'end', draft.end, 'date', 'required')}</div>` +
+    select('currency', 'currency', currencyOptions(), draft.currency),
+    async values => {
+      if (values.end < values.start) throw new Error('dateError');
+      if ([...draft.stops, ...draft.bookings, ...draft.expenses].some(item => item.date && (item.date < values.start || item.date > values.end))) throw new Error('datesInUse');
+      let updated = draft;
+      if (values.currency !== draft.currency && (draft.budget != null || draft.bookings.some(item => item.cost != null) || draft.expenses.length)) {
+        if (!confirm(t('currencyPrompt'))) return;
+        const adjustment = 10 ** (currencyDigits(values.currency) - currencyDigits(draft.currency));
+        const convert = value => value == null ? null : Math.round(value * adjustment);
+        updated = { ...draft, budget: convert(draft.budget), bookings: draft.bookings.map(item => ({ ...item, cost: convert(item.cost) })), expenses: draft.expenses.map(item => ({ ...item, amount: convert(item.amount) })) };
+      }
+      await persist({ ...updated, ...values, title: validateName(values.title) });
+      if (!trip) location.hash = tripHref(draft);
+    },
+    trip ? async () => {
+      await deleteTrip(trip);
+      trips = trips.filter(item => item.id !== trip.id);
+      location.hash = '';
+    } : null, 'deleteTrip');
+  const start = editor.querySelector('[name=start]');
+  const end = editor.querySelector('[name=end]');
+  start.addEventListener('change', () => { if (start.value > end.value) end.value = start.value; });
+}
+
+function editStop(trip, stopId, day = trip.start) {
+  const stop = trip.stops.find(item => item.id === stopId);
+  openEditor(stop ? 'editStop' : 'addStop',
+    input('title', 'title', stop?.title, 'text', 'required maxlength="120"') +
+    `<div class="field-row">${input('date', 'date', stop?.date ?? day, 'date', `required min="${trip.start}" max="${trip.end}"`)}${input('time', 'time', stop?.time, 'time')}</div>` + notes(stop?.notes),
+    async values => {
+      const item = { ...values, id: stop?.id ?? id(), title: validateName(values.title) };
+      const stops = stop?.date === item.date ? trip.stops.map(old => old.id === item.id ? item : old) : [...trip.stops.filter(old => old.id !== item.id), item];
+      await persist({ ...trip, stops });
+    }, stop ? () => persist({ ...trip, stops: trip.stops.filter(item => item.id !== stop.id), bookings: trip.bookings.map(item => item.stopId === stop.id ? { ...item, stopId: '' } : item) }) : null);
+}
+
+function editBooking(trip, bookingId) {
+  const booking = trip.bookings.find(item => item.id === bookingId);
+  const linked = booking?.stopId ? 'stop:' + booking.stopId : booking?.date ? 'date' : '';
+  const links = [['', t('none')], ['date', t('dayLink')], ...[...trip.stops].sort((a,b) => a.date.localeCompare(b.date)).map(stop => ['stop:' + stop.id, dateText(stop.date) + ' · ' + stop.title])];
+  const files = booking?.files ?? [];
+  openEditor(booking ? 'editBooking' : 'addBooking',
+    input('title', 'title', booking?.title, 'text', 'required maxlength="120"') +
+    `<div class="field-row">${select('category', 'category', options(categories), booking?.category)}${select('status', 'status', options(['todo', 'booked']), booking?.status)}</div>
+    <div class="field-row">${select('link', 'link', links, linked)}${input('date', 'date', booking?.date ?? trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}</div>` +
+    input('cost', 'cost', amountValue(trip, booking?.cost), 'text', 'inputmode="decimal"') +
+    input('reference', 'reference', booking?.reference, 'text', 'maxlength="160"') +
+    input('url', 'url', booking?.url, 'url', 'pattern="https?://.+" maxlength="2000"') + notes(booking?.notes) +
+    `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple></label>` +
+    files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join(''),
+    async (values, attachments, removed) => {
+      const added = attachments.map(file => {
+        const type = file.type || ({ pdf: 'application/pdf', png: 'image/png', jpeg: 'image/jpeg', jpg: 'image/jpeg', webp: 'image/webp' })[file.name.split('.').pop().toLowerCase()];
+        if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(type)) throw new Error('fileTypeError');
+        if (file.size > 25 * 1024 * 1024) throw new Error('fileSizeError');
+        return { id: id(), name: file.name, type, blob: new Blob([file], { type }) };
+      });
+      const { link, date, ...data } = values;
+      const item = { ...data, id: booking?.id ?? id(), title: validateName(data.title), cost: parseAmount(data.cost, trip),
+        stopId: link?.startsWith('stop:') ? link.slice(5) : '', date: link === 'date' ? date : '',
+        files: [...files.filter(file => !removed.includes(file.id)), ...added.map(({ id, name, type }) => ({ id, name, type }))] };
+      const records = booking ? trip.bookings.map(old => old.id === item.id ? item : old) : [...trip.bookings, item];
+      await persist({ ...trip, bookings: records }, { files: added, remove: removed });
+    }, booking ? () => persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== booking.id) }, { remove: files.map(file => file.id) }) : null);
+  const link = editor.querySelector('[name=link]');
+  const date = editor.querySelector('[name=date]');
+  const update = () => { date.disabled = link.value !== 'date'; date.required = !date.disabled; date.parentElement.hidden = date.disabled; };
+  link.addEventListener('change', update);
+  update();
+}
+
+function editExpense(trip, expenseId) {
+  const expense = trip.expenses.find(item => item.id === expenseId);
+  openEditor(expense ? 'editExpense' : 'addExpense',
+    input('title', 'title', expense?.title, 'text', 'required maxlength="120"') +
+    input('amount', 'amount', amountValue(trip, expense?.amount), 'text', 'required inputmode="decimal"') +
+    input('date', 'date', expense?.date ?? trip.start, 'date', 'required') +
+    input('category', 'category', expense?.category, 'text', 'maxlength="120"'),
+    async values => {
+      const item = { ...values, id: expense?.id ?? id(), title: validateName(values.title), amount: parseAmount(values.amount, trip) };
+      await persist({ ...trip, expenses: expense ? trip.expenses.map(old => old.id === item.id ? item : old) : [...trip.expenses, item] });
+    }, expense ? () => persist({ ...trip, expenses: trip.expenses.filter(item => item.id !== expense.id) }) : null);
+}
+
+async function openTicket(trip, fileId) {
+  const metadata = trip.bookings.flatMap(booking => booking.files).find(file => file.id === fileId);
+  if (!metadata || viewer.open) return;
+  const file = await loadFile(fileId);
+  if (!file || viewer.open) throw new Error('fileError');
+  objectURL = URL.createObjectURL(file.blob);
+  viewer.innerHTML = `<div class="section-head"><h2 id="ticket-title">${e(file.name)}</h2><form method="dialog"><button>${t('close')}</button></form></div>
+  ${file.type.startsWith('image/') ? `<img src="${objectURL}" alt="${e(file.name)}">` : `<iframe src="${objectURL}" title="${e(file.name)}"></iframe>`}
+  <a class="button" href="${objectURL}" download="${e(file.name)}">${t('saveFile')}</a>`;
+  viewer.showModal();
+}
+
+async function quickEdit(trip, action, entityId) {
+  if (busy) return;
+  busy = true;
+  try {
+    if (action === 'toggle') {
+      await persist({ ...trip, bookings: trip.bookings.map(item => item.id === entityId ? { ...item, status: item.status === 'booked' ? 'todo' : 'booked' } : item) });
+    } else {
+      const stops = [...trip.stops];
+      const index = stops.findIndex(item => item.id === entityId);
+      const siblings = stops.filter(item => item.date === stops[index].date);
+      const position = siblings.findIndex(item => item.id === entityId);
+      const sibling = siblings[position + (action === 'move-up' ? -1 : 1)];
+      if (!sibling) return;
+      const neighbor = stops.indexOf(sibling);
+      [stops[index], stops[neighbor]] = [stops[neighbor], stops[index]];
+      await persist({ ...trip, stops });
+    }
+    render();
+    announce(t('saved'));
+    [...app.querySelectorAll('[data-action]')].find(control => control.dataset.id === entityId && control.dataset.action === action)?.focus();
+  } catch { announce(t('saveError')); }
+  finally { busy = false; }
+}
+
+app.addEventListener('click', event => {
+  const control = event.target.closest('[data-action]');
+  if (!control || busy) return;
+  const { action, id: entityId } = control.dataset;
+  const trip = activeTrip();
+  if (action === 'trip') editTrip(trip);
+  else if (!trip) announce(t('missingRecord'));
+  else if (action === 'stop') editStop(trip, entityId);
+  else if (action === 'stop-day') editStop(trip, '', entityId);
+  else if (action === 'booking') editBooking(trip, entityId);
+  else if (action === 'expense') editExpense(trip, entityId);
+  else if (action === 'set-budget') openEditor('setBudget', input('budget', 'budget', amountValue(trip, trip.budget), 'text', 'inputmode="decimal"'),
+    values => persist({ ...trip, budget: parseAmount(values.budget, trip) }));
+  else if (action === 'file') void openTicket(trip, entityId).catch(() => announce(t('fileError')));
+  else if (action === 'filter') { bookingFilter = entityId; render(); app.querySelector('[aria-pressed=true]')?.focus(); }
+  else void quickEdit(trip, action, entityId);
+});
+
+editor.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+viewer.addEventListener('close', () => {
+  viewer.replaceChildren();
+  if (objectURL) URL.revokeObjectURL(objectURL);
+  objectURL = undefined;
+});
+language.addEventListener('change', () => {
+  locale = language.value;
+  try { localStorage.setItem('trip-language', locale); } catch { announce(t('saveError')); }
+  render();
+});
+document.querySelector('#home').addEventListener('click', () => { location.hash = ''; });
+addEventListener('hashchange', () => { bookingFilter = 'all'; render(); app.focus(); });
+addEventListener('online', renderHeader);
+addEventListener('offline', renderHeader);
+try { trips = await loadTrips(); } catch { loadFailed = true; }
+render();
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => { ready = true; renderHeader(); }).catch(() => {});
+}
