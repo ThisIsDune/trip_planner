@@ -1,4 +1,4 @@
-const CACHE = 'trip-manager-v10';
+const CACHE = 'trip-manager-v11';
 const shell = ['./', './index.html', './style.css', './app.js', './model.js', './storage.js', './strings.js', './import-booking.js', './gmail-import.js'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(shell)).then(() => self.skipWaiting()));

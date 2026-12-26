@@ -1,3 +1,5 @@
+import { inTripWindow, readConfirmation } from './import-booking.js';
+
 const scope = 'https://www.googleapis.com/auth/gmail.readonly';
 const baseURL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
 const query = '{from:booking.com from:trip.com} {subject:booking subject:reservation subject:confirmation subject:ticket subject:预订 subject:订单 subject:确认 subject:出票}';
@@ -77,7 +79,7 @@ function header(message, name) {
   return message.payload?.headers?.find(item => item.name.toLowerCase() === name)?.value ?? '';
 }
 
-export async function searchGmail(pageToken, signal) {
+export async function searchGmail(trip, pageToken, signal) {
   const url = new URL(baseURL);
   url.searchParams.set('q', query);
   url.searchParams.set('maxResults', '12');
@@ -85,12 +87,19 @@ export async function searchGmail(pageToken, signal) {
   const page = await request(url, signal);
   const messages = await Promise.all((page.messages ?? []).map(async ({ id }) => {
     const url = new URL(baseURL + '/' + encodeURIComponent(id));
-    url.searchParams.set('format', 'metadata');
-    for (const name of ['Subject', 'From', 'Date']) url.searchParams.append('metadataHeaders', name);
+    url.searchParams.set('format', 'full');
     const message = await request(url, signal);
-    return { id, subject: header(message, 'subject'), from: header(message, 'from'), date: Number(message.internalDate) };
+    let text;
+    try { text = confirmationText(message); }
+    catch (error) {
+      if (error.message === 'gmailNoBody') return null;
+      throw error;
+    }
+    const draft = readConfirmation(text, trip.currency);
+    if (!draft.provider || !inTripWindow(draft, trip)) return null;
+    return { subject: header(message, 'subject'), from: header(message, 'from'), draft };
   }));
-  return { messages, nextPage: page.nextPageToken ?? '' };
+  return { messages: messages.filter(Boolean), nextPage: page.nextPageToken ?? '' };
 }
 
 function bodyParts(part, mimeType) {
@@ -119,10 +128,4 @@ export function confirmationText(message) {
   const body = plain || bodyParts(message.payload, 'text/html').map(data => htmlText(decodeBody(data))).join('\n');
   if (!body.trim()) throw new Error('gmailNoBody');
   return ['From: ' + header(message, 'from'), 'Subject: ' + header(message, 'subject'), body].join('\n');
-}
-
-export async function readGmailConfirmation(id, signal) {
-  const url = new URL(baseURL + '/' + encodeURIComponent(id));
-  url.searchParams.set('format', 'full');
-  return confirmationText(await request(url, signal));
 }

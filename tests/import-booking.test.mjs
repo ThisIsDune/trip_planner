@@ -27,7 +27,7 @@ CAD 554.80`;
 test('imports the full reservation rather than Gmail preview details', () => {
   assert.deepEqual(readConfirmation(gmail, 'CAD'), {
     provider: 'Booking.com', title: 'Example Lofts', reference: '2222222222',
-    date: '2027-01-01', cost: 55480, foreignPrice: '', category: 'stay'
+    date: '2027-01-01', endDate: '2027-01-03', cost: 55480, foreignPrice: '', category: 'stay'
   });
 });
 
@@ -41,6 +41,6 @@ test('retains Trip.com field imports', () => {
   const draft = readConfirmation('From: Trip.com\nHotel name: Example Hotel\nBooking number: TEST1000\nCheck-in: 2027-02-11\nTotal price: USD 88.50', 'USD');
   assert.deepEqual(draft, {
     provider: 'Trip.com', title: 'Example Hotel', reference: 'TEST1000',
-    date: '2027-02-11', cost: 8850, foreignPrice: '', category: 'stay'
+    date: '2027-02-11', endDate: '', cost: 8850, foreignPrice: '', category: 'stay'
   });
 });

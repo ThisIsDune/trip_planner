@@ -2,7 +2,7 @@ import { id, totals, minorUnits, currencyDigits, wholeSharePercent, shareBasisPo
 import { loadTrips, loadFile, saveTrip, deleteTrip } from './storage.js';
 import { labels } from './strings.js';
 import { readConfirmation } from './import-booking.js';
-import { connectGmail, gmailClientId, gmailConnected, loadGoogleIdentity, readGmailConfirmation, saveGmailClientId, searchGmail } from './gmail-import.js';
+import { connectGmail, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
 
 const app = document.querySelector('#app');
 const editor = document.querySelector('#editor');
@@ -105,8 +105,10 @@ function itinerary(trip) {
 function bookingRow(booking, trip, full) {
   const status = booking.status === 'booked' ? 'booked' : 'todo';
   const stop = trip.stops.find(item => item.id === booking.stopId);
+  const bookingDates = [booking.bookingStart, booking.bookingEnd].filter(Boolean).map(dateText).join(' – ');
   return `<article class="booking ${full ? '' : 'embedded'}"><div class="item-head"><div><span class="muted">${t(booking.category)}</span><h4>${e(booking.title)}</h4></div><span class="status ${status}">${t(status)}</span></div>
-  ${full && (stop || booking.date) ? `<p class="muted">${stop ? e(stop.title) + ' · ' + dateText(stop.date) : dateText(booking.date)}</p>` : ''}
+  ${bookingDates ? `<p>${t(booking.category === 'stay' ? 'stayDates' : 'bookingDates')} <strong>${e(bookingDates)}</strong></p>` : ''}
+  ${full && (stop || booking.date) ? `<p class="muted">${t('itinerary')} · ${stop ? e(stop.title) + ' · ' + dateText(stop.date) : dateText(booking.date)}</p>` : ''}
   ${booking.reference ? `<p class="notes"><span class="muted">${t('reference')}</span> ${e(booking.reference)}</p>` : ''}
   ${booking.notes ? `<p class="notes">${e(booking.notes)}</p>` : ''}
   ${full && booking.cost != null ? `<p class="amount">${money(trip, bookingShare(booking))}${wholeSharePercent(booking) !== 100 ? ` <span class="muted">${t('yourShare')} · ${shareText(booking)} · ${t('bookingTotal')} ${money(trip, booking.cost)}</span>` : ''}</p>` : ''}
@@ -238,6 +240,7 @@ function importBooking(trip, onImport) {
   importer.innerHTML = `<div class="section-head"><h2 id="booking-import-title">${t('importBooking')}</h2>${button('close', 'close-import', '', 'quiet')}</div>
     <section class="gmail-picker" aria-labelledby="gmail-heading">
       <div class="section-head"><h3 id="gmail-heading">Gmail</h3>${button('gmailSearch', 'gmail-search', '', 'primary')}</div>
+      <p class="muted">${t('gmailTripWindow')} ${e(dates(trip))}</p>
       <p class="muted" data-gmail-status role="status"></p>
       <p class="error" data-gmail-error role="alert"></p>
       <ul class="gmail-results"></ul>
@@ -256,8 +259,7 @@ function importBooking(trip, onImport) {
     <p class="error" role="alert"></p>
     <div class="form-actions"><div><button class="primary" type="submit">${t('reviewImport')}</button></div></div></form></details>`;
   const form = importer.querySelector('[data-paste-import]');
-  const apply = (text, error) => {
-    const draft = readConfirmation(text, trip.currency);
+  const apply = (draft, error) => {
     if (!draft.provider) {
       error.textContent = t('importProviderError');
       return;
@@ -271,14 +273,14 @@ function importBooking(trip, onImport) {
   };
   form.addEventListener('submit', event => {
     event.preventDefault();
-    apply(new FormData(form).get('confirmation'), form.querySelector('.error'));
+    apply(readConfirmation(new FormData(form).get('confirmation'), trip.currency), form.querySelector('.error'));
   });
   importer.querySelector('[data-action="close-import"]').addEventListener('click', () => importer.close());
-  setupGmailPicker(apply);
+  setupGmailPicker(trip, apply);
   importer.showModal();
 }
 
-function setupGmailPicker(apply) {
+function setupGmailPicker(trip, apply) {
   const setup = importer.querySelector('[data-gmail-setup]');
   const search = importer.querySelector('[data-action="gmail-search"]');
   const more = importer.querySelector('[data-gmail-more]');
@@ -340,7 +342,10 @@ function setupGmailPicker(apply) {
       list.replaceChildren();
       more.hidden = true;
     }
-    const page = await searchGmail(pageToken, signal);
+    let page = await searchGmail(trip, pageToken, signal);
+    for (let scanned = 1; scanned < 3 && !page.messages.length && page.nextPage && !signal.aborted; scanned++) {
+      page = await searchGmail(trip, page.nextPage, signal);
+    }
     if (signal.aborted) return;
     for (const message of page.messages) {
       const item = document.createElement('li');
@@ -350,20 +355,18 @@ function setupGmailPicker(apply) {
       title.textContent = message.subject || t('gmailNoSubject');
       const detail = document.createElement('span');
       detail.className = 'muted';
-      detail.textContent = [message.from, Number.isFinite(message.date) ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(message.date) : ''].filter(Boolean).join(' · ');
+      const reservationDates = [message.draft.date, message.draft.endDate].filter(Boolean).map(dateText).join(' – ');
+      detail.textContent = [reservationDates, message.from].filter(Boolean).join(' · ');
       choice.append(title, detail);
-      choice.addEventListener('click', () => void perform('gmailReading', async () => {
-        const text = await readGmailConfirmation(message.id, signal);
-        if (signal.aborted) return;
-        status.textContent = '';
-        apply(text, error);
-      }));
+      choice.addEventListener('click', () => {
+        if (!working) apply(message.draft, error);
+      });
       item.append(choice);
       list.append(item);
     }
     nextPage = page.nextPage;
     more.hidden = !nextPage;
-    status.textContent = list.children.length ? t('gmailChoose') : t('gmailNoResults');
+    status.textContent = list.children.length ? t('gmailChoose') : t(nextPage ? 'gmailNoMatchesYet' : 'gmailNoResults');
   }
 
   setup.addEventListener('submit', event => {
@@ -418,6 +421,7 @@ function editBooking(trip, bookingId) {
     (booking ? '' : '<p class="muted" data-import-summary role="status" hidden></p>') +
     input('title', 'title', initial?.title, 'text', 'required maxlength="120"') +
     `<div class="field-row">${select('category', 'category', options(categories), initial?.category)}${select('status', 'status', options(['todo', 'booked']), booking?.status ?? (imported?.reference ? 'booked' : undefined))}</div>
+    <div class="field-row">${input('bookingDate', 'bookingStart', initial?.bookingStart, 'date')}${input('bookingEndDate', 'bookingEnd', initial?.bookingEnd, 'date')}</div>
     ${select('showInItinerary', 'link', links, linked, 'itinerary-placement-help')}
     <p class="muted" id="itinerary-placement-help">${t('itineraryPlacementHelp')}</p>
     ${input('itineraryDate', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}` +
@@ -428,6 +432,7 @@ function editBooking(trip, bookingId) {
     `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple></label>` +
     files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join(''),
     async (values, attachments, removed) => {
+      if (values.bookingStart && values.bookingEnd && values.bookingEnd < values.bookingStart) throw new Error('bookingDateOrder');
       const added = attachments.map(file => {
         const type = file.type || ({ pdf: 'application/pdf', png: 'image/png', jpeg: 'image/jpeg', jpg: 'image/jpeg', webp: 'image/webp' })[file.name.split('.').pop().toLowerCase()];
         if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(type)) throw new Error('fileTypeError');
@@ -449,6 +454,16 @@ function editBooking(trip, bookingId) {
     });
   const link = editor.querySelector('[name=link]');
   const date = editor.querySelector('[name=date]');
+  const category = editor.querySelector('[name=category]');
+  const bookingStart = editor.querySelector('[name=bookingStart]');
+  const bookingEnd = editor.querySelector('[name=bookingEnd]');
+  const updateDateLabels = () => {
+    const stay = category.value === 'stay';
+    bookingStart.parentElement.firstChild.textContent = t(stay ? 'checkInDate' : 'bookingDate');
+    bookingEnd.parentElement.firstChild.textContent = t(stay ? 'checkOutDate' : 'bookingEndDate');
+  };
+  category.addEventListener('change', updateDateLabels);
+  updateDateLabels();
   const update = () => { date.disabled = link.value !== 'date'; date.required = !date.disabled; date.parentElement.hidden = date.disabled; };
   link.addEventListener('change', update);
   update();
@@ -457,6 +472,9 @@ function editBooking(trip, bookingId) {
       const fields = editor.querySelector('form').elements;
       if (draft.title) fields.namedItem('title').value = draft.title;
       if (draft.category) fields.namedItem('category').value = draft.category;
+      if (draft.date) bookingStart.value = draft.date;
+      if (draft.endDate) bookingEnd.value = draft.endDate;
+      updateDateLabels();
       if (draft.cost != null) fields.namedItem('cost').value = amountValue(trip, draft.cost);
       if (draft.reference) {
         fields.namedItem('reference').value = draft.reference;

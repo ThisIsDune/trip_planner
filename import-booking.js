@@ -21,13 +21,17 @@ function parseDate(value) {
   return Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === iso ? iso : '';
 }
 
-function checkInFromStay(details) {
-  const checkout = parseDate(field(details, 'check[ -]?out(?: date)?'));
-  const nights = Number(field(details, 'your reservation').match(/^(\d{1,3})\s+nights?\b/i)?.[1]);
-  if (!checkout || !nights) return '';
-  const date = new Date(checkout);
-  date.setUTCDate(date.getUTCDate() - nights);
+function shiftDate(value, days) {
+  if (!value || !days) return '';
+  const date = new Date(value);
+  date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+export function inTripWindow(booking, trip) {
+  const first = booking.date || booking.endDate;
+  const last = booking.endDate || booking.date;
+  return Boolean(first && first <= trip.end && last >= trip.start);
 }
 
 export function readConfirmation(text, currency) {
@@ -38,7 +42,9 @@ export function readConfirmation(text, currency) {
   const detailsStart = sections.at(-1)?.index;
   const details = detailsStart == null ? normalized : normalized.slice(detailsStart);
   const header = detailsStart == null ? '' : normalized.slice(0, detailsStart);
-  const stay = detailsStart != null || /check[ -]?in(?: date)?\s*[:：\t]|hotel name|property name|入住日期|酒店名称/i.test(details);
+  const checkIn = field(details, 'check[ -]?in(?: date)?|入住日期');
+  const checkOut = field(details, 'check[ -]?out(?: date)?|退房日期');
+  const stay = detailsStart != null || Boolean(checkIn || checkOut) || /hotel name|property name|酒店名称/i.test(details);
   const transport = /flight number|train number|航班号|车次/i.test(details);
   const attraction = /attraction name|景点名称/i.test(details);
   const referenceLabels = 'booking (?:number|reference|id|no\\.?)|confirmation(?: number| code)?|reservation (?:number|id)|订单编号|订单号|预订编号|确认编号';
@@ -48,8 +54,10 @@ export function readConfirmation(text, currency) {
   const title = field(details, 'hotel name|property name|accommodation name|attraction name|酒店名称|住宿名称|景点名称')
     || normalized.match(/\byour booking is confirmed at[ \t]+([^\n]+)/i)?.[1].trim()
     || field(normalized, 'subject|主题');
-  const rawDate = field(details, 'check[ -]?in(?: date)?|departure date|visit date|入住日期|出发日期|游览日期');
-  const date = parseDate(rawDate) || (stay ? checkInFromStay(details) : '');
+  const nights = Number(field(details, 'your reservation').match(/^(\d{1,3})\s+nights?\b/i)?.[1]) || 0;
+  const checkoutDate = parseDate(checkOut);
+  const date = parseDate(checkIn || field(details, 'departure date|visit date|出发日期|游览日期')) || shiftDate(checkoutDate, -nights);
+  const endDate = checkoutDate || (stay ? shiftDate(date, nights) : '');
   const price = field(details, 'total(?: price| cost| paid| amount)?|grand total|总价|总金额');
   const codeFirst = price.match(/^([A-Z]{3})\s*([\d,]+(?:\.\d+)?)$/i);
   const codeLast = price.match(/^([\d,]+(?:\.\d+)?)\s*([A-Z]{3})$/i);
@@ -65,6 +73,6 @@ export function readConfirmation(text, currency) {
     }
   }
 
-  return { provider, title: title.slice(0, 120), reference, date, cost, foreignPrice,
+  return { provider, title: title.slice(0, 120), reference, date, endDate: endDate >= date ? endDate : '', cost, foreignPrice,
     category: stay ? 'stay' : transport ? 'transport' : attraction ? 'attraction' : undefined };
 }
