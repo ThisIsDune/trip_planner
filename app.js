@@ -109,7 +109,6 @@ function bookingRow(booking, trip, full) {
   ${booking.notes ? `<p class="notes">${e(booking.notes)}</p>` : ''}
   ${full && booking.cost != null ? `<p class="amount">${money(trip, bookingShare(booking))}${wholeSharePercent(booking) !== 100 ? ` <span class="muted">${t('yourShare')} · ${shareText(booking)} · ${t('bookingTotal')} ${money(trip, booking.cost)}</span>` : ''}</p>` : ''}
   <div class="item-actions">${booking.files.map(file => `<button type="button" data-action="file" data-id="${e(file.id)}" class="ticket-button"><span aria-hidden="true">▤</span> ${t('openFile')}<small>${e(file.name)}</small></button>`).join('')}
-  ${booking.url ? `<a class="button" href="${e(booking.url)}" rel="noopener noreferrer" target="_blank">${t('url')}</a>` : ''}
   ${full ? button(status === 'booked' ? 'markTodo' : 'markBooked', 'toggle', booking.id) + button('edit', 'booking', booking.id, 'quiet') : ''}</div></article>`;
 }
 
@@ -278,7 +277,7 @@ function editBooking(trip, bookingId, imported) {
     `<div class="field-row">${input('cost', 'cost', amountValue(trip, initial?.cost), 'text', 'inputmode="decimal"')}${input('sharePercent', 'share', wholeSharePercent(initial), 'number', 'required min="0" max="100" step="1" inputmode="numeric"')}</div>` +
     `<p class="muted">${t('shareHelp')}</p>` +
     input('reference', 'reference', initial?.reference, 'text', 'maxlength="160"') +
-    input('url', 'url', booking?.url, 'url', 'pattern="https?://.+" maxlength="2000"') + notes(booking?.notes) +
+    notes(booking?.notes) +
     `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple></label>` +
     files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join(''),
     async (values, attachments, removed) => {
@@ -294,7 +293,7 @@ function editBooking(trip, bookingId, imported) {
       if (imported && data.reference.trim() && trip.bookings.some(item => item.reference?.toLowerCase() === data.reference.trim().toLowerCase())) {
         throw new Error('importDuplicate');
       }
-      const item = { ...data, id: booking?.id ?? id(), title: validateName(data.title), cost: parseAmount(data.cost, trip), share: bookingShareValue,
+      const item = { ...booking, ...data, id: booking?.id ?? id(), title: validateName(data.title), cost: parseAmount(data.cost, trip), share: bookingShareValue,
         stopId: link?.startsWith('stop:') ? link.slice(5) : '', date: link === 'date' ? date : '',
         files: [...files.filter(file => !removed.includes(file.id)), ...added.map(({ id, name, type }) => ({ id, name, type }))] };
       const records = booking ? trip.bookings.map(old => old.id === item.id ? item : old) : [...trip.bookings, item];

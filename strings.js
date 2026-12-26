@@ -27,7 +27,7 @@ export const labels = {
   transport: ['Transportation','交通'], stay: ['Accommodation','住宿'], attraction: ['Attraction ticket','景点门票'],
   todo: ['To book','待预订'], booked: ['Booked','已预订'], status: ['Status','状态'], all: ['All','全部'],
   cost: ['Booking cost','预订费用'], amount: ['Amount','金额'], reference: ['Confirmation number','确认编号'],
-  url: ['Booking link','预订链接'], none: ['None','无'],
+  none: ['None','无'],
   showInItinerary: ['Show in itinerary','在行程中显示'],
   bookingsOnly: ['Keep in Bookings only','仅在预订中显示'],
   showOnDay: ['Show on a specific day','在指定日期显示'],
