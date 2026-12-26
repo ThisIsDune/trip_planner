@@ -1,4 +1,4 @@
-import { id, totals, minorUnits, currencyDigits } from './model.js';
+import { id, totals, minorUnits, currencyDigits, fullShare, shareBasisPoints, bookingShare } from './model.js';
 import { loadTrips, loadFile, saveTrip, deleteTrip } from './storage.js';
 import { labels } from './strings.js';
 import { readConfirmation } from './import-booking.js';
@@ -27,6 +27,7 @@ const dateText = value => new Intl.DateTimeFormat(locale, { dateStyle: 'medium',
 const dates = trip => trip.start === trip.end ? dateText(trip.start) : dateText(trip.start) + ' – ' + dateText(trip.end);
 const money = (trip, value) => new Intl.NumberFormat(locale, { style: 'currency', currency: trip.currency }).format(value / 10 ** currencyDigits(trip.currency));
 const amountValue = (trip, value) => value == null ? '' : (value / 10 ** currencyDigits(trip.currency)).toFixed(currencyDigits(trip.currency));
+const shareText = booking => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format((booking.share ?? fullShare) / fullShare);
 const button = (label, action, value = '', style = '') => `<button type="button" class="${style}" data-action="${action}" data-id="${e(value)}">${t(label)}</button>`;
 const tripHref = (trip, tab = 'itinerary') => '#trip/' + trip.id + '/' + tab;
 const route = () => location.hash.slice(1).split('/');
@@ -106,7 +107,7 @@ function bookingRow(booking, trip, full) {
   ${full && (stop || booking.date) ? `<p class="muted">${stop ? e(stop.title) + ' · ' + dateText(stop.date) : dateText(booking.date)}</p>` : ''}
   ${booking.reference ? `<p class="notes"><span class="muted">${t('reference')}</span> ${e(booking.reference)}</p>` : ''}
   ${booking.notes ? `<p class="notes">${e(booking.notes)}</p>` : ''}
-  ${full && booking.cost != null ? `<p class="amount">${money(trip, booking.cost)}</p>` : ''}
+  ${full && booking.cost != null ? `<p class="amount">${money(trip, bookingShare(booking))}${(booking.share ?? fullShare) !== fullShare ? ` <span class="muted">${t('yourShare')} · ${shareText(booking)} · ${t('bookingTotal')} ${money(trip, booking.cost)}</span>` : ''}</p>` : ''}
   <div class="item-actions">${booking.files.map(file => `<button type="button" data-action="file" data-id="${e(file.id)}" class="ticket-button"><span aria-hidden="true">▤</span> ${t('openFile')}<small>${e(file.name)}</small></button>`).join('')}
   ${booking.url ? `<a class="button" href="${e(booking.url)}" rel="noopener noreferrer" target="_blank">${t('url')}</a>` : ''}
   ${full ? button(status === 'booked' ? 'markTodo' : 'markBooked', 'toggle', booking.id) + button('edit', 'booking', booking.id, 'quiet') : ''}</div></article>`;
@@ -121,7 +122,7 @@ function bookings(trip) {
 
 function budget(trip) {
   const sum = totals(trip);
-  const rows = [...trip.bookings.filter(item => item.cost != null).map(item => ({ ...item, booking: true, amount: item.cost })), ...trip.expenses];
+  const rows = [...trip.bookings.filter(item => item.cost != null).map(item => ({ ...item, booking: true, amount: bookingShare(item) })), ...trip.expenses];
   return `<div class="section-head"><h2>${t('budget')}</h2><div class="item-actions">${button('setBudget', 'set-budget')}${button('addExpense', 'expense', '', 'primary')}</div></div>
   <div class="budget-total"><div><span>${t(sum.remaining === null ? 'total' : sum.remaining < 0 ? 'over' : 'remaining')}</span><strong>${money(trip, sum.remaining === null ? sum.total : Math.abs(sum.remaining))}</strong></div>
   <span>${trip.budget == null ? t('noBudget') : t('budget') + ' ' + money(trip, trip.budget)}</span></div>
@@ -267,7 +268,8 @@ function editBooking(trip, bookingId, imported) {
     input('title', 'title', initial?.title, 'text', 'required maxlength="120"') +
     `<div class="field-row">${select('category', 'category', options(categories), initial?.category)}${select('status', 'status', options(['todo', 'booked']), booking?.status ?? (imported?.reference ? 'booked' : undefined))}</div>
     <div class="field-row">${select('link', 'link', links, linked)}${input('date', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}</div>` +
-    input('cost', 'cost', amountValue(trip, initial?.cost), 'text', 'inputmode="decimal"') +
+    `<div class="field-row">${input('cost', 'cost', amountValue(trip, initial?.cost), 'text', 'inputmode="decimal"')}${input('sharePercent', 'share', (initial?.share ?? fullShare) / 100, 'number', 'required min="0" max="100" step="0.01" inputmode="decimal"')}</div>` +
+    `<p class="muted">${t('shareHelp')}</p>` +
     input('reference', 'reference', initial?.reference, 'text', 'maxlength="160"') +
     input('url', 'url', booking?.url, 'url', 'pattern="https?://.+" maxlength="2000"') + notes(booking?.notes) +
     `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple></label>` +
@@ -279,11 +281,13 @@ function editBooking(trip, bookingId, imported) {
         if (file.size > 25 * 1024 * 1024) throw new Error('fileSizeError');
         return { id: id(), name: file.name, type, blob: new Blob([file], { type }) };
       });
-      const { link, date, ...data } = values;
+      const { link, date, share, ...data } = values;
+      let bookingShareValue;
+      try { bookingShareValue = shareBasisPoints(share); } catch { throw new Error('shareError'); }
       if (imported && data.reference.trim() && trip.bookings.some(item => item.reference?.toLowerCase() === data.reference.trim().toLowerCase())) {
         throw new Error('importDuplicate');
       }
-      const item = { ...data, id: booking?.id ?? id(), title: validateName(data.title), cost: parseAmount(data.cost, trip),
+      const item = { ...data, id: booking?.id ?? id(), title: validateName(data.title), cost: parseAmount(data.cost, trip), share: bookingShareValue,
         stopId: link?.startsWith('stop:') ? link.slice(5) : '', date: link === 'date' ? date : '',
         files: [...files.filter(file => !removed.includes(file.id)), ...added.map(({ id, name, type }) => ({ id, name, type }))] };
       const records = booking ? trip.bookings.map(old => old.id === item.id ? item : old) : [...trip.bookings, item];

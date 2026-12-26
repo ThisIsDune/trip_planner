@@ -1,7 +1,20 @@
 export const id = () => crypto.randomUUID();
 
+export const fullShare = 10000;
+
+export function shareBasisPoints(input) {
+  if (!/^\d+(\.\d{1,2})?$/.test(input) || Number(input) > 100) throw new RangeError();
+  return Math.round(Number(input) * 100);
+}
+
+export function bookingShare(booking) {
+  if (booking.cost == null) return null;
+  const share = BigInt(booking.share ?? fullShare);
+  return Number((BigInt(booking.cost) * share + 5000n) / 10000n);
+}
+
 export function totals(trip) {
-  const bookings = trip.bookings.reduce((sum, item) => sum + (item.cost ?? 0), 0);
+  const bookings = trip.bookings.reduce((sum, item) => sum + (bookingShare(item) ?? 0), 0);
   const expenses = trip.expenses.reduce((sum, item) => sum + item.amount, 0);
   return { bookings, expenses, total: bookings + expenses, remaining: trip.budget == null ? null : trip.budget - bookings - expenses };
 }
