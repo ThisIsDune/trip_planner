@@ -134,7 +134,7 @@ function budget(trip) {
 const input = (label, name, value, type = 'text', attributes = '') =>
   `<label>${t(label)}<input name="${name}" type="${type}" value="${e(value)}" ${attributes}></label>`;
 const notes = value => `<label>${t('notes')}<textarea name="notes" maxlength="4000">${e(value)}</textarea></label>`;
-const select = (label, name, entries, selected) => `<label>${t(label)}<select name="${name}">${entries.map(([key, text]) => `<option value="${e(key)}" ${key === selected ? 'selected' : ''}>${e(text)}</option>`).join('')}</select></label>`;
+const select = (label, name, entries, selected, descriptionId) => `<label>${t(label)}<select name="${name}"${descriptionId ? ` aria-describedby="${descriptionId}"` : ''}>${entries.map(([key, text]) => `<option value="${e(key)}" ${key === selected ? 'selected' : ''}>${e(text)}</option>`).join('')}</select></label>`;
 const options = keys => keys.map(key => [key, t(key)]);
 const currencyOptions = () => {
   const names = new Intl.DisplayNames([locale], { type: 'currency' });
@@ -261,13 +261,20 @@ function editBooking(trip, bookingId, imported) {
   const booking = trip.bookings.find(item => item.id === bookingId);
   const initial = booking ?? imported;
   const linked = initial?.stopId ? 'stop:' + initial.stopId : initial?.date ? 'date' : '';
-  const links = [['', t('none')], ['date', t('dayLink')], ...[...trip.stops].sort((a,b) => a.date.localeCompare(b.date)).map(stop => ['stop:' + stop.id, dateText(stop.date) + ' · ' + stop.title])];
+  const stops = [...trip.stops].sort((a, b) => a.date.localeCompare(b.date));
+  const links = [
+    ['', t('bookingsOnly')],
+    ['date', t('showOnDay')],
+    ...stops.map(stop => ['stop:' + stop.id, t('showUnderStop').replace('{stop}', () => stop.title) + ' (' + dateText(stop.date) + ')'])
+  ];
   const files = booking?.files ?? [];
   openEditor(imported ? 'reviewImport' : booking ? 'editBooking' : 'addBooking',
     (imported ? `<p>${t('reviewHelp')}</p>` : '') +
     input('title', 'title', initial?.title, 'text', 'required maxlength="120"') +
     `<div class="field-row">${select('category', 'category', options(categories), initial?.category)}${select('status', 'status', options(['todo', 'booked']), booking?.status ?? (imported?.reference ? 'booked' : undefined))}</div>
-    <div class="field-row">${select('link', 'link', links, linked)}${input('date', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}</div>` +
+    ${select('showInItinerary', 'link', links, linked, 'itinerary-placement-help')}
+    <p class="muted" id="itinerary-placement-help">${t('itineraryPlacementHelp')}</p>
+    ${input('itineraryDate', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}` +
     `<div class="field-row">${input('cost', 'cost', amountValue(trip, initial?.cost), 'text', 'inputmode="decimal"')}${input('sharePercent', 'share', (initial?.share ?? fullShare) / 100, 'number', 'required min="0" max="100" step="0.01" inputmode="decimal"')}</div>` +
     `<p class="muted">${t('shareHelp')}</p>` +
     input('reference', 'reference', initial?.reference, 'text', 'maxlength="160"') +
