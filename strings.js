@@ -3,7 +3,7 @@ export const labels = {
   sharePercent: ['Your share (%)','你的份额 (%)'],
   bookingTotal: ['Booking total','预订总额'],
   shareHelp: ['Enter the full booking cost. Only your share counts toward the trip budget.','请输入预订总额。旅行预算只计入你应付的份额。'],
-  shareError: ['Enter a percentage from 0 to 100 with up to two decimal places.','请输入 0 至 100 之间的百分比，最多保留两位小数。'],
+  shareError: ['Enter a whole percentage from 0 to 100.','请输入 0 至 100 之间的整数百分比。'],
   importBookings: ['Import bookings','导入预订'],
   importTrip: ['Save to trip','保存到旅行'],
   importEmail: ['Confirmation email text','确认邮件内容'],

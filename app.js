@@ -1,4 +1,4 @@
-import { id, totals, minorUnits, currencyDigits, fullShare, shareBasisPoints, bookingShare } from './model.js';
+import { id, totals, minorUnits, currencyDigits, wholeSharePercent, shareBasisPoints, bookingShare } from './model.js';
 import { loadTrips, loadFile, saveTrip, deleteTrip } from './storage.js';
 import { labels } from './strings.js';
 import { readConfirmation } from './import-booking.js';
@@ -27,7 +27,7 @@ const dateText = value => new Intl.DateTimeFormat(locale, { dateStyle: 'medium',
 const dates = trip => trip.start === trip.end ? dateText(trip.start) : dateText(trip.start) + ' – ' + dateText(trip.end);
 const money = (trip, value) => new Intl.NumberFormat(locale, { style: 'currency', currency: trip.currency }).format(value / 10 ** currencyDigits(trip.currency));
 const amountValue = (trip, value) => value == null ? '' : (value / 10 ** currencyDigits(trip.currency)).toFixed(currencyDigits(trip.currency));
-const shareText = booking => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format((booking.share ?? fullShare) / fullShare);
+const shareText = booking => new Intl.NumberFormat(locale, { style: 'percent' }).format(wholeSharePercent(booking) / 100);
 const button = (label, action, value = '', style = '') => `<button type="button" class="${style}" data-action="${action}" data-id="${e(value)}">${t(label)}</button>`;
 const tripHref = (trip, tab = 'itinerary') => '#trip/' + trip.id + '/' + tab;
 const route = () => location.hash.slice(1).split('/');
@@ -107,7 +107,7 @@ function bookingRow(booking, trip, full) {
   ${full && (stop || booking.date) ? `<p class="muted">${stop ? e(stop.title) + ' · ' + dateText(stop.date) : dateText(booking.date)}</p>` : ''}
   ${booking.reference ? `<p class="notes"><span class="muted">${t('reference')}</span> ${e(booking.reference)}</p>` : ''}
   ${booking.notes ? `<p class="notes">${e(booking.notes)}</p>` : ''}
-  ${full && booking.cost != null ? `<p class="amount">${money(trip, bookingShare(booking))}${(booking.share ?? fullShare) !== fullShare ? ` <span class="muted">${t('yourShare')} · ${shareText(booking)} · ${t('bookingTotal')} ${money(trip, booking.cost)}</span>` : ''}</p>` : ''}
+  ${full && booking.cost != null ? `<p class="amount">${money(trip, bookingShare(booking))}${wholeSharePercent(booking) !== 100 ? ` <span class="muted">${t('yourShare')} · ${shareText(booking)} · ${t('bookingTotal')} ${money(trip, booking.cost)}</span>` : ''}</p>` : ''}
   <div class="item-actions">${booking.files.map(file => `<button type="button" data-action="file" data-id="${e(file.id)}" class="ticket-button"><span aria-hidden="true">▤</span> ${t('openFile')}<small>${e(file.name)}</small></button>`).join('')}
   ${booking.url ? `<a class="button" href="${e(booking.url)}" rel="noopener noreferrer" target="_blank">${t('url')}</a>` : ''}
   ${full ? button(status === 'booked' ? 'markTodo' : 'markBooked', 'toggle', booking.id) + button('edit', 'booking', booking.id, 'quiet') : ''}</div></article>`;
@@ -275,7 +275,7 @@ function editBooking(trip, bookingId, imported) {
     ${select('showInItinerary', 'link', links, linked, 'itinerary-placement-help')}
     <p class="muted" id="itinerary-placement-help">${t('itineraryPlacementHelp')}</p>
     ${input('itineraryDate', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}` +
-    `<div class="field-row">${input('cost', 'cost', amountValue(trip, initial?.cost), 'text', 'inputmode="decimal"')}${input('sharePercent', 'share', (initial?.share ?? fullShare) / 100, 'number', 'required min="0" max="100" step="0.01" inputmode="decimal"')}</div>` +
+    `<div class="field-row">${input('cost', 'cost', amountValue(trip, initial?.cost), 'text', 'inputmode="decimal"')}${input('sharePercent', 'share', wholeSharePercent(initial), 'number', 'required min="0" max="100" step="1" inputmode="numeric"')}</div>` +
     `<p class="muted">${t('shareHelp')}</p>` +
     input('reference', 'reference', initial?.reference, 'text', 'maxlength="160"') +
     input('url', 'url', booking?.url, 'url', 'pattern="https?://.+" maxlength="2000"') + notes(booking?.notes) +
