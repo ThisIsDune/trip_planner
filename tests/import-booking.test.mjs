@@ -44,3 +44,24 @@ test('retains Trip.com field imports', () => {
     date: '2027-02-11', endDate: '', cost: 8850, foreignPrice: '', category: 'stay'
   });
 });
+
+test('imports Booking.com rentals with day-first pickup and drop-off dates', () => {
+  const draft = readConfirmation(`From: email@cars.booking.com
+Subject: Thanks! Your car rental with Example Rental is confirmed
+Confirmation: EXAMPLE123
+Pick-up
+
+Thursday, 31 December 2026 13:00
+Drop-off
+Sunday, 03 January 2027 13:00`, 'CAD');
+  assert.deepEqual(draft, {
+    provider: 'Booking.com',
+    title: 'Thanks! Your car rental with Example Rental is confirmed',
+    reference: 'EXAMPLE123',
+    date: '2026-12-31',
+    endDate: '2027-01-03',
+    cost: null,
+    foreignPrice: '',
+    category: 'transport'
+  });
+});

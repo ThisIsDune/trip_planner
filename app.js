@@ -284,6 +284,7 @@ function setupGmailPicker(trip, apply) {
   const setup = importer.querySelector('[data-gmail-setup]');
   const search = importer.querySelector('[data-action="gmail-search"]');
   const more = importer.querySelector('[data-gmail-more]');
+  const moreButton = more.querySelector('button');
   const list = importer.querySelector('.gmail-results');
   const status = importer.querySelector('[data-gmail-status]');
   const error = importer.querySelector('[data-gmail-error]');
@@ -300,6 +301,7 @@ function setupGmailPicker(trip, apply) {
 
   function updateSearch() {
     search.disabled = working;
+    moreButton.disabled = working;
     search.textContent = t(gmailConnected() ? 'gmailSearch' : 'gmailConnect');
   }
 
@@ -366,7 +368,20 @@ function setupGmailPicker(trip, apply) {
     }
     nextPage = page.nextPage;
     more.hidden = !nextPage;
-    status.textContent = list.children.length ? t('gmailChoose') : t(nextPage ? 'gmailNoMatchesYet' : 'gmailNoResults');
+    if (page.messages.length) status.textContent = t('gmailChoose');
+    else if (nextPage) status.textContent = t('gmailNoMatchesYet');
+    else status.textContent = t(list.children.length ? 'gmailNoMoreMatches' : 'gmailNoResults');
+  }
+
+  function searchMail(pageToken) {
+    if (!authorization) {
+      void prepare();
+      return;
+    }
+    void perform(pageToken ? 'gmailSearchingOlder' : 'gmailSearching', async () => {
+      if (!gmailConnected()) await connectGmail(authorization, gmailClientId());
+      if (!signal.aborted) await find(pageToken);
+    });
   }
 
   setup.addEventListener('submit', event => {
@@ -386,16 +401,9 @@ function setupGmailPicker(trip, apply) {
       setup.elements.namedItem('clientId').focus();
       return;
     }
-    if (!authorization) {
-      void prepare();
-      return;
-    }
-    void perform('gmailSearching', async () => {
-      if (!gmailConnected()) await connectGmail(authorization, gmailClientId());
-      if (!signal.aborted) await find();
-    });
+    searchMail('');
   });
-  more.querySelector('button').addEventListener('click', () => void perform('gmailSearching', () => find(nextPage)));
+  moreButton.addEventListener('click', () => searchMail(nextPage));
   updateSearch();
   void prepare();
 }

@@ -2,7 +2,7 @@ import { inTripWindow, readConfirmation } from './import-booking.js';
 
 const scope = 'https://www.googleapis.com/auth/gmail.readonly';
 const baseURL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
-const query = '{from:booking.com from:trip.com} {subject:booking subject:reservation subject:confirmation subject:ticket subject:预订 subject:订单 subject:确认 subject:出票}';
+const query = '{from:booking.com from:cars.booking.com from:trip.com} {subject:booking subject:reservation subject:confirmation subject:confirmed subject:"car rental" subject:"car hire" subject:ticket subject:预订 subject:订单 subject:确认 subject:出票}';
 const clientKey = 'trip-gmail-client-id';
 let token;
 let identityLibrary;
@@ -89,14 +89,8 @@ export async function searchGmail(trip, pageToken, signal) {
     const url = new URL(baseURL + '/' + encodeURIComponent(id));
     url.searchParams.set('format', 'full');
     const message = await request(url, signal);
-    let text;
-    try { text = confirmationText(message); }
-    catch (error) {
-      if (error.message === 'gmailNoBody') return null;
-      throw error;
-    }
-    const draft = readConfirmation(text, trip.currency);
-    if (!draft.provider || !inTripWindow(draft, trip)) return null;
+    const draft = matchingConfirmation(message, trip);
+    if (!draft) return null;
     return { subject: header(message, 'subject'), from: header(message, 'from'), draft };
   }));
   return { messages: messages.filter(Boolean), nextPage: page.nextPageToken ?? '' };
@@ -123,9 +117,17 @@ function htmlText(html) {
   return template.content.textContent;
 }
 
-export function confirmationText(message) {
-  const plain = bodyParts(message.payload, 'text/plain').map(decodeBody).join('\n').trim();
-  const body = plain || bodyParts(message.payload, 'text/html').map(data => htmlText(decodeBody(data))).join('\n');
-  if (!body.trim()) throw new Error('gmailNoBody');
-  return ['From: ' + header(message, 'from'), 'Subject: ' + header(message, 'subject'), body].join('\n');
+function matchingConfirmation(message, trip) {
+  const envelope = 'From: ' + header(message, 'from') + '\nSubject: ' + header(message, 'subject') + '\n';
+  // Some confirmations include a short plain-text placeholder and put the reservation only in HTML.
+  for (const mime of ['text/plain', 'text/html']) {
+    const body = bodyParts(message.payload, mime).map(data => {
+      const decoded = decodeBody(data);
+      return mime === 'text/html' ? htmlText(decoded) : decoded;
+    }).join('\n');
+    if (!body.trim()) continue;
+    const draft = readConfirmation(envelope + body, trip.currency);
+    if (draft.provider && inTripWindow(draft, trip)) return draft;
+  }
+  return null;
 }
