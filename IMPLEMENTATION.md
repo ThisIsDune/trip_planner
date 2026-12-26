@@ -1,6 +1,6 @@
 # Trip Manager implementation
 
-[PLAN.md](PLAN.md) defines the first release. This document proposes the interface and engineering approach.
+[PLAN.md](PLAN.md) defines the trip workflows. This document describes the interface and engineering approach.
 
 ## Frontend design
 
@@ -71,6 +71,55 @@ Derive the budget from booking costs and manual expenses on every update. Show *
 Store language separately from trip currency. Use translation keys for labels, errors, empty states, and accessibility names. Use locale-aware date and currency formatting and update the document language when the traveler switches languages.
 
 Cache the shell, translation strings, and any local fonts needed for offline use. Show offline readiness after the cache is installed. Read ticket blobs from IndexedDB. Use an image viewer for QR screenshots and offer a local open or save action for PDFs so browsers with limited embedded PDF support have a fallback. Verify Safari’s behavior before marking PDF access complete. Treat failed writes and unavailable storage as visible errors and only show success once the write completes.
+
+## ChatGPT trip drafts and map
+
+### From chat to a new trip
+
+Example: plan a Montréal and Québec City trip in ChatGPT, with a museum on day two, a train on day three, and a hotel still to book in Québec City.
+
+1. In chat, ask for a Trip Manager draft. The draft includes the itinerary and booking to-dos.
+2. In **My trips → Import trip**, preview the trip dates, daily stops, unscheduled ideas, and booking to-dos. Fix any flagged dates or links, then create the trip.
+3. Open **Itinerary** to switch between the day’s list and map. From **Bookings**, import an existing train or hotel confirmation and choose the matching to-do, or add it separately.
+
+Use a reviewed draft import as the first handoff. The traveler can paste the draft or open a file exported from chat. When ChatGPT has browser access to Trip Manager, it can open the import screen and fill it for review. The traveler confirms before creating the trip.
+
+Use a versioned draft format that fits the current localhost app and browser storage. A future direct handoff from a regular chat would need an authorized way to reach the correct app without putting private booking details in a shareable URL.
+
+### Draft and reconciliation rules
+
+- A draft carries a format version, trip title and date range, cities, ordered stops, and proposed booking tasks. A stop can include a date, time, city, address or coordinates, and notes. Use draft-local references to link tasks to stops and translate those references to app IDs at creation.
+- Preview missing dates, references, and location details. Require valid trip dates and surface conflicts between stop dates and the trip window. Keep unscheduled ideas in a separate list that the traveler can schedule later. Save the reviewed trip as one operation so a failed import doesn’t leave a partial trip.
+- Create booking tasks as **To book** with empty confirmation and cost fields unless the traveler explicitly supplies those details. Record actual reservation dates independently of where the booking appears in the itinerary.
+- Let the existing booking import suggest compatible pending tasks by category, dates, and location. Offer **Complete this to-do** or **Add as a separate booking**. Keep the selected to-do’s ID and itinerary link when completing it, and use the confirmation reference to flag duplicates within the trip. A booking added by ChatGPT would use the same review and matching flow.
+- Subsequent changes use the existing trip editor. Keep booked reservations, ticket files, and budget entries when a linked stop is removed. Offer to link the retained booking to another stop or day.
+
+### Map inside Itinerary
+
+```text
+Itinerary      [Day 1] [Day 2] [Day 3]
+
+Day 2 · Milan                  Map
+1  09:00 · Cathedral    ←→    ① Cathedral
+   Booked · Open ticket
+2  14:00 · Gallery      ←→    ② Gallery
+   To book
+3  Café · Set location
+```
+
+Use the **Itinerary** tab as a daily workspace. Show the date and city above the map and stop list. On desktop, put the map beside the stop details. On phones, place a compact map below the day heading, followed by the chronological stop cards. Use the screenshot’s day heading, stop hierarchy, and booking status as layout cues. Each card shows its number, name, time if set, notes when present, and linked booking status or ticket action.
+
+Use the same numbers in the list and on the map, starting at 1 each day. Selecting a pin highlights its card and brings it into view. Selecting a mapped stop highlights its pin. A stop without a confirmed location keeps its number in the list and offers **Set location**.
+
+Store confirmed coordinates on the stop. If an imported address is ambiguous, offer candidates for review. Reordering stops updates both the card and pin numbers. Moving a stop to another day updates the map for each affected day. Deleting a stop removes its pin.
+
+The map uses OpenStreetMap tiles. A traveler can request place candidates from Photon or enter coordinates manually. The app saves confirmed coordinates with the stop. The stop list and details remain accessible offline.
+
+### Proposed build sequence
+
+1. Define the draft format and preview. Import a fixture with two cities, an unscheduled stop, and linked booking tasks. Verify the traveler can correct errors before saving.
+2. Connect booking import to existing to-dos. Verify a matched confirmation updates one booking, retains its itinerary link, and counts its cost once.
+3. Add the daily map and location confirmation. Verify that pins match cards by number, switching days updates both views, unresolved locations stay visible in the list, and reordering or moving a stop updates the pins.
 
 ## Build and verify
 

@@ -8,6 +8,33 @@ Use Node.js 22 or later. From this folder, run `node server.mjs` and open [Trip 
 
 Once **Ready offline** appears, the app can reopen without a network connection. Attach PDF tickets and QR screenshots to a booking, then open them from Bookings or from its linked itinerary entry. Trip data and attachments are stored in this browser. Clearing site data removes them.
 
+## Import an itinerary from ChatGPT
+
+Ask ChatGPT to turn your itinerary into version 1 Trip Manager JSON using this structure. In **My trips → Import trip**, paste the JSON or upload the file, then choose **Preview trip**. Make any corrections and click **Create trip**.
+
+```json
+{
+  "version": 1,
+  "title": "Milan and Venice",
+  "destination": "Italy",
+  "start": "2027-05-10",
+  "end": "2027-05-14",
+  "currency": "EUR",
+  "stops": [
+    {"ref": "duomo", "title": "Milan Cathedral", "date": "2027-05-10", "time": "09:00", "city": "Milan", "latitude": 45.4642, "longitude": 9.1916},
+    {"ref": "hotel", "title": "Hotel check-in", "date": "2027-05-12", "city": "Venice"},
+    {"ref": "cafe", "title": "Find a café"}
+  ],
+  "bookingTasks": [
+    {"title": "Book a Venice hotel", "category": "stay", "stopRef": "hotel", "bookingStart": "2027-05-12", "bookingEnd": "2027-05-14"}
+  ]
+}
+```
+
+Use unique stop references and ISO dates. A stop without a date stays under **Unscheduled**. Stops can also carry an address and notes. Include both coordinates when known. Booking task categories are `transport`, `stay`, and `attraction`. A task can use a `stopRef` or an itinerary `date`. Optional `bookingStart` and `bookingEnd` describe the reservation itself.
+
+For a stop without coordinates, open **Set location**, search its public place name or address, and confirm a candidate. Coordinates can also be entered manually. The basemap uses [OpenStreetMap](https://www.openstreetmap.org/copyright), and user-triggered place lookup uses [Photon](https://github.com/komoot/photon#demo-server). Both require internet access. The itinerary and saved pins’ coordinates remain available offline.
+
 ## Connect Gmail for booking import
 
 1. Create a dedicated project or select the Trip Manager project in [Google Cloud Console](https://console.cloud.google.com/).
