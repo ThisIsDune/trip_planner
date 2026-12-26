@@ -57,7 +57,7 @@ export function readConfirmation(text, currency) {
   const bookingHeaders = [...header.matchAll(/\bBooking\.com[ \t]+Confirmation[ \t]*[:：][ \t]*([a-z0-9-]+)/gi)];
   const reference = (bookingHeaders.at(-1)?.[1] || field(details, referenceLabels) || field(header, referenceLabels))
     .match(/^[A-Z0-9][A-Z0-9-]{3,39}(?![A-Z0-9-])/i)?.[0] ?? '';
-  const title = field(details, 'hotel name|property name|accommodation name|attraction name|酒店名称|住宿名称|景点名称')
+  const title = rental ? 'Car Rental' : field(details, 'hotel name|property name|accommodation name|attraction name|酒店名称|住宿名称|景点名称')
     || normalized.match(/\byour booking is confirmed at[ \t]+([^\n]+)/i)?.[1].trim()
     || subject;
   const nights = Number(field(details, 'your reservation').match(/^(\d{1,3})\s+nights?\b/i)?.[1]) || 0;

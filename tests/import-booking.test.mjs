@@ -56,7 +56,7 @@ Drop-off
 Sunday, 03 January 2027 13:00`, 'CAD');
   assert.deepEqual(draft, {
     provider: 'Booking.com',
-    title: 'Thanks! Your car rental with Example Rental is confirmed',
+    title: 'Car Rental',
     reference: 'EXAMPLE123',
     date: '2026-12-31',
     endDate: '2027-01-03',

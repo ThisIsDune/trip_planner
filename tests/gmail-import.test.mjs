@@ -91,6 +91,8 @@ test('finds a car rental in an older page using the HTML alternative', async con
   const older = await searchGmail(trip, first.nextPage);
   assert.deepEqual(seenPages, [null, 'older']);
   assert.equal(older.nextPage, '');
+  assert.match(older.messages[0].subject, /Your car rental with Example Rental is confirmed/);
+  assert.equal(older.messages[0].draft.title, 'Car Rental');
   assert.equal(older.messages[0].draft.date, '2026-12-31');
   assert.equal(older.messages[0].draft.endDate, '2027-01-03');
   assert.equal(older.messages[0].draft.category, 'transport');
