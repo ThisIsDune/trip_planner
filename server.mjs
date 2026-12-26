@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 const files = new Map([
   ['index.html', 'text/html'], ['style.css', 'text/css'], ['app.js', 'text/javascript'],
   ['strings.js', 'text/javascript'], ['model.js', 'text/javascript'],
-  ['storage.js', 'text/javascript'], ['sw.js', 'text/javascript']
+  ['import-booking.js', 'text/javascript'], ['storage.js', 'text/javascript'], ['sw.js', 'text/javascript']
 ]);
 const port = Number(process.env.PORT ?? 5173);
 

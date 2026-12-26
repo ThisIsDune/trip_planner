@@ -1,6 +1,7 @@
 import { id, totals, minorUnits, currencyDigits } from './model.js';
 import { loadTrips, loadFile, saveTrip, deleteTrip } from './storage.js';
 import { labels } from './strings.js';
+import { readConfirmation } from './import-booking.js';
 
 const app = document.querySelector('#app');
 const editor = document.querySelector('#editor');
@@ -61,7 +62,7 @@ function render() {
 }
 
 function hub() {
-  return `<section class="hub-hero"><div><h1>${t('trips')}</h1><p>${t('intro')}</p></div>${button('newTrip', 'trip', '', 'primary')}</section>
+  return `<section class="hub-hero"><div><h1>${t('trips')}</h1><p>${t('intro')}</p></div><div class="item-actions">${button('importBookings', 'import')}${button('newTrip', 'trip', '', 'primary')}</div></section>
   ${trips.length ? `<ul class="trip-list">${[...trips].sort((a, b) => a.start.localeCompare(b.start)).map(trip => `
   <li><a class="trip-card" href="${tripHref(trip)}"><span class="trip-date">${e(dates(trip))}</span><span class="trip-name">${e(trip.title)}</span>
   ${trip.destination ? `<span class="muted">${e(trip.destination)}</span>` : ''}<span class="trip-arrow" aria-hidden="true">↗</span></a></li>`).join('')}</ul>`
@@ -139,10 +140,10 @@ const currencyOptions = () => {
   return Intl.supportedValuesOf('currency').map(code => [code, code + ' · ' + names.of(code)]);
 };
 
-function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove') {
+function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove', submitLabel = 'save') {
   editor.innerHTML = `<form><div class="section-head"><h2 id="editor-title">${t(title)}</h2>${button('close', 'close-editor', '', 'quiet')}</div>
     <div class="form-fields">${fields}</div><p class="error" role="alert"></p>
-    <div class="form-actions">${onDelete ? button(deleteLabel, 'delete-item', '', 'danger') : ''}<div>${button('cancel', 'close-editor')}<button class="primary" type="submit">${t('save')}</button></div></div></form>`;
+    <div class="form-actions">${onDelete ? button(deleteLabel, 'delete-item', '', 'danger') : ''}<div>${button('cancel', 'close-editor')}<button class="primary" type="submit">${t(submitLabel)}</button></div></div></form>`;
   const form = editor.querySelector('form');
   const run = async operation => {
     if (busy) return;
@@ -150,10 +151,14 @@ function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove') {
     const controls = [...form.elements].filter(control => !control.disabled);
     controls.forEach(control => { control.disabled = true; });
     try {
-      await operation();
+      const next = await operation();
       editor.close();
-      render();
-      announce(t('saved'));
+      if (typeof next === 'function') {
+        next();
+      } else {
+        render();
+        announce(t('saved'));
+      }
     } catch (error) {
       editor.querySelector('.error').textContent = labels[error.message] ? t(error.message) : t('saveError');
     } finally {
@@ -230,17 +235,40 @@ function editStop(trip, stopId, day = trip.start) {
     }, stop ? () => persist({ ...trip, stops: trip.stops.filter(item => item.id !== stop.id), bookings: trip.bookings.map(item => item.stopId === stop.id ? { ...item, stopId: '' } : item) }) : null);
 }
 
-function editBooking(trip, bookingId) {
+function importBooking() {
+  if (!trips.length) {
+    announce(t('importNeedsTrip'));
+    return;
+  }
+  const choices = trips.map(trip => [trip.id, trip.title + ' · ' + dates(trip)]);
+  openEditor('importBookings',
+    `<p>${t('importHelp')}</p>` + select('importTrip', 'tripId', choices) +
+    `<label>${t('importEmail')}<textarea name="confirmation" rows="8" required maxlength="60000"></textarea></label>`,
+    values => {
+      const trip = trips.find(item => item.id === values.tripId);
+      const draft = readConfirmation(values.confirmation, trip.currency);
+      if (!draft.provider) throw new Error('importProviderError');
+      if (draft.reference && trip.bookings.some(item => item.reference?.toLowerCase() === draft.reference.toLowerCase())) {
+        throw new Error('importDuplicate');
+      }
+      if (draft.date < trip.start || draft.date > trip.end) draft.date = '';
+      return () => editBooking(trip, '', draft);
+    }, null, 'remove', 'reviewImport');
+}
+
+function editBooking(trip, bookingId, imported) {
   const booking = trip.bookings.find(item => item.id === bookingId);
-  const linked = booking?.stopId ? 'stop:' + booking.stopId : booking?.date ? 'date' : '';
+  const initial = booking ?? imported;
+  const linked = initial?.stopId ? 'stop:' + initial.stopId : initial?.date ? 'date' : '';
   const links = [['', t('none')], ['date', t('dayLink')], ...[...trip.stops].sort((a,b) => a.date.localeCompare(b.date)).map(stop => ['stop:' + stop.id, dateText(stop.date) + ' · ' + stop.title])];
   const files = booking?.files ?? [];
-  openEditor(booking ? 'editBooking' : 'addBooking',
-    input('title', 'title', booking?.title, 'text', 'required maxlength="120"') +
-    `<div class="field-row">${select('category', 'category', options(categories), booking?.category)}${select('status', 'status', options(['todo', 'booked']), booking?.status)}</div>
-    <div class="field-row">${select('link', 'link', links, linked)}${input('date', 'date', booking?.date ?? trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}</div>` +
-    input('cost', 'cost', amountValue(trip, booking?.cost), 'text', 'inputmode="decimal"') +
-    input('reference', 'reference', booking?.reference, 'text', 'maxlength="160"') +
+  openEditor(imported ? 'reviewImport' : booking ? 'editBooking' : 'addBooking',
+    (imported ? `<p>${t('reviewHelp')}</p>` : '') +
+    input('title', 'title', initial?.title, 'text', 'required maxlength="120"') +
+    `<div class="field-row">${select('category', 'category', options(categories), initial?.category)}${select('status', 'status', options(['todo', 'booked']), booking?.status ?? (imported?.reference ? 'booked' : undefined))}</div>
+    <div class="field-row">${select('link', 'link', links, linked)}${input('date', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}</div>` +
+    input('cost', 'cost', amountValue(trip, initial?.cost), 'text', 'inputmode="decimal"') +
+    input('reference', 'reference', initial?.reference, 'text', 'maxlength="160"') +
     input('url', 'url', booking?.url, 'url', 'pattern="https?://.+" maxlength="2000"') + notes(booking?.notes) +
     `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple></label>` +
     files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join(''),
@@ -252,11 +280,15 @@ function editBooking(trip, bookingId) {
         return { id: id(), name: file.name, type, blob: new Blob([file], { type }) };
       });
       const { link, date, ...data } = values;
+      if (imported && data.reference.trim() && trip.bookings.some(item => item.reference?.toLowerCase() === data.reference.trim().toLowerCase())) {
+        throw new Error('importDuplicate');
+      }
       const item = { ...data, id: booking?.id ?? id(), title: validateName(data.title), cost: parseAmount(data.cost, trip),
         stopId: link?.startsWith('stop:') ? link.slice(5) : '', date: link === 'date' ? date : '',
         files: [...files.filter(file => !removed.includes(file.id)), ...added.map(({ id, name, type }) => ({ id, name, type }))] };
       const records = booking ? trip.bookings.map(old => old.id === item.id ? item : old) : [...trip.bookings, item];
       await persist({ ...trip, bookings: records }, { files: added, remove: removed });
+      if (imported) location.hash = tripHref(trip, 'bookings');
     }, booking ? () => persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== booking.id) }, { remove: files.map(file => file.id) }) : null);
   const link = editor.querySelector('[name=link]');
   const date = editor.querySelector('[name=date]');
@@ -320,6 +352,7 @@ app.addEventListener('click', event => {
   const { action, id: entityId } = control.dataset;
   const trip = activeTrip();
   if (action === 'trip') editTrip(trip);
+  else if (action === 'import') importBooking();
   else if (!trip) announce(t('missingRecord'));
   else if (action === 'stop') editStop(trip, entityId);
   else if (action === 'stop-day') editStop(trip, '', entityId);

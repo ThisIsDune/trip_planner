@@ -1,4 +1,13 @@
 export const labels = {
+  importBookings: ['Import bookings','导入预订'],
+  importTrip: ['Save to trip','保存到旅行'],
+  importEmail: ['Confirmation email text','确认邮件内容'],
+  importHelp: ['Paste a Booking.com or Trip.com confirmation from Gmail or Outlook. Include the sender and subject if available.','粘贴 Gmail 或 Outlook 中的 Booking.com 或 Trip.com 确认邮件。如有发件人和主题，请一并粘贴。'],
+  importNeedsTrip: ['Create a trip before importing a booking.','请先创建旅行，再导入预订。'],
+  importProviderError: ['Include Booking.com or Trip.com in the pasted confirmation so the app can identify the booking provider.','请在粘贴内容中包含 Booking.com 或 Trip.com，以便识别预订平台。'],
+  importDuplicate: ['This confirmation number already exists in the selected trip.','所选旅行中已有此确认编号。'],
+  reviewImport: ['Review booking','核对预订'],
+  reviewHelp: ['Check the details before saving. Enter missing fields and attach ticket files here.','保存前请核对信息，补充缺失字段，并在此添加票券文件。'],
   brand: ['Trip Manager','旅行管家'], language: ['Language','语言'], trips: ['My trips','我的旅行'], newTrip: ['New trip','新建旅行'],
   intro: ['Keep your plans, reservations, and expenses together.','在一个地方管理行程、预订和开支。'],
   emptyTrips: ['No trips yet','还没有旅行'], startTrip: ['Add a trip to start planning.','添加一次旅行，开始规划。'],
