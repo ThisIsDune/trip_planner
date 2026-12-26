@@ -2,6 +2,7 @@ import { id, totals, minorUnits, currencyDigits, wholeSharePercent, shareBasisPo
 import { loadTrips, loadFile, saveTrip, deleteTrip } from './storage.js';
 import { labels } from './strings.js';
 import { readConfirmation } from './import-booking.js';
+import { connectGmail, gmailClientId, gmailConnected, loadGoogleIdentity, readGmailConfirmation, saveGmailClientId, searchGmail } from './gmail-import.js';
 
 const app = document.querySelector('#app');
 const editor = document.querySelector('#editor');
@@ -233,15 +234,30 @@ function editStop(trip, stopId, day = trip.start) {
 }
 
 function importBooking(trip, onImport) {
-  importer.innerHTML = `<form><div class="section-head"><h2 id="booking-import-title">${t('importBooking')}</h2></div>
+  const configuredId = gmailClientId();
+  importer.innerHTML = `<div class="section-head"><h2 id="booking-import-title">${t('importBooking')}</h2>${button('close', 'close-import', '', 'quiet')}</div>
+    <section class="gmail-picker" aria-labelledby="gmail-heading">
+      <div class="section-head"><h3 id="gmail-heading">Gmail</h3>${button('gmailSearch', 'gmail-search', '', 'primary')}</div>
+      <p class="muted" data-gmail-status role="status"></p>
+      <p class="error" data-gmail-error role="alert"></p>
+      <ul class="gmail-results"></ul>
+      <div data-gmail-more hidden>${button('gmailMore', 'gmail-more')}</div>
+      <details ${configuredId ? '' : 'open'}>
+        <summary>${t('gmailSetup')}</summary>
+        <form data-gmail-setup class="form-fields">
+          <label>${t('gmailClientId')}<input name="clientId" required value="${e(configuredId)}" autocomplete="off" spellcheck="false"></label>
+          <p class="muted">${t('gmailSetupHint')}</p>
+          <div><button type="submit">${t('save')}</button></div>
+        </form>
+      </details>
+    </section>
+    <details class="paste-import"><summary>${t('pasteConfirmation')}</summary><form data-paste-import>
     <div class="form-fields"><label>${t('importEmail')}<textarea name="confirmation" rows="8" required maxlength="60000" autofocus placeholder="${t('importHelp')}"></textarea></label></div>
     <p class="error" role="alert"></p>
-    <div class="form-actions"><div>${button('cancel', 'close-import')}<button class="primary" type="submit">${t('reviewImport')}</button></div></div></form>`;
-  const form = importer.querySelector('form');
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const draft = readConfirmation(new FormData(form).get('confirmation'), trip.currency);
-    const error = form.querySelector('.error');
+    <div class="form-actions"><div><button class="primary" type="submit">${t('reviewImport')}</button></div></div></form></details>`;
+  const form = importer.querySelector('[data-paste-import]');
+  const apply = (text, error) => {
+    const draft = readConfirmation(text, trip.currency);
     if (!draft.provider) {
       error.textContent = t('importProviderError');
       return;
@@ -252,9 +268,133 @@ function importBooking(trip, onImport) {
     }
     importer.close();
     onImport(draft);
+  };
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    apply(new FormData(form).get('confirmation'), form.querySelector('.error'));
   });
-  form.querySelector('[data-action="close-import"]').addEventListener('click', () => importer.close());
+  importer.querySelector('[data-action="close-import"]').addEventListener('click', () => importer.close());
+  setupGmailPicker(apply);
   importer.showModal();
+}
+
+function setupGmailPicker(apply) {
+  const setup = importer.querySelector('[data-gmail-setup]');
+  const search = importer.querySelector('[data-action="gmail-search"]');
+  const more = importer.querySelector('[data-gmail-more]');
+  const list = importer.querySelector('.gmail-results');
+  const status = importer.querySelector('[data-gmail-status]');
+  const error = importer.querySelector('[data-gmail-error]');
+  const controller = new AbortController();
+  const { signal } = controller;
+  let authorization;
+  let working = false;
+  let nextPage = '';
+  importer.addEventListener('close', () => controller.abort(), { once: true });
+
+  function showError(cause) {
+    error.textContent = t(Object.hasOwn(labels, cause.message) ? cause.message : 'gmailRequestFailed');
+  }
+
+  function updateSearch() {
+    search.disabled = working;
+    search.textContent = t(gmailConnected() ? 'gmailSearch' : 'gmailConnect');
+  }
+
+  async function perform(message, operation) {
+    if (working || signal.aborted) return;
+    working = true;
+    updateSearch();
+    error.textContent = '';
+    status.textContent = t(message);
+    try { await operation(); }
+    catch (cause) {
+      if (!signal.aborted) {
+        status.textContent = '';
+        showError(cause);
+      }
+    } finally {
+      working = false;
+      if (!signal.aborted) updateSearch();
+    }
+  }
+
+  async function prepare() {
+    if (!gmailClientId()) {
+      status.textContent = t('gmailSetupHint');
+      return;
+    }
+    await perform('gmailLoading', async () => {
+      authorization = await loadGoogleIdentity();
+      if (signal.aborted) return;
+      status.textContent = '';
+      if (gmailConnected()) {
+        status.textContent = t('gmailSearching');
+        await find();
+      }
+    });
+  }
+
+  async function find(pageToken = '') {
+    if (!pageToken) {
+      list.replaceChildren();
+      more.hidden = true;
+    }
+    const page = await searchGmail(pageToken, signal);
+    if (signal.aborted) return;
+    for (const message of page.messages) {
+      const item = document.createElement('li');
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      const title = document.createElement('strong');
+      title.textContent = message.subject || t('gmailNoSubject');
+      const detail = document.createElement('span');
+      detail.className = 'muted';
+      detail.textContent = [message.from, Number.isFinite(message.date) ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(message.date) : ''].filter(Boolean).join(' · ');
+      choice.append(title, detail);
+      choice.addEventListener('click', () => void perform('gmailReading', async () => {
+        const text = await readGmailConfirmation(message.id, signal);
+        if (signal.aborted) return;
+        status.textContent = '';
+        apply(text, error);
+      }));
+      item.append(choice);
+      list.append(item);
+    }
+    nextPage = page.nextPage;
+    more.hidden = !nextPage;
+    status.textContent = list.children.length ? t('gmailChoose') : t('gmailNoResults');
+  }
+
+  setup.addEventListener('submit', event => {
+    event.preventDefault();
+    if (working) return;
+    try {
+      saveGmailClientId(setup.elements.namedItem('clientId').value.trim());
+      setup.closest('details').open = false;
+      list.replaceChildren();
+      more.hidden = true;
+      void prepare();
+    } catch (cause) { showError(cause); }
+  });
+  search.addEventListener('click', () => {
+    if (!gmailClientId()) {
+      setup.closest('details').open = true;
+      setup.elements.namedItem('clientId').focus();
+      return;
+    }
+    if (!authorization) {
+      void prepare();
+      return;
+    }
+    void perform('gmailSearching', async () => {
+      if (!gmailConnected()) await connectGmail(authorization, gmailClientId());
+      if (!signal.aborted) await find();
+    });
+  });
+  more.querySelector('button').addEventListener('click', () => void perform('gmailSearching', () => find(nextPage)));
+  updateSearch();
+  void prepare();
 }
 
 function duplicateReference(trip, reference) {

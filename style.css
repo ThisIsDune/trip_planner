@@ -111,6 +111,13 @@ p { line-height: 1.5; }
 dialog { width: min(580px, calc(100vw - 1.4rem)); max-height: calc(100dvh - 1.5rem); padding: 1.2rem; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); }
 dialog::backdrop { background: #132b3b9c; }
 .form-fields { display: grid; gap: .85rem; }
+.gmail-picker, .paste-import { margin-top: .9rem; }
+.gmail-picker details, .paste-import { border-top: 1px solid var(--line); padding-top: .75rem; }
+.gmail-picker summary, .paste-import summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
+.gmail-picker details form, .paste-import form { margin-top: .55rem; }
+.gmail-results { list-style: none; padding: 0; display: grid; gap: .45rem; }
+.gmail-results button { width: 100%; display: grid; justify-items: start; text-align: left; gap: .2rem; overflow-wrap: anywhere; }
+[data-gmail-more] { margin-bottom: .7rem; }
 .form-fields label { display: grid; gap: .3rem; min-width: 0; font-weight: 650; font-size: .9rem; }
 .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .form-fields input, .form-fields select, textarea { width: 100%; min-width: 0; }

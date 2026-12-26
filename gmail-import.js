@@ -1,0 +1,128 @@
+const scope = 'https://www.googleapis.com/auth/gmail.readonly';
+const baseURL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
+const query = '{from:booking.com from:trip.com} {subject:booking subject:reservation subject:confirmation subject:ticket subject:预订 subject:订单 subject:确认 subject:出票}';
+const clientKey = 'trip-gmail-client-id';
+let token;
+let identityLibrary;
+
+export const validClientId = value => /^[\w-]+\.apps\.googleusercontent\.com$/.test(value);
+export const gmailConnected = () => Boolean(token && token.expires > Date.now());
+export function gmailClientId() {
+  try { return localStorage.getItem(clientKey) ?? ''; } catch { return ''; }
+}
+
+export function saveGmailClientId(value) {
+  if (!validClientId(value)) throw new Error('gmailClientInvalid');
+  if (value !== gmailClientId()) token = undefined;
+  localStorage.setItem(clientKey, value);
+}
+
+export function loadGoogleIdentity() {
+  if (identityLibrary) return identityLibrary;
+  identityLibrary = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    const fail = () => {
+      script.remove();
+      reject(new Error('gmailGoogleUnavailable'));
+    };
+    script.addEventListener('load', () => {
+      const authorization = globalThis.google?.accounts?.oauth2;
+      if (authorization) resolve(authorization);
+      else fail();
+    }, { once: true });
+    script.addEventListener('error', fail, { once: true });
+    document.head.append(script);
+  }).catch(error => {
+    identityLibrary = undefined;
+    throw error;
+  });
+  return identityLibrary;
+}
+
+export function connectGmail(authorization, clientId) {
+  return new Promise((resolve, reject) => {
+    const client = authorization.initTokenClient({
+      client_id: clientId,
+      scope,
+      include_granted_scopes: false,
+      callback: response => {
+        if (response.error || !response.access_token || !authorization.hasGrantedAllScopes(response, scope)) {
+          reject(new Error('gmailAuthorizationFailed'));
+          return;
+        }
+        token = { value: response.access_token, expires: Date.now() + Number(response.expires_in) * 1000 - 15000 };
+        resolve();
+      },
+      error_callback: () => reject(new Error('gmailPopupFailed'))
+    });
+    client.requestAccessToken({ prompt: 'select_account' });
+  });
+}
+
+async function request(url, signal) {
+  if (!gmailConnected()) throw new Error('gmailReconnect');
+  const access = token;
+  const response = await fetch(url, { headers: { Authorization: 'Bearer ' + access.value }, signal });
+  if (response.status === 401) {
+    if (token === access) token = undefined;
+    throw new Error('gmailReconnect');
+  }
+  if (response.status === 403) throw new Error('gmailAccessFailed');
+  if (!response.ok) throw new Error('gmailRequestFailed');
+  return response.json();
+}
+
+function header(message, name) {
+  return message.payload?.headers?.find(item => item.name.toLowerCase() === name)?.value ?? '';
+}
+
+export async function searchGmail(pageToken, signal) {
+  const url = new URL(baseURL);
+  url.searchParams.set('q', query);
+  url.searchParams.set('maxResults', '12');
+  if (pageToken) url.searchParams.set('pageToken', pageToken);
+  const page = await request(url, signal);
+  const messages = await Promise.all((page.messages ?? []).map(async ({ id }) => {
+    const url = new URL(baseURL + '/' + encodeURIComponent(id));
+    url.searchParams.set('format', 'metadata');
+    for (const name of ['Subject', 'From', 'Date']) url.searchParams.append('metadataHeaders', name);
+    const message = await request(url, signal);
+    return { id, subject: header(message, 'subject'), from: header(message, 'from'), date: Number(message.internalDate) };
+  }));
+  return { messages, nextPage: page.nextPageToken ?? '' };
+}
+
+function bodyParts(part, mimeType) {
+  if (!part || part.filename || header({ payload: part }, 'content-disposition').startsWith('attachment')) return [];
+  if (part.mimeType === mimeType && part.body?.data) return [part.body.data];
+  return (part.parts ?? []).flatMap(child => bodyParts(child, mimeType));
+}
+
+function decodeBody(data) {
+  const binary = atob(data.replaceAll('-', '+').replaceAll('_', '/'));
+  return new TextDecoder().decode(Uint8Array.from(binary, character => character.charCodeAt(0)));
+}
+
+function htmlText(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  template.content.querySelectorAll('head, script, style, template, noscript').forEach(node => node.remove());
+  for (const node of template.content.querySelectorAll('br, p, div, tr, li, h1, h2, h3, td, th')) {
+    node.after(document.createTextNode(node.matches('td, th') ? '\t' : '\n'));
+  }
+  return template.content.textContent;
+}
+
+export function confirmationText(message) {
+  const plain = bodyParts(message.payload, 'text/plain').map(decodeBody).join('\n').trim();
+  const body = plain || bodyParts(message.payload, 'text/html').map(data => htmlText(decodeBody(data))).join('\n');
+  if (!body.trim()) throw new Error('gmailNoBody');
+  return ['From: ' + header(message, 'from'), 'Subject: ' + header(message, 'subject'), body].join('\n');
+}
+
+export async function readGmailConfirmation(id, signal) {
+  const url = new URL(baseURL + '/' + encodeURIComponent(id));
+  url.searchParams.set('format', 'full');
+  return confirmationText(await request(url, signal));
+}
