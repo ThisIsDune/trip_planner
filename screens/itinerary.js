@@ -51,7 +51,7 @@ function lead(trip, day) {
     booking: () => `<button type="button" class="lead-action" data-action="booking" data-id="${e(card.booking.id)}">${t('bookingDetails')}${arrow}</button>`,
     map: () => `<a class="lead-action" href="${href('map', { tripId: trip.id }, { date: day })}">${t('viewDayMap')}${arrow}</a>`,
     ideas: () => `<a class="lead-action" href="${href('ideas', { tripId: trip.id }, { city: card.context.city })}">${t('browseIdeas')}${arrow}</a>`,
-    add: () => `<button type="button" class="lead-action" data-action="stop-day" data-id="${e(day)}">+ ${t('addAStop')}${arrow}</button>`
+    add: () => `<button type="button" class="lead-action content-edit" data-action="stop-day" data-id="${e(day)}">+ ${t('addAStop')}${arrow}</button>`
   }[card.action]();
   return `<section class="lead" aria-label="${e(dayText(day))}">
     <div class="lead-body"><p class="lead-label">${label}</p>
@@ -125,8 +125,8 @@ export function mapView(trip, route) {
       ${offline ? `<section class="offline-card"><h2>${t('mapUnavailable')}</h2><p>${t('mapUnavailableHelp')}</p><button type="button" class="primary" data-action="retry-map">${t('retryMap')}</button></section>`
         : stops.length ? `<div class="day-map" role="group" aria-label="${t('dayMap')}" data-day-map></div><p class="muted map-caption">${e(missing ? tf('mappedCount', { mapped, missing }) : tf('allMapped', { mapped }))}</p>` : ''}
       ${stops.length ? `<ol class="map-list">${rows}</ol>` : `<p class="empty">${t('noStops')}</p>`}
-      <div class="actions-row">${stops.filter(stop => !stop.time).length > 1 ? `<button type="button" class="mist" data-action="edit-order" aria-pressed="${editingOrder}">${t(editingOrder ? 'doneOrder' : 'editOrder')}</button>` : ''}
-        <button type="button" class="primary" data-action="stop-day" data-id="${e(day)}">+ ${t('addStop')}</button></div>`,
+      <div class="actions-row">${stops.filter(stop => !stop.time).length > 1 ? `<button type="button" class="mist content-edit" data-action="edit-order" aria-pressed="${editingOrder}">${t(editingOrder ? 'doneOrder' : 'editOrder')}</button>` : ''}
+        <button type="button" class="primary content-edit" data-action="stop-day" data-id="${e(day)}">+ ${t('addStop')}</button></div>`,
     mount(root) {
       const map = root.querySelector('[data-day-map]');
       return map ? mountDayMap(map, stops, t) : undefined;

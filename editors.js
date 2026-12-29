@@ -6,8 +6,11 @@ import { readConfirmation } from './import-booking.js';
 import { connectGmail, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
 import { bookingCategories as categories, matchingTasks, validCoordinates } from './trip-draft.js';
 import { findPlaces } from './day-map.js';
-import { state, t, e, dateText, dates, amountValue, button, render, announce, persist, navigate } from './ui.js';
+import { state, t, tf, e, dateText, dates, today, amountValue, button, render, announce, persist, navigate, forgetLocal } from './ui.js';
 import { href } from './router.js';
+import { deleteSharedTrip, updateVersioned } from './api.js';
+import { refreshTrip, refreshList } from './sync.js';
+import { can, tripPatch, tripValues } from './sharing.js';
 
 const editor = document.querySelector('#editor');
 const importer = document.querySelector('#booking-import');
@@ -18,7 +21,7 @@ const notes = value => `<label>${t('notes')}<textarea name="notes" maxlength="40
 const select = (label, name, entries, selected, descriptionId) => `<label>${t(label)}<select name="${name}"${descriptionId ? ` aria-describedby="${descriptionId}"` : ''}>${entries.map(([key, text]) => `<option value="${e(key)}" ${key === selected ? 'selected' : ''}>${e(text)}</option>`).join('')}</select></label>`;
 const options = keys => keys.map(key => [key, t(key)]);
 const currencyOptions = () => {
-  const names = new Intl.DisplayNames([locale], { type: 'currency' });
+  const names = new Intl.DisplayNames([state.locale], { type: 'currency' });
   return Intl.supportedValuesOf('currency').map(code => [code, code + ' · ' + names.of(code)]);
 };
 
@@ -38,7 +41,8 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
       render();
       announce(t('saved'));
     } catch (error) {
-      editor.querySelector('.error').textContent = labels[error.message] ? t(error.message) : t('saveError');
+      // Inputs stay in the form; a conflict also shows what the other traveler saved (§4.3).
+      editor.querySelector('.error').textContent = (labels[error.message] ? t(error.message) : t('saveError')) + (error.detail ? ' ' + error.detail : '');
     } finally {
       controls.forEach(control => { control.disabled = false; });
       state.busy = false;
@@ -67,12 +71,49 @@ function parseAmount(value, trip) {
   try { return minorUnits(value, trip.currency); } catch { throw new Error('amountError'); }
 }
 
+const tripFields = draft => input('title', 'title', draft.title, 'text', 'required maxlength="120"') + input('destination', 'destination', draft.destination, 'text', 'maxlength="150"') +
+  `<div class="field-row">${input('start', 'start', draft.start, 'date', 'required')}${input('end', 'end', draft.end, 'date', 'required')}</div>` +
+  select('currency', 'currency', currencyOptions(), draft.currency);
+
+function linkTripDates() {
+  const start = editor.querySelector('[name=start]');
+  const end = editor.querySelector('[name=end]');
+  start.addEventListener('change', () => { if (start.value > end.value) end.value = start.value; });
+}
+
+// Shared trip: a versioned update. On a conflict the editor stays open with the input kept, shows the saved values,
+// and the next save is made against the version just seen.
+function editSharedTrip(trip) {
+  let version = trip.version;
+  const columns = 'id, version, title, destination, start_date, end_date, currency';
+  openEditor('editTrip', tripFields(trip), async values => {
+    if (!values.title.trim()) throw new Error('invalidName');
+    if (!values.start || !values.end || values.end < values.start) throw new Error('dateError');
+    try {
+      const saved = await updateVersioned('trip', trip.id, version, tripPatch(values), columns);
+      version = saved.version;
+    } catch (error) {
+      if (error.code !== 'editConflict') throw new Error(error.code ?? 'saveError');
+      version = error.current.version;
+      const current = tripValues(error.current);
+      const conflict = new Error('editConflict');
+      conflict.detail = tf('savedVersion', { title: current.title, dates: dates(current) });
+      void refreshTrip(trip.id, { force: true });
+      throw conflict;
+    }
+    await refreshTrip(trip.id, { force: true });
+  }, can(trip, 'manage') ? async () => {
+    try { await deleteSharedTrip(trip.id); } catch (error) { throw new Error(error.code ?? 'saveError'); }
+    await refreshList();
+    navigate('/', { replace: true });
+  } : null, 'deleteTrip');
+  linkTripDates();
+}
+
 export function editTrip(trip) {
+  if (trip?.shared) return editSharedTrip(trip);
   const draft = trip ?? { id: id(), title: '', destination: '', start: today(), end: today(), currency: 'USD', budget: null, stops: [], bookings: [], expenses: [] };
-  openEditor(trip ? 'editTrip' : 'newTrip',
-    input('title', 'title', draft.title, 'text', 'required maxlength="120"') + input('destination', 'destination', draft.destination, 'text', 'maxlength="150"') +
-    `<div class="field-row">${input('start', 'start', draft.start, 'date', 'required')}${input('end', 'end', draft.end, 'date', 'required')}</div>` +
-    select('currency', 'currency', currencyOptions(), draft.currency),
+  openEditor(trip ? 'editTrip' : 'newTrip', tripFields(draft),
     async values => {
       if (values.end < values.start) throw new Error('dateError');
       if ([...draft.stops, ...draft.bookings, ...draft.expenses].some(item => item.date && (item.date < values.start || item.date > values.end))) throw new Error('datesInUse');
@@ -88,12 +129,10 @@ export function editTrip(trip) {
     },
     trip ? async () => {
       await deleteTrip(trip);
-      state.trips = state.trips.filter(item => item.id !== trip.id);
+      forgetLocal(trip.id);
       navigate('/', { replace: true });
     } : null, 'deleteTrip');
-  const start = editor.querySelector('[name=start]');
-  const end = editor.querySelector('[name=end]');
-  start.addEventListener('change', () => { if (start.value > end.value) end.value = start.value; });
+  linkTripDates();
 }
 
 export function editStop(trip, stopId, day = trip.start) {

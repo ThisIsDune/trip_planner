@@ -2,6 +2,21 @@
 
 A browser-based hub for trips, bookings, itineraries, tickets, and budgets.
 
+## Progress
+
+Phases are defined in [IMPLEMENTATION.md §9](IMPLEMENTATION.md#9-implementation-phases).
+
+| Phase | Status | Notes |
+| --- | --- | --- |
+| 0. Groundwork | ✅ Done (2026-12-29) | Pilot on Cloudflare Pages and Supabase, Google sign-in verified on desktop and iPhone, Calendar and storage spikes recorded, open questions decided. Pending: the 8-day iPhone storage revisit (around 2027-01-06). |
+| 1. Shell and design system | ✅ Done | Path routes, per-screen modules, design tokens, My trips, sheets, not-available page. |
+| 2. Accounts, trips and sharing | 🚧 Two-account check pending | Migration applied to the pilot on 2026-12-29, and 52 of 52 policy tests pass. Shared trips, Who's going with roles and invite links, `/join`, revision polling, conflict handling, per-account cache. Still to do: the exit checks with two Google accounts. |
+| 3. Itinerary, ideas and maps | Not started | Moves stops and ideas to the server. |
+| 4. Bookings, imports and tickets | Not started | |
+| 5. Expenses and settlement | Not started | |
+| 6. Reminders and booking outcomes | Not started | |
+| 7. Migration and pilot release | Not started | Gate for general invites. |
+
 ## Run locally
 
 Use Node.js 22 or later. From this folder, run `node server.mjs` and open [Trip Manager](http://127.0.0.1:5173). Use the same browser profile and URL to reopen your saved trips. Run `node --test tests/*.test.mjs` for the unit tests.
@@ -11,6 +26,18 @@ Once **Ready offline** appears, the app can reopen without a network connection.
 ## Hosted pilot setup (Phase 0)
 
 Run `scripts/phase0-wizard.sh` from this folder. It walks you through creating the Supabase project, the Cloudflare Pages project (build command `sh scripts/build.sh`, output `dist`), and the Google Cloud OAuth client. It writes the public values to `config.js` and the private ones to `.env`, which git ignores. Then open `/account` to check that Sign in with Google works.
+
+## Shared trips (Phase 2)
+
+Sign in with Google from **My trips** or **Account**. Trips you create while signed in are stored in Supabase and can be shared. Trips created before signing in stay on this device, marked **On this device**, until the Phase 7 migration.
+
+- **Invite:** open **Who's going**, choose **Can view** or **Can edit**, and select **Copy invite link**. Each link works once, for one traveler, and expires after 7 days. Unused links can be revoked.
+- **Join:** the traveler opens the link, signs in, and selects **Join trip**.
+- **Roles:** the organizer can change a traveler's role or remove them. Editors can edit trip details. Viewers can only read.
+- **Sync:** open trips refresh every 10 seconds while visible, and on focus and reconnect. If two people edit the same trip details, the second save shows a conflict, keeps the input, and saves over the first only when submitted again.
+- **Not yet shared:** stops, bookings, ideas and expenses arrive on shared trips in Phases 3 to 5. Until then, shared trips show those tabs read-only.
+
+Database changes live in `supabase/migrations/`. Apply them with `supabase db push --remote`, which needs the database password from `.env`. Run the policy tests with `sh scripts/test-db.sh`. It needs no Docker, unlike `supabase test db`, and runs each file in a transaction that is aborted, so nothing is saved.
 
 ## Import an itinerary from ChatGPT
 

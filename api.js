@@ -1,0 +1,81 @@
+// Supabase calls: snapshot, versioned update and RPCs with request IDs (IMPLEMENTATION.md §1.3, §4.1, §4.3).
+// Every failure becomes an ApiError whose code is a strings.js key the UI can show.
+import { authClient } from './auth.js';
+
+export class ApiError extends Error {
+  constructor(code, current = null) {
+    super(code);
+    this.code = code;
+    this.current = current;
+  }
+}
+
+const offline = () => globalThis.navigator?.onLine === false;
+
+export function classify(error) {
+  if (offline() || (!error.code && /fetch|network|load failed/i.test(error.message ?? ''))) return 'offlineSave';
+  if (error.code === '42501' || error.code === 'PGRST301' || error.status === 401 || error.status === 403) return 'forbidden';
+  if (error.message === 'organizer_fixed') return 'organizerFixed';
+  if (error.message === 'too_many_invites') return 'tooManyInvites';
+  if (/^(22|23)/.test(error.code ?? '')) return 'invalidInput';
+  return 'saveError';
+}
+
+async function run(query) {
+  if (offline()) throw new ApiError('offlineSave');
+  let result;
+  try { result = await query; } catch (error) { throw new ApiError(classify(error)); }
+  if (result.error) throw new ApiError(classify(result.error));
+  return result.data;
+}
+
+export const requestId = () => crypto.randomUUID();
+
+export async function rpc(name, args) {
+  const db = await authClient();
+  return run(db.rpc(name, args));
+}
+
+export const listTrips = () => rpc('list_trips');
+export const snapshot = tripId => rpc('trip_snapshot', { p_trip: tripId });
+
+// The cheap freshness check run on every refresh (§4.2). Null means no access.
+export async function revision(tripId) {
+  const db = await authClient();
+  const rows = await run(db.from('trip').select('revision').eq('id', tripId));
+  return rows[0]?.revision ?? null;
+}
+
+// Single-record edit filtered on the version the editor started from. Zero rows updated is a conflict
+// (someone saved first), a refusal (the role no longer allows it) or a missing record.
+export async function updateVersioned(table, id, version, values, columns) {
+  const db = await authClient();
+  const rows = await run(db.from(table).update(values).eq('id', id).eq('version', version).select(columns));
+  if (rows.length) return rows[0];
+  const current = (await run(db.from(table).select(columns).eq('id', id)))[0];
+  if (!current) throw new ApiError('notAvailable');
+  throw new ApiError(current.version === version ? 'forbidden' : 'editConflict', current);
+}
+
+export const createTrip = (request, values) => rpc('create_trip', {
+  p_request_id: request, p_title: values.title, p_destination: values.destination,
+  p_start: values.start, p_end: values.end, p_currency: values.currency ?? 'USD'
+});
+
+export async function deleteSharedTrip(tripId) {
+  const db = await authClient();
+  const rows = await run(db.from('trip').delete().eq('id', tripId).select('id'));
+  if (!rows.length) throw new ApiError('forbidden');
+}
+
+export const createInvite = (tripId, role) => rpc('create_invite', { p_trip: tripId, p_role: role });
+export const peekInvite = token => rpc('peek_invite', { p_token: token });
+export const redeemInvite = token => rpc('redeem_invite', { p_token: token });
+
+export async function revokeInvite(inviteId) {
+  const db = await authClient();
+  const rows = await run(db.from('invite').update({ revoked_at: new Date().toISOString() }).eq('id', inviteId).select('id'));
+  if (!rows.length) throw new ApiError('forbidden');
+}
+
+export const updateMember = (member, values) => updateVersioned('trip_member', member.id, member.version, values, 'id, version, role, state');

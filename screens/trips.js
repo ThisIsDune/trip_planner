@@ -4,10 +4,19 @@ import { arrangeTrips, tripStatus } from '../countdown.js';
 import { readTripDraft, tripFromDraft } from '../trip-draft.js';
 import { tripDays } from '../itinerary.js';
 import { href } from '../router.js';
-import { state, t, tf, e, dates, dateText, today, avatar, announce, persist, navigate } from '../ui.js';
+import { state, t, tf, e, dates, dateText, today, avatar, announce, persist, navigate, sheetHead } from '../ui.js';
+import { configured } from '../config.js';
+import { signIn } from '../auth.js';
+import { account, refreshList } from '../sync.js';
+import { createTrip, requestId } from '../api.js';
+import { rosterRows } from '../sharing.js';
+import { sharedPeople } from './people.js';
 
-// Until accounts arrive (Phase 2) every local trip has one traveler: this device's user, as organizer.
-const roster = () => [{ name: t('you'), role: 'organizer', self: true }];
+// A trip stored only on this device has one traveler: this device's user, as organizer.
+const roster = trip => trip.shared
+  ? rosterRows(trip.members, account.user?.id).map(person => ({ ...person, name: person.self ? t('you') : person.name || t('traveler') }))
+  : [{ name: t('you'), role: 'organizer', self: true }];
+const signedIn = () => account.status === 'signedIn';
 
 function statusLabel(trip) {
   const status = tripStatus(trip, today());
@@ -15,7 +24,9 @@ function statusLabel(trip) {
 }
 
 const photo = trip => trip.image ? ` style="background-image:linear-gradient(#0000 35%, #143e30d9), url('${encodeURI(trip.image)}')"` : '';
-const avatars = () => `<span class="avatars">${roster().map(person => avatar(person.name)).join('')}</span>`;
+const avatars = trip => `<span class="avatars">${roster(trip).slice(0, 5).map(person => avatar(person.name)).join('')}</span>`;
+// Once signed in, trips that aren't shared are labelled, so it's clear who can see them.
+const deviceTag = trip => !trip.shared && signedIn() ? `<span class="tag">${t('onThisDevice')}</span>` : '';
 
 function featuredCard(trip) {
   return `<article class="featured">
@@ -26,7 +37,7 @@ function featuredCard(trip) {
       <a class="pill lime" href="${href('itinerary', { tripId: trip.id })}">${t('openItinerary')} <span aria-hidden="true">→</span></a>
     </div>
     <a class="going" href="${href('people', { tripId: trip.id })}" aria-label="${e(t('whosGoing') + ' · ' + trip.title)}">
-      <span>${t('whosGoing')}</span>${avatars()}<span class="plus" aria-hidden="true">+</span></a>
+      <span>${t('whosGoing')}</span>${deviceTag(trip)}${avatars(trip)}<span class="plus" aria-hidden="true">+</span></a>
   </article>`;
 }
 
@@ -36,7 +47,7 @@ function tripRow(trip) {
     <div class="trip-row-body">
       <div class="trip-row-head"><a class="trip-row-title" href="${href('itinerary', { tripId: trip.id })}">${e(trip.title)}</a><span class="countdown">${e(statusLabel(trip))}</span></div>
       <p class="muted">${e(dates(trip))}</p>
-      <a class="going compact" href="${href('people', { tripId: trip.id })}" aria-label="${e(t('whosGoing') + ' · ' + trip.title)}"><span class="muted">${t('going')}</span>${avatars()}<span class="plus" aria-hidden="true">+</span></a>
+      <a class="going compact" href="${href('people', { tripId: trip.id })}" aria-label="${e(t('whosGoing') + ' · ' + trip.title)}"><span class="muted">${t('going')}</span>${deviceTag(trip)}${avatars(trip)}<span class="plus" aria-hidden="true">+</span></a>
     </div>
   </li>`;
 }
@@ -46,22 +57,26 @@ export function home() {
   const upcoming = others.filter(trip => trip.end >= today());
   const past = others.filter(trip => trip.end < today());
   const list = (heading, trips) => trips.length ? `<h2 class="list-heading">${t(heading)}</h2><ul class="trip-list">${trips.map(tripRow).join('')}</ul>` : '';
+  const invite = configured() && (account.status === 'signedOut' || account.status === 'unavailable')
+    ? `<section class="explainer sign-in-card"><h2>${t('shareTrips')}</h2><p>${t('shareTripsHelp')}</p>
+        <button type="button" class="lime" data-sign-in>${t('signInGoogle')}</button></section>` : '';
   return `<div class="page-head"><h1 class="display">${t('trips')}</h1><a class="pill primary" href="${href('new')}">+ ${t('newTrip')}</a></div>
-    ${featured ? featuredCard(featured) : ''}
+    ${invite}${featured ? featuredCard(featured) : ''}
     ${list(featured ? 'moreUpcoming' : 'upcomingTrips', upcoming)}${list('pastTrips', past)}
     ${state.trips.length ? '' : `<div class="empty hub-empty"><h2>${t('emptyTrips')}</h2><p>${t('startTrip')}</p></div>`}`;
 }
 
-const sheetHead = (title, subtitle = '') => `<div class="sheet-head"><div><h2 id="sheet-title">${title}</h2>${subtitle ? `<p class="muted">${subtitle}</p>` : ''}</div>
-  <button type="button" class="icon-button" data-action="close-sheet" aria-label="${t('close')}">×</button></div>`;
 
 function chooser() {
   const option = (name, title, help) => `<a class="option-card" href="${href(name)}" data-replace><span><strong>${t(title)}</strong><span class="muted">${t(help)}</span></span><span aria-hidden="true">→</span></a>`;
   return { html: sheetHead(t('createATrip'), t('howStart')) + option('scratch', 'startScratch', 'startScratchHelp') + option('import', 'importItinerary', 'importItineraryHelp') };
 }
 
+// Signed in, a new trip is created on the server and can be shared. The request ID stays the same for every retry
+// from this form, so a lost response can't create the trip twice (§4.1).
 function scratch() {
   const day = today();
+  const request = requestId();
   return {
     html: sheetHead(t('startScratch')) + `<form class="form-fields" novalidate>
       <label>${t('tripName')}<input name="title" required maxlength="120" autocomplete="off"></label>
@@ -82,15 +97,22 @@ function scratch() {
         const error = form.querySelector('.error');
         if (!values.title.trim()) { error.textContent = t('invalidName'); form.elements.title.focus(); return; }
         if (!values.start || !values.end || values.end < values.start) { error.textContent = t('dateError'); return; }
-        const trip = { id: id(), title: values.title.trim(), destination: values.destination.trim(), start: values.start, end: values.end,
-          currency: 'USD', budget: null, stops: [], bookings: [], expenses: [] };
         if (state.busy) return;
         state.busy = true;
         try {
-          await persist(trip);
-          navigate(href('itinerary', { tripId: trip.id }), { replace: true });
+          let tripId;
+          if (signedIn()) {
+            tripId = await createTrip(request, { title: values.title.trim(), destination: values.destination.trim(), start: values.start, end: values.end });
+            await refreshList();
+          } else {
+            const trip = { id: id(), title: values.title.trim(), destination: values.destination.trim(), start: values.start, end: values.end,
+              currency: 'USD', budget: null, stops: [], bookings: [], expenses: [] };
+            await persist(trip);
+            tripId = trip.id;
+          }
+          navigate(href('itinerary', { tripId }), { replace: true });
           announce(t('saved'));
-        } catch { error.textContent = t('saveError'); }
+        } catch (cause) { error.textContent = t(cause.code ?? 'saveError'); }
         finally { state.busy = false; }
       });
     }
@@ -111,7 +133,7 @@ function draftPreview(draft) {
     ${undated.length ? row(t('unscheduled'), e(undated.map(stop => stop.title).join(', ')), e(tf('ideaCount', { n: undated.length }))) : ''}
     ${draft.bookingTasks.map(task => row(e(task.title), e([task.bookingStart, task.bookingEnd].filter(Boolean).map(dateText).join(' – ')), t('todo'))).join('')}
   </ul>
-  <div class="explainer"><h3>${t('readyToCreate')}</h3><p>${t('readyToCreateHelp')}</p></div>`;
+  <div class="explainer"><h3>${t('readyToCreate')}</h3><p>${t('readyToCreateHelp')}</p>${signedIn() ? `<p>${t('importStaysOnDevice')}</p>` : ''}</div>`;
 }
 
 function importSheet() {
@@ -171,15 +193,24 @@ function importSheet() {
 function people(route) {
   const trip = state.trips.find(item => item.id === route.params.tripId);
   if (!trip) return null;
+  if (trip.shared) return sharedPeople(trip);
   return {
-    html: sheetHead(t('whosGoing'), e(trip.title)) + `<ul class="roster">${roster().map(person =>
+    html: sheetHead(t('whosGoing'), e(trip.title)) + `<ul class="roster">${roster(trip).map(person =>
       `<li>${avatar(person.name)}<strong>${e(person.name)}</strong><span class="muted">${t(person.role)}</span></li>`).join('')}</ul>
       <section class="invite"><h3>${t('inviteTraveler')}</h3>
       <button type="button" class="primary wide" disabled aria-describedby="invite-later">${t('copyInvite')}</button>
-      <p class="muted" id="invite-later">${t('inviteLater')}</p></section>`
+      <p class="muted" id="invite-later">${t(signedIn() ? 'deviceTripInvite' : 'inviteLater')}</p></section>`
   };
 }
 
+// Sheets with forms keep their input when a background refresh re-renders the page.
+const formSheet = view => view && { ...view, static: true };
+
 export function sheet(route) {
-  return { new: chooser, scratch, import: importSheet, people }[route.sheet]?.(route) ?? null;
+  if (route.sheet === 'people') return people(route);
+  return formSheet({ new: chooser, scratch, import: importSheet }[route.sheet]?.(route) ?? null);
+}
+
+export function mountHome(root) {
+  root.querySelector('[data-sign-in]')?.addEventListener('click', () => signIn('/').catch(() => announce(t('authFailed'))));
 }

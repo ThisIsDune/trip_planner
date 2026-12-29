@@ -3,6 +3,7 @@
 const routes = [
   ['/', 'trips'],
   ['/account', 'account'],
+  ['/join', 'join'],
   ['/new', 'trips', 'new'],
   ['/new/scratch', 'trips', 'scratch'],
   ['/new/import', 'trips', 'import'],
@@ -47,6 +48,7 @@ export function href(name, params = {}, query = {}) {
   const path = {
     trips: '/',
     account: '/account',
+    join: '/join',
     new: '/new',
     scratch: '/new/scratch',
     import: '/new/import',

@@ -3,12 +3,14 @@ import { labels } from './strings.js';
 import { saveTrip } from './storage.js';
 import { currencyDigits } from './model.js';
 import { localToday } from './countdown.js';
+import { account } from './sync.js';
 
 let savedLocale = 'en';
 try { if (localStorage.getItem('trip-language') === 'zh-Hans') savedLocale = 'zh-Hans'; } catch {}
 
 export const state = {
-  trips: [],
+  trips: [], // Device trips followed by the account's shared trips; see mergeTrips.
+  local: [],
   locale: savedLocale,
   ready: false,
   loadFailed: false,
@@ -63,9 +65,19 @@ export function announce(message) {
   noticeTimeout = setTimeout(() => notice().classList.remove('visible'), 4200);
 }
 
+export const mergeTrips = () => { state.trips = [...state.local, ...account.trips]; };
+
+// Saves a trip stored only on this device. Shared trips are written through api.js instead.
 export async function persist(trip, changes) {
+  if (trip.shared) throw new Error('sharedLater');
   await saveTrip(trip, changes);
-  state.trips = [...state.trips.filter(item => item.id !== trip.id), trip];
+  state.local = [...state.local.filter(item => item.id !== trip.id), trip];
+  mergeTrips();
+}
+
+export function forgetLocal(tripId) {
+  state.local = state.local.filter(item => item.id !== tripId);
+  mergeTrips();
 }
 
 export function setLocale(locale) {
@@ -83,3 +95,6 @@ const iconPaths = {
 export const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[name]}"/></svg>`;
 
 export const avatar = name => `<span class="avatar" aria-hidden="true">${e([...(name || '?')][0].toUpperCase())}</span>`;
+
+export const sheetHead = (title, subtitle = '') => `<div class="sheet-head"><div><h2 id="sheet-title">${title}</h2>${subtitle ? `<p class="muted">${subtitle}</p>` : ''}</div>
+  <button type="button" class="icon-button" data-action="close-sheet" aria-label="${t('close')}">×</button></div>`;
