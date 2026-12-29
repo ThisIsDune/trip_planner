@@ -1,0 +1,72 @@
+// Path routes for the app shell (IMPLEMENTATION.md §5.1). Pure functions, so they run in Node tests.
+
+const routes = [
+  ['/', 'trips'],
+  ['/account', 'account'],
+  ['/new', 'trips', 'new'],
+  ['/new/scratch', 'trips', 'scratch'],
+  ['/new/import', 'trips', 'import'],
+  ['/trips/:tripId/people', 'trips', 'people'],
+  ['/trips/:tripId', 'itinerary'],
+  ['/trips/:tripId/itinerary', 'itinerary'],
+  ['/trips/:tripId/map', 'map'],
+  ['/trips/:tripId/bookings', 'bookings'],
+  ['/trips/:tripId/files/:fileId', 'ticket'],
+  ['/trips/:tripId/ideas', 'ideas'],
+  ['/trips/:tripId/expenses', 'expenses']
+].map(([pattern, name, sheet = '']) => ({ parts: pattern.split('/').filter(Boolean), name, sheet }));
+
+export const workspaceTabs = ['itinerary', 'bookings', 'ideas', 'expenses'];
+
+export function parse(url) {
+  const { pathname, searchParams } = new URL(url, 'http://app.invalid');
+  const parts = pathname.split('/').filter(Boolean).map(part => {
+    try { return decodeURIComponent(part); } catch { return null; }
+  });
+  const query = Object.fromEntries(searchParams);
+  for (const route of routes) {
+    if (route.parts.length !== parts.length) continue;
+    const params = {};
+    const matches = route.parts.every((part, index) => {
+      if (parts[index] === null) return false;
+      if (part.startsWith(':')) {
+        params[part.slice(1)] = parts[index];
+        return parts[index] !== '';
+      }
+      return part === parts[index];
+    });
+    if (matches) return { name: route.name, sheet: route.sheet, params, query };
+  }
+  return { name: 'missing', sheet: '', params: {}, query };
+}
+
+const segment = value => encodeURIComponent(value);
+
+export function href(name, params = {}, query = {}) {
+  const tripId = params.tripId === undefined ? '' : segment(params.tripId);
+  const path = {
+    trips: '/',
+    account: '/account',
+    new: '/new',
+    scratch: '/new/scratch',
+    import: '/new/import',
+    people: `/trips/${tripId}/people`,
+    itinerary: `/trips/${tripId}/itinerary`,
+    map: `/trips/${tripId}/map`,
+    bookings: `/trips/${tripId}/bookings`,
+    ticket: `/trips/${tripId}/files/${segment(params.fileId ?? '')}`,
+    ideas: `/trips/${tripId}/ideas`,
+    expenses: `/trips/${tripId}/expenses`
+  }[name];
+  if (path === undefined) throw new RangeError('Unknown route ' + name);
+  const search = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined && value !== null && value !== '')).toString();
+  return search ? path + '?' + search : path;
+}
+
+// Links from the previous hash-based app: #trip/{id}/{itinerary|bookings|budget}.
+export function legacyHashTarget(hash) {
+  const [kind, tripId, tab] = hash.replace(/^#/, '').split('/');
+  if (kind !== 'trip' || !tripId) return null;
+  const name = tab === 'budget' ? 'expenses' : tab === 'bookings' ? 'bookings' : 'itinerary';
+  return href(name, { tripId });
+}

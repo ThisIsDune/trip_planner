@@ -1,0 +1,4 @@
+.env
+dist/
+supabase/.temp/
+supabase/.branches/

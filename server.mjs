@@ -1,23 +1,28 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
-const files = new Map([
-  ['index.html', 'text/html'], ['style.css', 'text/css'], ['app.js', 'text/javascript'],
-  ['strings.js', 'text/javascript'], ['model.js', 'text/javascript'],
-  ['import-booking.js', 'text/javascript'], ['gmail-import.js', 'text/javascript'], ['storage.js', 'text/javascript'], ['sw.js', 'text/javascript'],
-  ['trip-draft.js', 'text/javascript'], ['day-map.js', 'text/javascript']
+// Development server. Serves the listed browser assets and, like Cloudflare Pages without a 404.html,
+// falls back to index.html for app routes such as /trips/:id/itinerary.
+const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+const assets = new Set([
+  'index.html', 'style.css', 'app.js', 'ui.js', 'router.js', 'countdown.js', 'itinerary.js', 'editors.js',
+  'strings.js', 'model.js', 'import-booking.js', 'gmail-import.js', 'storage.js', 'sw.js', 'trip-draft.js', 'day-map.js',
+  'config.js', 'auth.js', 'screens/account.js', 'vendor/supabase-2.121.0.js',
+  'spikes/calendar.html', 'spikes/calendar.js', 'spikes/storage.html', 'spikes/storage.js',
+  'screens/trips.js', 'screens/itinerary.js', 'screens/bookings.js', 'screens/ideas.js', 'screens/expenses.js'
 ]);
 const port = Number(process.env.PORT ?? 5173);
 
 createServer(async (request, response) => {
-  const path = new URL(request.url, 'http://localhost').pathname.slice(1) || 'index.html';
-  if (!files.has(path)) {
+  const path = new URL(request.url, 'http://localhost').pathname.slice(1);
+  const asset = assets.has(path) ? path : /\.[a-z0-9]+$/i.test(path) ? null : 'index.html';
+  if (!asset) {
     response.writeHead(404).end();
     return;
   }
   try {
-    const body = await readFile(new URL(path, import.meta.url));
-    response.writeHead(200, { 'Content-Type': files.get(path) + '; charset=utf-8', 'Cache-Control': 'no-cache' });
+    const body = await readFile(new URL(asset, import.meta.url));
+    response.writeHead(200, { 'Content-Type': types[asset.split('.').pop()] + '; charset=utf-8', 'Cache-Control': 'no-cache' });
     response.end(body);
   } catch {
     response.writeHead(500).end();

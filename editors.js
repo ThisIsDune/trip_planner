@@ -1,0 +1,462 @@
+// Editing dialogs carried over from the local app. Later phases replace them with routed screens (IMPLEMENTATION.md §9).
+import { id, minorUnits, currencyDigits, wholeSharePercent, shareBasisPoints } from './model.js';
+import { deleteTrip } from './storage.js';
+import { labels } from './strings.js';
+import { readConfirmation } from './import-booking.js';
+import { connectGmail, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
+import { bookingCategories as categories, matchingTasks, validCoordinates } from './trip-draft.js';
+import { findPlaces } from './day-map.js';
+import { state, t, e, dateText, dates, amountValue, button, render, announce, persist, navigate } from './ui.js';
+import { href } from './router.js';
+
+const editor = document.querySelector('#editor');
+const importer = document.querySelector('#booking-import');
+
+const input = (label, name, value, type = 'text', attributes = '') =>
+  `<label>${t(label)}<input name="${name}" type="${type}" value="${e(value)}" ${attributes}></label>`;
+const notes = value => `<label>${t('notes')}<textarea name="notes" maxlength="4000">${e(value)}</textarea></label>`;
+const select = (label, name, entries, selected, descriptionId) => `<label>${t(label)}<select name="${name}"${descriptionId ? ` aria-describedby="${descriptionId}"` : ''}>${entries.map(([key, text]) => `<option value="${e(key)}" ${key === selected ? 'selected' : ''}>${e(text)}</option>`).join('')}</select></label>`;
+const options = keys => keys.map(key => [key, t(key)]);
+const currencyOptions = () => {
+  const names = new Intl.DisplayNames([locale], { type: 'currency' });
+  return Intl.supportedValuesOf('currency').map(code => [code, code + ' · ' + names.of(code)]);
+};
+
+export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove') {
+  editor.innerHTML = `<form><div class="section-head"><div class="item-actions"><h2 id="editor-title">${t(title)}</h2>${title === 'addBooking' ? button('importBooking', 'import') : ''}</div>${button('close', 'close-editor', '', 'quiet')}</div>
+    <div class="form-fields">${fields}</div><p class="error" role="alert"></p>
+    <div class="form-actions">${onDelete ? button(deleteLabel, 'delete-item', '', 'danger') : ''}<div>${button('cancel', 'close-editor')}<button class="primary" type="submit">${t('save')}</button></div></div></form>`;
+  const form = editor.querySelector('form');
+  const run = async operation => {
+    if (state.busy) return;
+    state.busy = true;
+    const controls = [...form.elements].filter(control => !control.disabled);
+    controls.forEach(control => { control.disabled = true; });
+    try {
+      await operation();
+      editor.close();
+      render();
+      announce(t('saved'));
+    } catch (error) {
+      editor.querySelector('.error').textContent = labels[error.message] ? t(error.message) : t('saveError');
+    } finally {
+      controls.forEach(control => { control.disabled = false; });
+      state.busy = false;
+    }
+  };
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const files = [...(form.elements.namedItem('files')?.files ?? [])];
+    const removed = [...form.querySelectorAll('[name="remove-file"]:checked')].map(control => control.value);
+    void run(() => onSave(values, files, removed));
+  });
+  editor.querySelector('[data-action="delete-item"]')?.addEventListener('click', () => {
+    if (!state.busy && confirm(t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete);
+  });
+  editor.querySelectorAll('[data-action="close-editor"]').forEach(control => control.addEventListener('click', () => editor.close()));
+  editor.showModal();
+}
+
+function validateName(value) {
+  if (!value.trim()) throw new Error('invalidName');
+  return value.trim();
+}
+
+function parseAmount(value, trip) {
+  try { return minorUnits(value, trip.currency); } catch { throw new Error('amountError'); }
+}
+
+export function editTrip(trip) {
+  const draft = trip ?? { id: id(), title: '', destination: '', start: today(), end: today(), currency: 'USD', budget: null, stops: [], bookings: [], expenses: [] };
+  openEditor(trip ? 'editTrip' : 'newTrip',
+    input('title', 'title', draft.title, 'text', 'required maxlength="120"') + input('destination', 'destination', draft.destination, 'text', 'maxlength="150"') +
+    `<div class="field-row">${input('start', 'start', draft.start, 'date', 'required')}${input('end', 'end', draft.end, 'date', 'required')}</div>` +
+    select('currency', 'currency', currencyOptions(), draft.currency),
+    async values => {
+      if (values.end < values.start) throw new Error('dateError');
+      if ([...draft.stops, ...draft.bookings, ...draft.expenses].some(item => item.date && (item.date < values.start || item.date > values.end))) throw new Error('datesInUse');
+      let updated = draft;
+      if (values.currency !== draft.currency && (draft.budget != null || draft.bookings.some(item => item.cost != null) || draft.expenses.length)) {
+        if (!confirm(t('currencyPrompt'))) return;
+        const adjustment = 10 ** (currencyDigits(values.currency) - currencyDigits(draft.currency));
+        const convert = value => value == null ? null : Math.round(value * adjustment);
+        updated = { ...draft, budget: convert(draft.budget), bookings: draft.bookings.map(item => ({ ...item, cost: convert(item.cost) })), expenses: draft.expenses.map(item => ({ ...item, amount: convert(item.amount) })) };
+      }
+      await persist({ ...updated, ...values, title: validateName(values.title) });
+      if (!trip) navigate(href('itinerary', { tripId: draft.id }), { replace: true });
+    },
+    trip ? async () => {
+      await deleteTrip(trip);
+      state.trips = state.trips.filter(item => item.id !== trip.id);
+      navigate('/', { replace: true });
+    } : null, 'deleteTrip');
+  const start = editor.querySelector('[name=start]');
+  const end = editor.querySelector('[name=end]');
+  start.addEventListener('change', () => { if (start.value > end.value) end.value = start.value; });
+}
+
+export function editStop(trip, stopId, day = trip.start) {
+  const stop = trip.stops.find(item => item.id === stopId);
+  openEditor(stop ? (stop.date ? 'editStop' : 'editIdea') : day ? 'addStop' : 'saveIdea',
+    input('title', 'title', stop?.title, 'text', 'required maxlength="120"') +
+    `<div class="field-row">${input('date', 'date', stop?.date ?? day, 'date', `min="${trip.start}" max="${trip.end}"`)}${input('time', 'time', stop?.time, 'time')}</div>` +
+    input('city', 'city', stop?.city, 'text', 'maxlength="150"') +
+    input('address', 'address', stop?.address, 'text', 'maxlength="250"') +
+    `<div class="item-actions">${button('findLocation', 'find-location')}<a class="muted" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>
+      <p class="muted" data-place-status role="status"></p><div class="place-results"></div>
+      <details><summary>${t('mapCoordinates')}</summary><div class="field-row">${input('latitude', 'latitude', stop?.latitude, 'number', 'min="-85.051129" max="85.051129" step="any"')}${input('longitude', 'longitude', stop?.longitude, 'number', 'min="-180" max="180" step="any"')}</div></details>` + notes(stop?.notes),
+    async values => {
+      const hasLocation = values.latitude !== '' || values.longitude !== '';
+      const latitude = values.latitude === '' ? null : Number(values.latitude);
+      const longitude = values.longitude === '' ? null : Number(values.longitude);
+      if (hasLocation && !validCoordinates(latitude, longitude)) throw new Error('invalidCoordinates');
+      const item = { ...values, latitude, longitude, id: stop?.id ?? id(), title: validateName(values.title) };
+      const stops = stop?.date === item.date ? trip.stops.map(old => old.id === item.id ? item : old) : [...trip.stops.filter(old => old.id !== item.id), item];
+      await persist({ ...trip, stops });
+      state.days.set(trip.id, item.date);
+    }, stop ? () => persist({ ...trip, stops: trip.stops.filter(item => item.id !== stop.id),
+      // Removing a stop keeps its bookings on the same itinerary day (IMPLEMENTATION.md §6.3).
+      bookings: trip.bookings.map(item => item.stopId === stop.id ? { ...item, stopId: '', date: item.date || stop.date || '' } : item) }) : null);
+  const form = editor.querySelector('form');
+  const search = form.querySelector('[data-action="find-location"]');
+  const status = form.querySelector('[data-place-status]');
+  const results = form.querySelector('.place-results');
+  const controller = new AbortController();
+  editor.addEventListener('close', () => controller.abort(), { once: true });
+  search.addEventListener('click', async () => {
+    const query = [form.elements.address.value.trim() || form.elements.title.value.trim(), form.elements.city.value.trim()].filter(Boolean).join(', ');
+    if (!query) { status.textContent = t('placeQuery'); return; }
+    search.disabled = true;
+    status.textContent = t('placeSearching');
+    results.replaceChildren();
+    try {
+      const places = await findPlaces(query, controller.signal);
+      if (controller.signal.aborted) return;
+      status.textContent = t(places.length ? 'placeChoose' : 'placeNone');
+      for (const place of places) {
+        const choice = document.createElement('button');
+        choice.type = 'button';
+        choice.textContent = place.label;
+        choice.addEventListener('click', () => {
+          form.elements.address.value = place.label.slice(0, 250);
+          form.elements.latitude.value = place.latitude;
+          form.elements.longitude.value = place.longitude;
+          status.textContent = t('placeSelected');
+          results.replaceChildren();
+          search.focus();
+        });
+        results.append(choice);
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) status.textContent = t(error.message === 'placeWait' ? 'placeWait' : 'placeFailed');
+    } finally { search.disabled = false; }
+  });
+}
+
+export function importBooking(trip, onImport) {
+  const configuredId = gmailClientId();
+  importer.innerHTML = `<div class="section-head"><h2 id="booking-import-title">${t('importBooking')}</h2>${button('close', 'close-import', '', 'quiet')}</div>
+    <section class="gmail-picker" aria-labelledby="gmail-heading">
+      <div class="section-head"><h3 id="gmail-heading">Gmail</h3>${button('gmailSearch', 'gmail-search', '', 'primary')}</div>
+      <p class="muted">${t('gmailTripWindow')} ${e(dates(trip))}</p>
+      <p class="muted" data-gmail-status role="status"></p>
+      <p class="error" data-gmail-error role="alert"></p>
+      <ul class="gmail-results"></ul>
+      <div data-gmail-more hidden>${button('gmailMore', 'gmail-more')}</div>
+      <details ${configuredId ? '' : 'open'}>
+        <summary>${t('gmailSetup')}</summary>
+        <form data-gmail-setup class="form-fields">
+          <label>${t('gmailClientId')}<input name="clientId" required value="${e(configuredId)}" autocomplete="off" spellcheck="false"></label>
+          <p class="muted">${t('gmailSetupHint')}</p>
+          <div><button type="submit">${t('save')}</button></div>
+        </form>
+      </details>
+    </section>
+    <details class="paste-import"><summary>${t('pasteConfirmation')}</summary><form data-paste-import>
+    <div class="form-fields"><label>${t('importEmail')}<textarea name="confirmation" rows="8" required maxlength="60000" autofocus placeholder="${t('importHelp')}"></textarea></label></div>
+    <p class="error" role="alert"></p>
+    <div class="form-actions"><div><button class="primary" type="submit">${t('reviewImport')}</button></div></div></form></details>`;
+  const form = importer.querySelector('[data-paste-import]');
+  const apply = (draft, error) => {
+    if (!draft.provider) {
+      error.textContent = t('importProviderError');
+      return;
+    }
+    if (duplicateReference(trip, draft.reference)) {
+      error.textContent = t('importDuplicate');
+      return;
+    }
+    importer.close();
+    onImport(draft);
+  };
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    apply(readConfirmation(new FormData(form).get('confirmation'), trip.currency), form.querySelector('.error'));
+  });
+  importer.querySelector('[data-action="close-import"]').addEventListener('click', () => importer.close());
+  setupGmailPicker(trip, apply);
+  importer.showModal();
+}
+
+function setupGmailPicker(trip, apply) {
+  const setup = importer.querySelector('[data-gmail-setup]');
+  const search = importer.querySelector('[data-action="gmail-search"]');
+  const more = importer.querySelector('[data-gmail-more]');
+  const moreButton = more.querySelector('button');
+  const list = importer.querySelector('.gmail-results');
+  const status = importer.querySelector('[data-gmail-status]');
+  const error = importer.querySelector('[data-gmail-error]');
+  const controller = new AbortController();
+  const { signal } = controller;
+  let authorization;
+  let working = false;
+  let nextPage = '';
+  importer.addEventListener('close', () => controller.abort(), { once: true });
+
+  function showError(cause) {
+    error.textContent = t(Object.hasOwn(labels, cause.message) ? cause.message : 'gmailRequestFailed');
+  }
+
+  function updateSearch() {
+    search.disabled = working;
+    moreButton.disabled = working;
+    search.textContent = t(gmailConnected() ? 'gmailSearch' : 'gmailConnect');
+  }
+
+  async function perform(message, operation) {
+    if (working || signal.aborted) return;
+    working = true;
+    updateSearch();
+    error.textContent = '';
+    status.textContent = t(message);
+    try { await operation(); }
+    catch (cause) {
+      if (!signal.aborted) {
+        status.textContent = '';
+        showError(cause);
+      }
+    } finally {
+      working = false;
+      if (!signal.aborted) updateSearch();
+    }
+  }
+
+  async function prepare() {
+    if (!gmailClientId()) {
+      status.textContent = t('gmailSetupHint');
+      return;
+    }
+    await perform('gmailLoading', async () => {
+      authorization = await loadGoogleIdentity();
+      if (signal.aborted) return;
+      status.textContent = '';
+      if (gmailConnected()) {
+        status.textContent = t('gmailSearching');
+        await find();
+      }
+    });
+  }
+
+  async function find(pageToken = '') {
+    if (!pageToken) {
+      list.replaceChildren();
+      more.hidden = true;
+    }
+    let page = await searchGmail(trip, pageToken, signal);
+    for (let scanned = 1; scanned < 3 && !page.messages.length && page.nextPage && !signal.aborted; scanned++) {
+      page = await searchGmail(trip, page.nextPage, signal);
+    }
+    if (signal.aborted) return;
+    for (const message of page.messages) {
+      const item = document.createElement('li');
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      const title = document.createElement('strong');
+      title.textContent = message.subject || t('gmailNoSubject');
+      const detail = document.createElement('span');
+      detail.className = 'muted';
+      const reservationDates = [message.draft.date, message.draft.endDate].filter(Boolean).map(dateText).join(' – ');
+      detail.textContent = [reservationDates, message.from].filter(Boolean).join(' · ');
+      choice.append(title, detail);
+      choice.addEventListener('click', () => {
+        if (!working) apply(message.draft, error);
+      });
+      item.append(choice);
+      list.append(item);
+    }
+    nextPage = page.nextPage;
+    more.hidden = !nextPage;
+    if (page.messages.length) status.textContent = t('gmailChoose');
+    else if (nextPage) status.textContent = t('gmailNoMatchesYet');
+    else status.textContent = t(list.children.length ? 'gmailNoMoreMatches' : 'gmailNoResults');
+  }
+
+  function searchMail(pageToken) {
+    if (!authorization) {
+      void prepare();
+      return;
+    }
+    void perform(pageToken ? 'gmailSearchingOlder' : 'gmailSearching', async () => {
+      if (!gmailConnected()) await connectGmail(authorization, gmailClientId());
+      if (!signal.aborted) await find(pageToken);
+    });
+  }
+
+  setup.addEventListener('submit', event => {
+    event.preventDefault();
+    if (working) return;
+    try {
+      saveGmailClientId(setup.elements.namedItem('clientId').value.trim());
+      setup.closest('details').open = false;
+      list.replaceChildren();
+      more.hidden = true;
+      void prepare();
+    } catch (cause) { showError(cause); }
+  });
+  search.addEventListener('click', () => {
+    if (!gmailClientId()) {
+      setup.closest('details').open = true;
+      setup.elements.namedItem('clientId').focus();
+      return;
+    }
+    searchMail('');
+  });
+  moreButton.addEventListener('click', () => searchMail(nextPage));
+  updateSearch();
+  void prepare();
+}
+
+function duplicateReference(trip, reference) {
+  const normalized = reference.trim().toLowerCase();
+  return Boolean(normalized) && trip.bookings.some(item => item.reference?.trim().toLowerCase() === normalized);
+}
+
+export function editBooking(trip, bookingId, { startImport = false } = {}) {
+  const booking = trip.bookings.find(item => item.id === bookingId);
+  const initial = booking;
+  let imported = false;
+  const linked = initial?.stopId ? 'stop:' + initial.stopId : initial?.date ? 'date' : '';
+  const stops = [...trip.stops].sort((a, b) => a.date.localeCompare(b.date));
+  const links = [
+    ['', t('bookingsOnly')],
+    ['date', t('showOnDay')],
+    ...stops.map(stop => ['stop:' + stop.id, t('showUnderStop').replace('{stop}', () => stop.title) + ' (' + (stop.date ? dateText(stop.date) : t('unscheduled')) + ')'])
+  ];
+  const files = booking?.files ?? [];
+  openEditor(booking ? 'editBooking' : 'addBooking',
+    (booking ? '' : '<p class="muted" data-import-summary role="status" hidden></p><div data-task-match hidden></div>') +
+    input('title', 'title', initial?.title, 'text', 'required maxlength="120"') +
+    `<div class="field-row">${select('category', 'category', options(categories), initial?.category)}${select('status', 'status', options(['todo', 'booked']), booking?.status ?? (imported?.reference ? 'booked' : undefined))}</div>
+    <div class="field-row">${input('bookingDate', 'bookingStart', initial?.bookingStart, 'date')}${input('bookingEndDate', 'bookingEnd', initial?.bookingEnd, 'date')}</div>
+    ${select('showInItinerary', 'link', links, linked, 'itinerary-placement-help')}
+    <p class="muted" id="itinerary-placement-help">${t('itineraryPlacementHelp')}</p>
+    ${input('itineraryDate', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}` +
+    `<div class="field-row">${input('cost', 'cost', amountValue(trip, initial?.cost), 'text', 'inputmode="decimal"')}${input('sharePercent', 'share', wholeSharePercent(initial), 'number', 'required min="0" max="100" step="1" inputmode="numeric"')}</div>` +
+    `<p class="muted">${t('shareHelp')}</p>` +
+    input('reference', 'reference', initial?.reference, 'text', 'maxlength="160"') +
+    notes(booking?.notes) +
+    `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple></label>` +
+    files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join(''),
+    async (values, attachments, removed) => {
+      if (values.bookingStart && values.bookingEnd && values.bookingEnd < values.bookingStart) throw new Error('bookingDateOrder');
+      const added = attachments.map(file => {
+        const type = file.type || ({ pdf: 'application/pdf', png: 'image/png', jpeg: 'image/jpeg', jpg: 'image/jpeg', webp: 'image/webp' })[file.name.split('.').pop().toLowerCase()];
+        if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(type)) throw new Error('fileTypeError');
+        if (file.size > 25 * 1024 * 1024) throw new Error('fileSizeError');
+        return { id: id(), name: file.name, type, blob: new Blob([file], { type }) };
+      });
+      const { link, date, share, taskId, ...data } = values;
+      const task = imported ? trip.bookings.find(item => item.id === taskId && item.status === 'todo') : null;
+      if (task && task.category !== data.category) throw new Error('taskCategoryMismatch');
+      const existing = task ?? booking;
+      let bookingShareValue;
+      try { bookingShareValue = shareBasisPoints(share); } catch { throw new Error('shareError'); }
+      if (imported && duplicateReference(trip, data.reference)) {
+        throw new Error('importDuplicate');
+      }
+      const item = { ...existing, ...data, id: existing?.id ?? id(), title: validateName(data.title), cost: parseAmount(data.cost, trip), share: bookingShareValue,
+        notes: task?.notes ? [task.notes, data.notes].filter(Boolean).join('\n').slice(0, 4000) : data.notes,
+        stopId: task ? task.stopId : link?.startsWith('stop:') ? link.slice(5) : '',
+        date: task ? task.date : link === 'date' ? date : '',
+        files: [...(task?.files ?? files).filter(file => !removed.includes(file.id)), ...added.map(({ id, name, type }) => ({ id, name, type }))] };
+      const records = existing ? trip.bookings.map(old => old.id === item.id ? item : old) : [...trip.bookings, item];
+      await persist({ ...trip, bookings: records }, { files: added, remove: removed });
+    }, booking ? () => persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== booking.id) },
+      { remove: booking.files.map(file => file.id) }) : null);
+  const link = editor.querySelector('[name=link]');
+  const date = editor.querySelector('[name=date]');
+  const category = editor.querySelector('[name=category]');
+  const bookingStart = editor.querySelector('[name=bookingStart]');
+  const bookingEnd = editor.querySelector('[name=bookingEnd]');
+  const updateDateLabels = () => {
+    const stay = category.value === 'stay';
+    bookingStart.parentElement.firstChild.textContent = t(stay ? 'checkInDate' : 'bookingDate');
+    bookingEnd.parentElement.firstChild.textContent = t(stay ? 'checkOutDate' : 'bookingEndDate');
+  };
+  category.addEventListener('change', updateDateLabels);
+  updateDateLabels();
+  const update = () => { date.disabled = link.value !== 'date'; date.required = !date.disabled; date.parentElement.hidden = date.disabled; };
+  link.addEventListener('change', update);
+  update();
+  editor.querySelector('[data-action="import"]')?.addEventListener('click', () => {
+    importBooking(trip, draft => {
+      const fields = editor.querySelector('form').elements;
+      if (draft.title) fields.namedItem('title').value = draft.title;
+      if (draft.category) fields.namedItem('category').value = draft.category;
+      if (draft.date) bookingStart.value = draft.date;
+      if (draft.endDate) bookingEnd.value = draft.endDate;
+      updateDateLabels();
+      if (draft.cost != null) fields.namedItem('cost').value = amountValue(trip, draft.cost);
+      if (draft.reference) {
+        fields.namedItem('reference').value = draft.reference;
+        fields.namedItem('status').value = 'booked';
+      }
+      const taskMatch = editor.querySelector('[data-task-match]');
+      const candidates = matchingTasks(trip, draft);
+      taskMatch.hidden = !candidates.length;
+      taskMatch.innerHTML = candidates.length ? select('completeTask', 'taskId', [['', t('separateBooking')], ...candidates.map(task => {
+        const stop = trip.stops.find(item => item.id === task.stopId);
+        const day = stop?.date || task.date || task.bookingStart;
+        return [task.id, [task.title, day ? dateText(day) : '', stop?.city].filter(Boolean).join(' · ')];
+      })]) + `<p class="muted">${t('completeTaskHelp')}</p>` : '';
+      taskMatch.querySelector('select')?.addEventListener('change', event => {
+        if (event.target.value) fields.namedItem('status').value = 'booked';
+      });
+      const messages = [t('reviewHelp')];
+      if (draft.foreignPrice) {
+        messages.push(t('importForeignPrice').replace('{price}', draft.foreignPrice).replace('{currency}', trip.currency));
+      }
+      if (draft.date >= trip.start && draft.date <= trip.end) {
+        link.value = 'date';
+        date.value = draft.date;
+        update();
+      } else if (draft.date) {
+        messages.push(t('importOutsideDates').replace('{date}', dateText(draft.date)));
+      }
+      imported = true;
+      const summary = editor.querySelector('[data-import-summary]');
+      summary.hidden = false;
+      summary.textContent = messages.join(' ');
+      editor.querySelector('[name=title]').focus();
+    });
+  });
+  if (startImport) editor.querySelector('[data-action="import"]')?.click();
+}
+
+export function editExpense(trip, expenseId) {
+  const expense = trip.expenses.find(item => item.id === expenseId);
+  openEditor(expense ? 'editExpense' : 'addExpense',
+    input('title', 'title', expense?.title, 'text', 'required maxlength="120"') +
+    input('amount', 'amount', amountValue(trip, expense?.amount), 'text', 'required inputmode="decimal"') +
+    input('date', 'date', expense?.date ?? trip.start, 'date', 'required') +
+    input('category', 'category', expense?.category, 'text', 'maxlength="120"'),
+    async values => {
+      const item = { ...values, id: expense?.id ?? id(), title: validateName(values.title), amount: parseAmount(values.amount, trip) };
+      await persist({ ...trip, expenses: expense ? trip.expenses.map(old => old.id === item.id ? item : old) : [...trip.expenses, item] });
+    }, expense ? () => persist({ ...trip, expenses: trip.expenses.filter(item => item.id !== expense.id) }) : null);
+}
+export function editBudget(trip) {
+  openEditor('setBudget', input('budget', 'budget', amountValue(trip, trip.budget), 'text', 'inputmode="decimal"'),
+    values => persist({ ...trip, budget: parseAmount(values.budget, trip) }));
+}

@@ -1,0 +1,85 @@
+// Shared state, formatting and navigation for the shell and screens.
+import { labels } from './strings.js';
+import { saveTrip } from './storage.js';
+import { currencyDigits } from './model.js';
+import { localToday } from './countdown.js';
+
+let savedLocale = 'en';
+try { if (localStorage.getItem('trip-language') === 'zh-Hans') savedLocale = 'zh-Hans'; } catch {}
+
+export const state = {
+  trips: [],
+  locale: savedLocale,
+  ready: false,
+  loadFailed: false,
+  days: new Map(),
+  busy: false
+};
+
+export const t = key => labels[key]?.[state.locale === 'en' ? 0 : 1] ?? key;
+export const tf = (key, values) => t(key).replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''));
+export const e = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+export const today = () => localToday();
+
+const utc = value => new Date(value + 'T00:00:00Z');
+export const dateText = value => new Intl.DateTimeFormat(state.locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(utc(value));
+export const dayText = value => new Intl.DateTimeFormat(state.locale, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(utc(value));
+export const weekday = value => new Intl.DateTimeFormat(state.locale, { weekday: 'short', timeZone: 'UTC' }).format(utc(value));
+export const dayOfMonth = value => String(Number(value.slice(8, 10)));
+export const dates = trip => trip.start === trip.end ? dateText(trip.start) : dateText(trip.start) + ' – ' + dateText(trip.end);
+export const formatTime = value => new Intl.DateTimeFormat(state.locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' }).format(new Date('2000-01-01T' + value + ':00Z'));
+export const money = (trip, value) => new Intl.NumberFormat(state.locale, { style: 'currency', currency: trip.currency }).format(value / 10 ** currencyDigits(trip.currency));
+export const amountValue = (trip, value) => value == null ? '' : (value / 10 ** currencyDigits(trip.currency)).toFixed(currencyDigits(trip.currency));
+
+export const button = (label, action, value = '', style = '') =>
+  `<button type="button" class="${style}" data-action="${action}" data-id="${e(value)}">${t(label)}</button>`;
+
+export const findTrip = tripId => state.trips.find(trip => trip.id === tripId);
+
+let renderer = () => {};
+export const setRenderer = fn => { renderer = fn; };
+export const render = () => renderer();
+
+// History entries carry a depth so in-app Back can return to the previous screen,
+// and deep links (depth 0) fall back to a sensible parent instead of leaving the app.
+export function navigate(url, { replace = false } = {}) {
+  const depth = history.state?.depth ?? 0;
+  if (replace) history.replaceState({ depth }, '', url);
+  else history.pushState({ depth: depth + 1 }, '', url);
+  render();
+}
+
+export function goBack(fallback) {
+  if ((history.state?.depth ?? 0) > 0) history.back();
+  else navigate(fallback, { replace: true });
+}
+
+const notice = () => document.querySelector('#notice');
+let noticeTimeout;
+export function announce(message) {
+  clearTimeout(noticeTimeout);
+  notice().textContent = message;
+  notice().classList.toggle('visible', Boolean(message));
+  noticeTimeout = setTimeout(() => notice().classList.remove('visible'), 4200);
+}
+
+export async function persist(trip, changes) {
+  await saveTrip(trip, changes);
+  state.trips = [...state.trips.filter(item => item.id !== trip.id), trip];
+}
+
+export function setLocale(locale) {
+  state.locale = locale;
+  try { localStorage.setItem('trip-language', locale); } catch { announce(t('saveError')); }
+}
+
+// Icons from the design's bottom bar (24px grid, stroked).
+const iconPaths = {
+  itinerary: 'M3 4v16M7 5h14M7 12h14M7 19h14',
+  bookings: 'M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 5v14',
+  ideas: 'M9 18h6M10 21h4M9 15a7 7 0 1 1 6 0',
+  expenses: 'M2 4h20v16H2zM22 9h-8v6h8'
+};
+export const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[name]}"/></svg>`;
+
+export const avatar = name => `<span class="avatar" aria-hidden="true">${e([...(name || '?')][0].toUpperCase())}</span>`;
