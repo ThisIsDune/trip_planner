@@ -358,7 +358,7 @@ if ! command -v supabase >/dev/null 2>&1; then
   warn "The supabase command isn't installed. Install it through your approved channel (e.g. brew install supabase/tap/supabase), then re-run."
   SKIPPED+=("Install the Supabase CLI, then: supabase init && supabase login && supabase link --project-ref $SUPABASE_PROJECT_REF")
 elif confirm "Run the Supabase CLI now?"; then
-  [[ -f supabase/config.toml ]] || supabase init || SKIPPED+=("supabase init")
+  [[ -f supabase/config.jsonc || -f supabase/config.toml ]] || supabase init || SKIPPED+=("supabase init")
   note "Answer No to the editor-settings questions unless you want them."
   supabase login || SKIPPED+=("supabase login")
   supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" || SKIPPED+=("supabase link --project-ref $SUPABASE_PROJECT_REF")
