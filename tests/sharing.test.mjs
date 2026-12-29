@@ -110,3 +110,12 @@ test('API failures become messages the traveler can act on', () => {
   assert.equal(classify({ code: '23514', message: 'violates check constraint' }), 'invalidInput');
   assert.equal(classify({ code: 'XX000', message: 'boom' }), 'saveError');
 });
+
+test('copies saved before Phase 4 are refetched, and bookings always have file lists', () => {
+  const old = { ...fromServer(row('t', 3)), complete: true, bookings: [{ id: 'b', title: 'Hotel' }] };
+  const { trips } = reconcile([old], [row('t', 3)], 1);
+  assert.equal(trips[0].complete, undefined);
+  assert.deepEqual(trips[0].bookings[0].files, []);
+  const fresh = { ...old, bookings: [{ id: 'b', title: 'Hotel', files: [] }] };
+  assert.equal(reconcile([fresh], [row('t', 3)], 1).trips[0].complete, true);
+});

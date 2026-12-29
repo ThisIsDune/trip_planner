@@ -27,7 +27,7 @@ export function fromServer(row, { members = row.members, invites = [], stops = [
     id: row.id, title: row.title, destination: row.destination ?? '', start: row.start, end: row.end,
     currency: row.currency, image: row.image ?? '', revision: row.revision, version: row.version, role: row.role,
     members: members ?? [], invites, syncedAt, shared: true,
-    budget: null, stops, ideas, bookings, expenses: []
+    budget: null, stops, ideas, bookings: bookings.map(booking => ({ ...booking, files: booking.files ?? [] })), expenses: []
   };
 }
 
@@ -44,7 +44,9 @@ export function reconcile(cached, rows, syncedAt) {
   const trips = rows.map(row => {
     const old = previous.get(row.id);
     const trip = fromServer(row, old ? { invites: old.invites, stops: old.stops, ideas: old.ideas ?? [], bookings: old.bookings, syncedAt } : { syncedAt });
-    return old?.complete && old.revision === row.revision ? { ...trip, complete: true } : trip;
+    // Copies saved before Phase 4 have bookings without file lists; refetch them instead of trusting them.
+    const current = old?.complete && old.revision === row.revision && (old.bookings ?? []).every(booking => Array.isArray(booking.files));
+    return current ? { ...trip, complete: true } : trip;
   });
   const listed = new Set(rows.map(row => row.id));
   return { trips, removed: cached.filter(trip => !listed.has(trip.id)).map(trip => trip.id) };
