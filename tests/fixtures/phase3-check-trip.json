@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "title": "TEST Phase 3 check",
+  "destination": "Northern Italy",
+  "start": "2027-05-10",
+  "end": "2027-05-16",
+  "currency": "EUR",
+  "stops": [
+    {"ref": "duomo", "title": "Duomo rooftop", "date": "2027-05-10", "time": "09:30", "city": "Milan", "latitude": 45.4642, "longitude": 9.1916},
+    {"ref": "galleria", "title": "Galleria lunch", "date": "2027-05-10", "time": "13:00", "city": "Milan", "latitude": 45.4659, "longitude": 9.19},
+    {"ref": "brera", "title": "Wander Brera", "date": "2027-05-11", "city": "Milan", "latitude": 45.4719, "longitude": 9.1881},
+    {"ref": "navigli", "title": "Navigli aperitivo", "date": "2027-05-11", "city": "Milan", "latitude": 45.4515, "longitude": 9.1756},
+    {"ref": "bookshop", "title": "Hidden bookshop", "date": "2027-05-11", "city": "Milan"},
+    {"ref": "checkout", "title": "Hotel checkout", "date": "2027-05-12", "time": "10:00", "city": "Milan", "latitude": 45.4862, "longitude": 9.2042},
+    {"ref": "arrive", "title": "Arrive at Santa Lucia", "date": "2027-05-12", "time": "17:00", "city": "Venice", "latitude": 45.4411, "longitude": 12.3214},
+    {"ref": "arena", "title": "Verona Arena", "date": "2027-05-14", "time": "11:00", "city": "Verona", "latitude": 45.4390, "longitude": 10.9944},
+    {"ref": "train", "title": "Train to Milan", "date": "2027-05-16", "time": "10:15", "city": "Verona", "latitude": 45.4290, "longitude": 10.9822},
+    {"ref": "gondola", "title": "Gondola ride", "city": "Venice"},
+    {"ref": "cicchetti", "title": "Cicchetti crawl", "city": "Venice"},
+    {"ref": "murano", "title": "Murano glass studio", "city": "Venice"}
+  ],
+  "bookingTasks": [
+    {"title": "Duomo rooftop tickets", "category": "attraction", "stopRef": "duomo"},
+    {"title": "Verona to Milan train", "category": "transport", "stopRef": "train"}
+  ]
+}
