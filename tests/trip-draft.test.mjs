@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readTripDraft, tripFromDraft } from '../trip-draft.js';
+import { readTripDraft, sameTrips, tripFromDraft } from '../trip-draft.js';
 import { matchingTasks } from '../matching.js';
 import { totals } from '../model.js';
 
@@ -46,4 +46,10 @@ test('suggests pending bookings of the right category and overlapping dates', ()
   assert.deepEqual(matchingTasks(trip, { category: 'transport', date: '2027-05-13' }), []);
   trip.bookings[0].status = 'booked';
   assert.deepEqual(matchingTasks(trip, { category: 'stay', date: '2027-05-13' }), []);
+});
+
+test('finds trips that match a draft by name and dates', () => {
+  const trips = [{ id: 'a', title: 'TEST  Phase 4 check', start: '2027-05-10', end: '2027-05-14' }, { id: 'b', title: 'test phase 4 check', start: '2027-05-10', end: '2027-05-15' }];
+  assert.deepEqual(sameTrips(trips, { title: ' Test Phase 4 Check ', start: '2027-05-10', end: '2027-05-14' }).map(trip => trip.id), ['a']);
+  assert.deepEqual(sameTrips(trips, { title: 'Other', start: '2027-05-10', end: '2027-05-14' }), []);
 });

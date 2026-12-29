@@ -257,6 +257,9 @@ export const labels = {
   readyHelp: ['This trip and its saved tickets are on this device.','此旅行及已保存的票券都在此设备上。'],
   notReadyShell: ['The app is still being saved for offline use.','应用仍在保存以供离线使用。'],
   notReadySnapshot: ['Open this trip while online to save its latest version.','请在联网时打开此旅行以保存最新版本。'],
+  alreadyImported: ['You already have this trip','你已经有这个旅行'],
+  alreadyImportedHelp: ['“{title}” with the same dates is already in My trips.','“{title}”（日期相同）已在我的旅行中。'],
+  openExistingTrip: ['Open existing trip','打开已有旅行'], createAnotherCopy: ['Create another copy','再创建一份'],
   storageBlocked: ['Another Trip Manager tab is using an older version. Close or reload other Trip Manager tabs, then try again.','另一个 Trip Manager 标签页正在使用旧版本。请关闭或重新加载其他 Trip Manager 标签页后重试。'],
   notReadyFiles: ['Open these saved tickets while online: {files}.','请在联网时打开这些已保存的票券：{files}。']
 };

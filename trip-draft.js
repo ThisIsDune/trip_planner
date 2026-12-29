@@ -98,3 +98,9 @@ export function tripFromDraft(draft) {
     }))
   };
 }
+
+// Trips that look like this draft imported before: same name (ignoring case and spacing) and the same dates.
+export function sameTrips(trips, draft) {
+  const name = value => (value ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  return trips.filter(trip => name(trip.title) === name(draft.title) && trip.start === draft.start && trip.end === draft.end);
+}
