@@ -10,7 +10,7 @@ Phases are defined in [IMPLEMENTATION.md §9](IMPLEMENTATION.md#9-implementation
 | --- | --- | --- |
 | 0. Groundwork | ✅ Done (2026-12-29) | Pilot on Cloudflare Pages and Supabase, Google sign-in verified on desktop and iPhone, Calendar and storage spikes recorded, open questions decided. Pending: the 8-day iPhone storage revisit (around 2027-01-06). |
 | 1. Shell and design system | ✅ Done | Path routes, per-screen modules, design tokens, My trips, sheets, not-available page. |
-| 2. Accounts, trips and sharing | 🚧 Two-account check pending | Migration applied to the pilot on 2026-12-29, and 52 of 52 policy tests pass. Shared trips, Who's going with roles and invite links, `/join`, revision polling, conflict handling, per-account cache. Still to do: the exit checks with two Google accounts. |
+| 2. Accounts, trips and sharing | ✅ Done (2026-12-29) | Migration applied to the pilot, 52 of 52 policy tests pass, and the two-account exit check passed on the preview. Shared trips, Who's going with roles and invite links, `/join`, revision polling, conflict handling, per-account cache. |
 | 3. Itinerary, ideas and maps | Not started | Moves stops and ideas to the server. |
 | 4. Bookings, imports and tickets | Not started | |
 | 5. Expenses and settlement | Not started | |
