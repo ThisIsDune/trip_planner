@@ -49,4 +49,4 @@ For a stop without coordinates, open **Set location**, search its public place n
 
 This setup uses Google's browser token flow and requires neither a client secret nor a redirect URI. The client ID stays in browser settings. The access token stays in memory and expires, so a reload or expiry may require reconnecting. Gmail search reads matching provider messages to find reservation dates. It lists confirmations whose reservation dates overlap the trip. Use **Search older emails** to continue through older matches. Gmail search needs internet access. **Paste a confirmation** remains available offline.
 
-See [PLAN.md](PLAN.md) and [IMPLEMENTATION.md](IMPLEMENTATION.md) for scope and design.
+See [PLAN.md](PLAN.md) and [IMPLEMENTATION.md](IMPLEMENTATION.md) for scope and engineering design. The visual design is [design/Phone.html](design/Phone.html).
