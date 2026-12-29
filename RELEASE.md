@@ -39,12 +39,14 @@ For a small, low-risk change, open the pull request from `feature/x` straight in
 - Trips created or edited on a preview are real production trips.
 - **Running `supabase db push --remote` from a feature branch changes the production schema right away**, before the code is merged. If the new code isn't merged, the production frontend is now running against a schema it wasn't written for.
 
-Rules until the database is split (see Planned work, step 1):
+**Decision (2026-12-29): keep one database until version 1.** Until version 1 ships, the only users are the developer and test accounts, so sharing one database costs little. The dev database and the rest of the dev flow come after version 1 (see [After version 1](#after-version-1-dev-flow)). Version 1 means Phase 7 of [IMPLEMENTATION.md](IMPLEMENTATION.md#99-phase-7-migration-and-pilot-release) is complete: every feature from the initial design is built, and the release acceptance passes.
+
+Rules until then:
 
 - Write migrations that only add things: new tables, new columns that are nullable or have defaults, and new RPCs. The current production code must keep working against the new schema.
 - Don't rename or drop a column, table, or RPC in the same release that stops using it. First release code that no longer needs it, then remove it in a later migration.
 - Push a migration only when its pull request is ready to merge, then merge right away.
-- Test with throwaway trips and test accounts, not real trips.
+- Give test trips an obvious name, such as `TEST …`, and delete them after testing. Every test trip on a preview is visible in production too.
 
 Trips created before signing in, marked **On this device**, are stored in the browser's IndexedDB. Browsers keep that storage separate for each origin, so local trips on a preview never touch local trips on production.
 
@@ -70,17 +72,25 @@ If production breaks after a merge:
 
 The rollback restores the frontend only. Supabase migrations and changed data stay as they are. The old frontend works after a rollback only if the migration rules above were followed.
 
-## One-time setup
+## One-time setup (done 2026-12-29)
 
-- [ ] Cloudflare: Pages project → Settings → Builds & deployments → confirm **Production branch** is `main`.
-- [ ] GitHub: Settings → Branches → add a rule for `main`. Require a pull request before merging, and require the `test` status check to pass.
-- [ ] Google Cloud: add the production and dev origins listed above to the OAuth client.
-- [ ] Supabase: add the redirect URLs listed above.
-- [ ] Open a pull request from `feature/trip-manager` into `main` and merge it. Until then, production serves the older contents of `main`.
+- [x] Cloudflare: **Production branch** is `main`. Confirmed: production serves the contents of `main`.
+- [x] GitHub: `main` is protected. Changes need a pull request and a passing `test` check, and the branch must be up to date with `main`. No approving review is needed. The rule applies to admins, and force-pushes and deletion are blocked.
+- [ ] Google Cloud: check that the production, dev, and local origins listed above are on the OAuth client.
+- [x] Supabase: redirect URLs added. Sign-in on `dev` returns to `dev`.
+- [x] `feature/trip-manager` merged into `main` (PRs #1 to #3).
 
-## Planned work
+## Before version 1
 
-1. **Separate dev database.** Create a second Supabase project for `dev` and previews. Change `scripts/build.sh` so it writes `config.js` for each build from the `CF_PAGES_BRANCH` variable: the production project for `main`, and the dev project for every other branch. Apply migrations to the dev project first, and to production only after the merge. After this step, previews can no longer change production data or schema.
-2. **Migrations deployed by CI.** After step 1, a GitHub Actions job on `main` runs `supabase db push` against production, using a repository secret. Migrations then reach production only through a merge.
-3. **Version label.** Show the deployed commit or build date on the Account screen, so it's clear which build a URL is running.
-4. **Export and backup.** Phase 7 already plans **Export trips** for local data. Before step 2, also turn on Supabase backups for the production project.
+- **Version label.** Show the deployed commit or build date on the Account screen, so it's clear which build a URL is running.
+- **Export and backup.** Phase 7 already plans **Export trips** for local data. Also turn on Supabase backups for the production project before general invites.
+
+## After version 1: dev flow
+
+Start this work when Phase 7 is complete and before inviting anyone beyond test users. After that point, other people's trips are in production, and testing against the shared database is no longer acceptable.
+
+1. **Separate dev database.** Create a second Supabase project, `trip-manager-dev`, for `dev` and previews. Apply all migrations to it. Set up Google sign-in for it in Supabase, and add its callback URL to the Google OAuth client.
+2. **Choose the config at build time.** Change `scripts/build.sh` so it writes `config.js` for each build from the `CF_PAGES_BRANCH` variable: the production project for `main`, and the dev project for every other branch. Both sets of values are public, so they can live in the repo or in Cloudflare environment variables.
+3. **Migrations deployed by CI.** Apply migrations to the dev project while working. A GitHub Actions job on `main` runs `supabase db push` against production, using a repository secret. Migrations then reach production only through a merge.
+4. **Database tests in CI.** Run the pgTAP tests (`scripts/test-db.sh`) against the dev project on every pull request that changes `supabase/`.
+5. **Update this document.** Remove the shared-database rules, and describe the `dev` URL as a fully separate environment.
