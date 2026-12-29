@@ -5,7 +5,7 @@ import { configured } from './config.js';
 import { authClient, currentUser, signOut } from './auth.js';
 import { accountStore, dropAccount } from './storage.js';
 import * as api from './api.js';
-import { fromServer, reconcile } from './sharing.js';
+import { fromSnapshot, reconcile } from './sharing.js';
 
 const POLL_MS = 10_000;
 
@@ -80,14 +80,14 @@ export const refreshTrip = (tripId, { force = false } = {}) => once('trip:' + tr
   if (account.status !== 'signedIn') return;
   const cached = account.trips.find(trip => trip.id === tripId);
   try {
-    if (!force && cached?.invitesLoaded) {
+    if (!force && cached?.complete) {
       const revision = await api.revision(tripId);
       if (revision === null) return forget(tripId);
       if (revision === cached.revision) return;
     }
     const snapshot = await api.snapshot(tripId);
     if (!snapshot) return cached ? forget(tripId) : undefined;
-    const trip = { ...fromServer(snapshot.trip, { members: snapshot.members, invites: snapshot.invites, syncedAt: Date.now() }), invitesLoaded: true };
+    const trip = fromSnapshot(snapshot, Date.now());
     try { await store.put(trip); } catch {}
     setTrips(cached ? account.trips.map(item => item.id === tripId ? trip : item) : [...account.trips, trip]);
   } catch {

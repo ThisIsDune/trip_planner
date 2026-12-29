@@ -11,7 +11,7 @@ Phases are defined in [IMPLEMENTATION.md §9](IMPLEMENTATION.md#9-implementation
 | 0. Groundwork | ✅ Done (2026-12-29) | Pilot on Cloudflare Pages and Supabase, Google sign-in verified on desktop and iPhone, Calendar and storage spikes recorded, open questions decided. Pending: the 8-day iPhone storage revisit (around 2027-01-06). |
 | 1. Shell and design system | ✅ Done | Path routes, per-screen modules, design tokens, My trips, sheets, not-available page. |
 | 2. Accounts, trips and sharing | ✅ Done (2026-12-29) | Migration applied to the pilot, 52 of 52 policy tests pass, and the two-account exit check passed on the preview. Shared trips, Who's going with roles and invite links, `/join`, revision polling, conflict handling, per-account cache. |
-| 3. Itinerary, ideas and maps | Not started | Moves stops and ideas to the server. |
+| 3. Itinerary, ideas and maps | 🚧 Two-browser check pending | Stops, ideas and booking records on the server. Stop details, Move (with the ticket-date check), Remove (keep as idea), Set location, reorder, Save an idea, Choose a day, trip-date shrink preview, and draft import into shared trips. Migration applied to the pilot on 2026-12-30, and all policy checks pass (52 + 45). Still to do: the two-browser check. |
 | 4. Bookings, imports and tickets | Not started | |
 | 5. Expenses and settlement | Not started | |
 | 6. Reminders and booking outcomes | Not started | |
@@ -35,7 +35,8 @@ Sign in with Google from **My trips** or **Account**. Trips you create while sig
 - **Join:** the traveler opens the link, signs in, and selects **Join trip**.
 - **Roles:** the organizer can change a traveler's role or remove them. Editors can edit trip details. Viewers can only read.
 - **Sync:** open trips refresh every 10 seconds while visible, and on focus and reconnect. If two people edit the same trip details, the second save shows a conflict, keeps the input, and saves over the first only when submitted again.
-- **Not yet shared:** stops, bookings, ideas and expenses arrive on shared trips in Phases 3 to 5. Until then, shared trips show those tabs read-only.
+- **Planning together (Phase 3):** editors add, move, reorder and remove stops, save ideas and add them to a day. Viewers see the same plan read-only. Scheduling an idea twice, even from two devices at once, creates one stop.
+- **Not yet shared:** bookings and expenses become editable on shared trips in Phases 4 and 5. Until then, those tabs are read-only on shared trips. Draft import creates booking to-dos, which stay read-only until Phase 4.
 
 Database changes live in `supabase/migrations/`. Apply them with `supabase db push --remote`, which needs the database password from `.env`. Run the policy tests with `sh scripts/test-db.sh`. It needs no Docker, unlike `supabase test db`, and runs each file in a transaction that is aborted, so nothing is saved.
 

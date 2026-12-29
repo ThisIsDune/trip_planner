@@ -11,9 +11,15 @@ const routes = [
   ['/trips/:tripId', 'itinerary'],
   ['/trips/:tripId/itinerary', 'itinerary'],
   ['/trips/:tripId/map', 'map'],
+  ['/trips/:tripId/stops/:stopId', 'itinerary', 'stop'],
+  ['/trips/:tripId/stops/:stopId/move', 'itinerary', 'move'],
+  ['/trips/:tripId/stops/:stopId/remove', 'itinerary', 'remove'],
+  ['/trips/:tripId/stops/:stopId/location', 'map', 'location'],
   ['/trips/:tripId/bookings', 'bookings'],
   ['/trips/:tripId/files/:fileId', 'ticket'],
   ['/trips/:tripId/ideas', 'ideas'],
+  ['/trips/:tripId/ideas/new', 'ideas', 'newIdea'],
+  ['/trips/:tripId/ideas/:ideaId/schedule', 'ideas', 'schedule'],
   ['/trips/:tripId/expenses', 'expenses']
 ].map(([pattern, name, sheet = '']) => ({ parts: pattern.split('/').filter(Boolean), name, sheet }));
 
@@ -55,9 +61,15 @@ export function href(name, params = {}, query = {}) {
     people: `/trips/${tripId}/people`,
     itinerary: `/trips/${tripId}/itinerary`,
     map: `/trips/${tripId}/map`,
+    stop: `/trips/${tripId}/stops/${segment(params.stopId ?? '')}`,
+    move: `/trips/${tripId}/stops/${segment(params.stopId ?? '')}/move`,
+    remove: `/trips/${tripId}/stops/${segment(params.stopId ?? '')}/remove`,
+    location: `/trips/${tripId}/stops/${segment(params.stopId ?? '')}/location`,
     bookings: `/trips/${tripId}/bookings`,
     ticket: `/trips/${tripId}/files/${segment(params.fileId ?? '')}`,
     ideas: `/trips/${tripId}/ideas`,
+    newIdea: `/trips/${tripId}/ideas/new`,
+    scheduleIdea: `/trips/${tripId}/ideas/${segment(params.ideaId ?? '')}/schedule`,
     expenses: `/trips/${tripId}/expenses`
   }[name];
   if (path === undefined) throw new RangeError('Unknown route ' + name);

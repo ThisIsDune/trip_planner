@@ -9,6 +9,7 @@ import { configured } from '../config.js';
 import { signIn } from '../auth.js';
 import { account, refreshList } from '../sync.js';
 import { createTrip, requestId } from '../api.js';
+import { importDraft } from '../plan.js';
 import { rosterRows } from '../sharing.js';
 import { sharedPeople } from './people.js';
 
@@ -133,7 +134,7 @@ function draftPreview(draft) {
     ${undated.length ? row(t('unscheduled'), e(undated.map(stop => stop.title).join(', ')), e(tf('ideaCount', { n: undated.length }))) : ''}
     ${draft.bookingTasks.map(task => row(e(task.title), e([task.bookingStart, task.bookingEnd].filter(Boolean).map(dateText).join(' – ')), t('todo'))).join('')}
   </ul>
-  <div class="explainer"><h3>${t('readyToCreate')}</h3><p>${t('readyToCreateHelp')}</p>${signedIn() ? `<p>${t('importStaysOnDevice')}</p>` : ''}</div>`;
+  <div class="explainer"><h3>${t('readyToCreate')}</h3><p>${t('readyToCreateHelp')}</p></div>`;
 }
 
 function importSheet() {
@@ -146,14 +147,22 @@ function importSheet() {
         sheet.querySelector('[data-action="create-imported"]').addEventListener('click', async () => {
           if (state.busy) return;
           state.busy = true;
-          const { source, editing, ...draft } = staged;
-          const trip = tripFromDraft(draft);
+          const { source, editing, request, ...draft } = staged;
           try {
-            await persist(trip);
+            let tripId;
+            if (signedIn()) {
+              // One request ID per reviewed draft, so a retry after a lost response can't create the trip twice.
+              tripId = await importDraft(request, draft);
+              await refreshList();
+            } else {
+              const trip = tripFromDraft(draft);
+              await persist(trip);
+              tripId = trip.id;
+            }
             staged = null;
-            navigate(href('itinerary', { tripId: trip.id }), { replace: true });
+            navigate(href('itinerary', { tripId }), { replace: true });
             announce(t('saved'));
-          } catch { sheet.querySelector('.error').textContent = t('saveError'); }
+          } catch (cause) { sheet.querySelector('.error').textContent = t(cause.code ?? 'saveError'); }
           finally { state.busy = false; }
         });
       }
@@ -182,7 +191,7 @@ function importSheet() {
       });
       form.addEventListener('submit', event => {
         event.preventDefault();
-        try { staged = { ...readTripDraft(source.value), source: source.value }; }
+        try { staged = { ...readTripDraft(source.value), source: source.value, request: requestId() }; }
         catch (cause) { error.textContent = tf('tripDraftInvalid', { field: cause.message }); return; }
         navigate(href('import'), { replace: true });
       });

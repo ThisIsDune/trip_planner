@@ -19,12 +19,13 @@ const top = document.querySelector('#top');
 const tabs = document.querySelector('#tabs');
 const sheet = document.querySelector('#sheet');
 
+// [view, actions, sheets over the view]
 const screens = {
-  itinerary: [itineraryScreen.itineraryView, itineraryScreen.actions],
-  map: [itineraryScreen.mapView, itineraryScreen.actions],
+  itinerary: [itineraryScreen.itineraryView, itineraryScreen.actions, itineraryScreen.sheet],
+  map: [itineraryScreen.mapView, itineraryScreen.actions, itineraryScreen.sheet],
   bookings: [bookingsScreen.bookingsView, bookingsScreen.actions],
   ticket: [bookingsScreen.ticketView, bookingsScreen.actions],
-  ideas: [ideasScreen.ideasView, ideasScreen.actions],
+  ideas: [ideasScreen.ideasView, ideasScreen.actions, ideasScreen.sheet],
   expenses: [expensesScreen.expensesView, expensesScreen.actions]
 };
 const tabOf = { itinerary: 'itinerary', map: 'itinerary', bookings: 'bookings', ticket: 'bookings', ideas: 'ideas', expenses: 'expenses' };
@@ -93,8 +94,15 @@ function missingTrip() {
   };
 }
 
-// Until Phases 3 to 5 move stops, bookings, ideas and expenses to the server, shared trips show them read-only.
+// Until Phases 4 and 5 move bookings and expenses to the server, shared trips show them read-only.
 const sharedNote = () => `<p class="phase-note" role="note">${t('sharedTripNote')}</p>`;
+const lockedTabs = new Set(['bookings', 'ticket', 'expenses']);
+
+// Closing a sheet returns to the page under it: My trips, or the workspace tab the sheet was opened over.
+function sheetParent() {
+  if (current.name === 'trips' || !current.params.tripId) return '/';
+  return href(current.name, { tripId: current.params.tripId }, { date: current.query.date });
+}
 
 function renderSheet(view, background) {
   if (current.sheet !== 'import') tripsScreen.resetImport();
@@ -135,14 +143,20 @@ function render({ background = false } = {}) {
   else if (!trip) view = missingTrip();
   else {
     view = screens[current.name][0](trip, current);
-    if (trip.shared) view = { ...view, html: sharedNote() + view.html };
+    if (trip.shared && lockedTabs.has(current.name)) view = { ...view, html: sharedNote() + view.html };
   }
   // Role-aware controls: hidden here, and refused by the database whatever the UI shows (§3.1).
-  app.dataset.content = trip && !canEditContent(trip) ? 'locked' : '';
-  app.dataset.edit = trip && !can(trip, 'edit') ? 'no' : '';
+  for (const element of [app, sheet]) {
+    element.dataset.content = trip && !canEditContent(trip, 'bookings') ? 'locked' : '';
+    element.dataset.plan = trip && !canEditContent(trip, 'plan') ? 'locked' : '';
+    element.dataset.edit = trip && !can(trip, 'edit') ? 'no' : '';
+  }
   app.innerHTML = view.html;
   unmount = view.mount?.(app);
-  renderSheet(current.name === 'trips' && current.sheet && !state.loadFailed ? tripsScreen.sheet(current) : null, background);
+  const sheetView = !current.sheet || state.loadFailed ? null
+    : current.name === 'trips' ? tripsScreen.sheet(current)
+    : trip ? screens[current.name]?.[2]?.(trip, current) : null;
+  renderSheet(sheetView, background);
 
   // Move focus to the new screen, but not when only a query (date, filter) or the sheet changed.
   const path = current.name === 'trips' ? '/' : location.pathname;
@@ -165,6 +179,9 @@ document.addEventListener('click', event => {
 });
 
 const readOnlyActions = new Set(['retry-map', 'map-stop', 'ticket-back']);
+const planActions = new Set(['stop', 'stop-day', 'idea', 'edit-order', 'move-up', 'move-down']);
+const allowed = (trip, action) => readOnlyActions.has(action) || (action === 'edit-trip' ? can(trip, 'edit')
+  : canEditContent(trip, planActions.has(action) ? 'plan' : 'bookings'));
 app.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   if (!control || state.busy) return;
@@ -172,16 +189,16 @@ app.addEventListener('click', event => {
   const action = control.dataset.action;
   const handler = screens[current.name]?.[1][action];
   if (!trip || !handler) return;
-  if (action === 'edit-trip' ? !can(trip, 'edit') : !canEditContent(trip) && !readOnlyActions.has(action)) return;
+  if (!allowed(trip, action)) { if (trip.shared) announce(t(planActions.has(action) ? 'forbidden' : 'sharedLater')); return; }
   handler(trip, control.dataset.id, control);
 });
 
 sheet.addEventListener('click', event => {
-  if (event.target.closest('[data-action="close-sheet"]') && !state.busy) goBack('/');
+  if (event.target.closest('[data-action="close-sheet"]') && !state.busy) goBack(sheetParent());
 });
 sheet.addEventListener('cancel', event => {
   event.preventDefault();
-  if (!state.busy) goBack('/');
+  if (!state.busy) goBack(sheetParent());
 });
 
 addEventListener('popstate', render);
