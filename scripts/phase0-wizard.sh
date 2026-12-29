@@ -216,6 +216,10 @@ step "Name: trip-manager-pilot · Region: closest to your travelers · Plan: Fre
 step "Click Generate a password, COPY it before creating, then Create new project."
 step "When it opens, the address bar reads …/dashboard/project/<project-ref>."
 ask SUPABASE_PROJECT_REF "Paste the project ref (the 20-character id in the URL):"
+# Accept a pasted dashboard or API URL and keep only the ref.
+SUPABASE_PROJECT_REF="${SUPABASE_PROJECT_REF%/}"; SUPABASE_PROJECT_REF="${SUPABASE_PROJECT_REF##*/project/}"
+SUPABASE_PROJECT_REF="${SUPABASE_PROJECT_REF#https://}"; SUPABASE_PROJECT_REF="${SUPABASE_PROJECT_REF%%.supabase.co*}"
+[[ "$SUPABASE_PROJECT_REF" =~ ^[a-z0-9]{20}$ ]] || warn "\"$SUPABASE_PROJECT_REF\" isn't a 20-character ref; re-run the wizard to fix it."
 ask_secret SUPABASE_DB_PASSWORD "Paste the database password (hidden):"
 write_env SUPABASE_PROJECT_REF "$SUPABASE_PROJECT_REF"
 write_env SUPABASE_DB_PASSWORD "$SUPABASE_DB_PASSWORD"
@@ -253,12 +257,13 @@ step "Project name: trip-manager · Production branch: main · Framework preset:
 step "Build command: sh scripts/build.sh · Build output directory: dist"
 step "Save and Deploy, wait for the build, then copy the *.pages.dev address it shows."
 ask PILOT_ORIGIN "Paste the pilot origin (e.g. https://trip-manager.pages.dev, no trailing slash):"
-PILOT_ORIGIN="${PILOT_ORIGIN%/}"
+PILOT_ORIGIN="${PILOT_ORIGIN%/}"; [[ "$PILOT_ORIGIN" == https://* ]] || PILOT_ORIGIN="https://${PILOT_ORIGIN#http://}"
 write_env PILOT_ORIGIN "$PILOT_ORIGIN"
-step "Open Deployments. The feature/trip-manager push gets a preview with a branch alias URL"
+step "Open Deployments. Once feature/trip-manager is pushed again, its preview gets a branch alias URL"
 note "  (usually https://feature-trip-manager.<project>.pages.dev). Copy that alias, not the hash URL."
 ask PREVIEW_ORIGIN "Paste the preview branch origin:"
-PREVIEW_ORIGIN="${PREVIEW_ORIGIN%/}"
+PREVIEW_ORIGIN="${PREVIEW_ORIGIN%/}"; [[ "$PREVIEW_ORIGIN" == https://* ]] || PREVIEW_ORIGIN="https://${PREVIEW_ORIGIN#http://}"
+[[ "$PREVIEW_ORIGIN" == *.pages.dev ]] || warn "\"$PREVIEW_ORIGIN\" isn't a pages.dev address; re-run the wizard to fix it."
 write_env PREVIEW_ORIGIN "$PREVIEW_ORIGIN"
 
 # ── 5 ─────────────────────────────────────────────────────────────────────

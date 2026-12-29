@@ -1,4 +1,4 @@
-const CACHE = 'trip-manager-v16';
+const CACHE = 'trip-manager-v17';
 const shell = ['/', '/index.html', '/style.css', '/app.js', '/ui.js', '/router.js', '/countdown.js', '/itinerary.js', '/editors.js',
   '/model.js', '/storage.js', '/strings.js', '/import-booking.js', '/gmail-import.js', '/trip-draft.js', '/day-map.js',
   '/config.js', '/auth.js', '/screens/account.js',
@@ -9,11 +9,21 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('trip-manager-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
+// Network first, so a deploy (including a new config.js) reaches every device on its next load.
+// The cache is refreshed on each successful response and used only when the network fails.
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== location.origin) return;
   event.respondWith(caches.open(CACHE).then(async cache => {
-    // Every app route renders from the same shell, so offline navigations fall back to it.
-    if (event.request.mode === 'navigate') return fetch(event.request).catch(() => cache.match('/index.html'));
-    return (await cache.match(event.request)) ?? fetch(event.request);
+    const navigation = event.request.mode === 'navigate';
+    try {
+      const response = await fetch(event.request);
+      if (response.ok) await cache.put(navigation ? '/index.html' : event.request, response.clone());
+      return response;
+    } catch (error) {
+      // Every app route renders from the same shell, so offline navigations fall back to it.
+      const cached = await cache.match(navigation ? '/index.html' : event.request);
+      if (cached) return cached;
+      throw error;
+    }
   }));
 });
