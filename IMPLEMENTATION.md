@@ -229,6 +229,7 @@ flowchart TD
 - Use one IndexedDB database per account (`trip-manager:{userId}`). Sign-out and lost access delete the whole database. Keep the legacy `trip-manager` database untouched until migration is verified.
 - Cache the trip list, each opened trip's snapshot, and file blobs the traveler opened or chose to **Save offline**.
 - Browsers can evict storage, so compute offline readiness from what is actually present. Call `navigator.storage.persist()` the first time a ticket is saved offline. Safari may delete script-written storage for sites unused for seven days. Recheck readiness on every launch and suggest **Add to Home Screen** on iPhone.
+- Phase 0 spike (2026-12-29, iPhone Safari): `navigator.storage.persist()` returned `false` in a Safari tab and `true` from a Home Screen icon. On iPhone, make **Add to Home Screen** the recommended way to keep tickets offline: offer it when a traveler first chooses **Save offline**, and call `persist()` from the Home Screen app. Treat copies saved in a Safari tab as evictable. Readiness must come from what is actually present, and **Ready offline** must never be cached as a flag. An 8-day revisit test (tab and Home Screen) is pending to measure actual eviction.
 
 The workspace header shows one of these statuses:
 
@@ -625,7 +626,8 @@ flowchart TD
 
 - Edits patch the same event. **Remove from calendar** deletes it and sets the state to `removed`.
 - Show distinct states for connection denied, consent revoked, offline, retryable provider error, and missing event.
-- If an event was removed outside the app (`get` returns 404 or `cancelled`), offer to recreate it.
+- If an event was removed outside the app (`get` returns 404 or `cancelled`), offer to recreate it. A deleted event stays readable as `cancelled` and keeps its ID, so recreating (or re-adding after **Remove from calendar**) assigns a new event ID.
+- Phase 0 spike (2026-12-29) confirmed the browser token flow with `calendar.events.owned`: insert by client ID → 200, replay → 409, extended property and popup overrides read back intact, delete → 204, then `get` → `cancelled`.
 
 **Booking outcomes**
 - **Booking open** is derived from the opening instant, with no notification.
