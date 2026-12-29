@@ -354,11 +354,14 @@ pause "Press Enter once pushed (the Cloudflare build takes about a minute)."
 # ── 10 ────────────────────────────────────────────────────────────────────
 stage "Supabase CLI: migrations folder"
 say "Versioned SQL migrations will live in supabase/migrations/ (Phase 2 adds the first ones)."
-if confirm "Run the Supabase CLI now through npx (downloads the CLI once)?"; then
-  [[ -d supabase ]] || npx --yes supabase@latest init || SKIPPED+=("supabase init")
+if ! command -v supabase >/dev/null 2>&1; then
+  warn "The supabase command isn't installed. Install it through your approved channel (e.g. brew install supabase/tap/supabase), then re-run."
+  SKIPPED+=("Install the Supabase CLI, then: supabase init && supabase login && supabase link --project-ref $SUPABASE_PROJECT_REF")
+elif confirm "Run the Supabase CLI now?"; then
+  [[ -f supabase/config.toml ]] || supabase init || SKIPPED+=("supabase init")
   note "Answer No to the editor-settings questions unless you want them."
-  npx --yes supabase@latest login || SKIPPED+=("supabase login")
-  npx --yes supabase@latest link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" || SKIPPED+=("supabase link --project-ref $SUPABASE_PROJECT_REF")
+  supabase login || SKIPPED+=("supabase login")
+  supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" || SKIPPED+=("supabase link --project-ref $SUPABASE_PROJECT_REF")
   mkdir -p supabase/migrations
 else
   SKIPPED+=("Supabase CLI: npx supabase init && npx supabase login && npx supabase link --project-ref $SUPABASE_PROJECT_REF")
