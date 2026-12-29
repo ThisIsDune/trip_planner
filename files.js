@@ -85,6 +85,13 @@ export async function deleteFile(trip, fileId) {
   await accountFiles()?.removeFiles([fileId]).catch(() => {});
 }
 
+// Before a shared trip is deleted: its attachment rows go with the trip, so remove the stored files first.
+export async function removeTripFiles(trip) {
+  const keys = trip.bookings.flatMap(booking => booking.files.map(file => storageKey(trip.id, file.id)));
+  if (keys.length) await (await bucket()).remove(keys).catch(() => {});
+  await accountFiles()?.removeFiles(trip.bookings.flatMap(booking => booking.files.map(file => file.id))).catch(() => {});
+}
+
 // Unfinished uploads older than 15 minutes, listed in an editor's snapshot.
 export async function cleanStaleUploads(trip, ids) {
   for (const fileId of ids) {

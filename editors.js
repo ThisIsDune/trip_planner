@@ -14,7 +14,7 @@ import { account, refreshTrip, refreshList } from './sync.js';
 import { can, tripPatch, tripValues } from './sharing.js';
 import { stopsOutside, tripDays } from './itinerary.js';
 import { deleteBooking, deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
-import { prepareFile } from './files.js';
+import { prepareFile, removeTripFiles } from './files.js';
 
 const editor = document.querySelector('#editor');
 const importer = document.querySelector('#booking-import');
@@ -130,7 +130,7 @@ function editSharedTrip(trip) {
     }
     await refreshTrip(trip.id, { force: true });
   }, can(trip, 'manage') ? async () => {
-    try { await deleteSharedTrip(trip.id); } catch (error) { throw new Error(error.code ?? 'saveError'); }
+    try { await removeTripFiles(trip); await deleteSharedTrip(trip.id); } catch (error) { throw new Error(error.code ?? 'saveError'); }
     await refreshList();
     navigate('/', { replace: true });
   } : null, 'deleteTrip');
