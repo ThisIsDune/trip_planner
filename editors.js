@@ -423,7 +423,8 @@ function duplicateReference(trip, reference) {
   return Boolean(normalized) && trip.bookings.some(item => item.reference?.trim().toLowerCase() === normalized);
 }
 
-export function editBooking(trip, bookingId, { startImport = false } = {}) {
+// forTask: the to-do whose Import button started this, preselected in the match review.
+export function editBooking(trip, bookingId, { startImport = false, forTask = '' } = {}) {
   const booking = trip.bookings.find(item => item.id === bookingId);
   const initial = booking;
   const shared = Boolean(trip.shared);
@@ -510,16 +511,26 @@ export function editBooking(trip, bookingId, { startImport = false } = {}) {
         fields.namedItem('status').value = 'booked';
       }
       const taskMatch = editor.querySelector('[data-task-match]');
+      const chosen = trip.bookings.find(item => item.id === forTask && item.status === 'todo');
       const candidates = matchingTasks(trip, draft);
+      if (chosen && !candidates.includes(chosen)) candidates.unshift(chosen);
       taskMatch.hidden = !candidates.length;
       taskMatch.innerHTML = candidates.length ? select('completeTask', 'taskId', [['', t('separateBooking')], ...candidates.map(task => {
         const stop = trip.stops.find(item => item.id === task.stopId);
         const day = stop?.date || task.date || task.bookingStart;
         return [task.id, [task.title, day ? dateText(day) : '', stop?.city].filter(Boolean).join(' · ')];
       })]) + `<p class="muted">${t('completeTaskHelp')}</p>` : '';
-      taskMatch.querySelector('select')?.addEventListener('change', event => {
-        if (event.target.value) fields.namedItem('status').value = 'booked';
-      });
+      // A chosen to-do keeps its own placement in the itinerary; show that rather than the confirmation's date.
+      const useTask = taskId => {
+        const task = trip.bookings.find(item => item.id === taskId);
+        if (!task) return;
+        fields.namedItem('status').value = 'booked';
+        link.value = task.stopId ? 'stop:' + task.stopId : task.date ? 'date' : '';
+        if (task.date) date.value = task.date;
+        update();
+      };
+      const matchSelect = taskMatch.querySelector('select');
+      matchSelect?.addEventListener('change', event => useTask(event.target.value));
       const messages = [t('reviewHelp')];
       if (draft.foreignPrice) {
         messages.push(t('importForeignPrice').replace('{price}', draft.foreignPrice).replace('{currency}', trip.currency));
@@ -532,6 +543,7 @@ export function editBooking(trip, bookingId, { startImport = false } = {}) {
         messages.push(t('importOutsideDates').replace('{date}', dateText(draft.date)));
       }
       imported = true;
+      if (chosen && matchSelect) { matchSelect.value = chosen.id; useTask(chosen.id); }
       const summary = editor.querySelector('[data-import-summary]');
       summary.hidden = false;
       summary.textContent = messages.join(' ');

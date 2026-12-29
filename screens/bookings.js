@@ -122,7 +122,7 @@ function bookingSheet(trip, route) {
       loadPinned(trip);
       const editable = () => canEditContent(trip, 'bookings');
       sheet.querySelector('[data-booking-edit]')?.addEventListener('click', () => { if (editable()) editBooking(trip, booking.id); });
-      sheet.querySelector('[data-booking-import]')?.addEventListener('click', () => { if (editable()) editBooking(trip, '', { startImport: true }); });
+      sheet.querySelector('[data-booking-import]')?.addEventListener('click', () => { if (editable()) editBooking(trip, '', { startImport: true, forTask: booking.id }); });
       const input = sheet.querySelector('[data-attach]');
       input?.addEventListener('change', () => { if (editable()) void attachChosen(trip, booking, input, sheet); });
     }
@@ -206,6 +206,6 @@ export function ticketView(trip, route) {
 
 export const actions = {
   booking: (trip, id) => editBooking(trip, id),
-  'import-booking': trip => editBooking(trip, '', { startImport: true }),
+  'import-booking': (trip, id) => editBooking(trip, '', { startImport: true, forTask: id }),
   'ticket-back': trip => goBack(href('bookings', { tripId: trip.id }, { filter: 'files' }))
 };
