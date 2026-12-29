@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { maxFileBytes, sniffType } from '../files.js';
-import { bookingRow } from '../plan.js';
+import { bookedWithFile, bookingRow } from '../plan.js';
 import { href, parse } from '../router.js';
 
 const bytes = text => new TextEncoder().encode(text);
@@ -37,4 +37,10 @@ test('booking details are a sheet over Bookings', () => {
   assert.equal(href('booking', { tripId: 't', bookingId: 'b' }), '/trips/t/bookings/b');
   assert.deepEqual(parse('/trips/t/bookings/b'), { name: 'bookings', sheet: 'booking', params: { tripId: 't', bookingId: 'b' }, query: {} });
   assert.equal(parse('/trips/t/bookings').sheet, '');
+});
+
+test('attaching a ticket to a to-do marks it booked', () => {
+  assert.equal(bookedWithFile({ id: 'b', status: 'todo' }).status, 'booked');
+  const done = { id: 'b', status: 'booked' };
+  assert.equal(bookedWithFile(done), done);
 });

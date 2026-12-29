@@ -475,6 +475,10 @@ export function editBooking(trip, bookingId, { startImport = false } = {}) {
       const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: booking?.id ?? id(), files: booking?.files ?? [] };
       await saveBooking(trip, existing, item, { added, removed });
     }, booking ? () => deleteBooking(trip, booking) : null);
+  // Choosing a ticket file suggests the booking is done; the traveler can still change it before saving.
+  editor.querySelector('[name=files]').addEventListener('change', event => {
+    if (event.target.files.length) editor.querySelector('[name=status]').value = 'booked';
+  });
   if (shared) editor.querySelector('.form-fields').insertAdjacentHTML('afterbegin', `<p class="explainer-note" role="note">${t('sharedWithTravelers')}</p>`);
   const link = editor.querySelector('[name=link]');
   const date = editor.querySelector('[name=date]');

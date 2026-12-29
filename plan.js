@@ -171,8 +171,22 @@ export async function deleteBooking(trip, booking) {
   await refreshed(trip);
 }
 
-// Attach from the booking or ticket screen: only files change, so the booking row and its version stay as they are.
+// A ticket is proof of a booking: attaching a file to a to-do marks it booked.
+export const bookedWithFile = booking => (booking.status === 'booked' ? booking : { ...booking, status: 'booked' });
+
+// Attach from the booking or ticket screen. On shared trips the files upload first; only a to-do's status changes on
+// the booking row, retried once against the current version if someone edited the booking meanwhile.
 export async function attachFiles(trip, booking, added) {
-  if (!trip.shared) return saveBooking(trip, booking, booking, { added });
-  try { for (const file of added) await uploadFile(trip, booking, file); } finally { await refreshed(trip); }
+  if (!trip.shared) return saveBooking(trip, booking, bookedWithFile(booking), { added });
+  try {
+    for (const file of added) await uploadFile(trip, booking, file);
+    if (added.length && booking.status !== 'booked') {
+      try { await updateVersioned('booking', booking.id, booking.version, { status: 'booked' }, 'id, version, status'); }
+      catch (error) {
+        if (error.code === 'editConflict' && error.current?.status !== 'booked') {
+          await updateVersioned('booking', booking.id, error.current.version, { status: 'booked' }, 'id, version, status');
+        } else if (error.code !== 'editConflict') throw error;
+      }
+    }
+  } finally { await refreshed(trip); }
 }
