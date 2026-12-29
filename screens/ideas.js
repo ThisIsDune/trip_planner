@@ -36,7 +36,7 @@ export function ideasView(trip, route) {
     ? `<div class="empty-state"><h2>${t('noIdeasDay')}</h2><a class="pill primary" href="${href('ideas', { tripId: trip.id })}" data-replace>${t('browseAllDays')}</a></div>`
     : `<div class="empty-state"><h2>${t('noIdeas')}</h2><p class="muted">${t('noIdeasHelp')}</p></div>`;
   return {
-    html: `<div class="page-head"><h1>${t('ideaHub')}</h1><button type="button" class="pill primary" data-action="new-idea">+ ${t('addIdea')}</button></div>
+    html: `<div class="page-head"><h1>${t('ideaHub')}</h1><button type="button" class="pill primary content-edit" data-action="new-idea">+ ${t('addIdea')}</button></div>
       <p class="muted subhead">${t('ideaSubtitle')}</p>
       <nav class="chips" aria-label="${t('city')}">${cityChips}</nav>
       <nav class="chips days" aria-label="${t('date')}">${dayChips}</nav>

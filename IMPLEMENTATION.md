@@ -176,7 +176,8 @@ flowchart TD
 
 - `auth_role(trip_id)` is a `SECURITY DEFINER` helper. It returns the caller's active role or null, and every policy uses it.
 - Storage policies on the private `tickets` bucket parse the object path `trips/{trip_id}/{attachment_id}` and call the same helper.
-- Only `redeem_invite` and `create_invite` run as `SECURITY DEFINER`, because a non-member must be able to redeem. All other RPCs run as the invoker.
+- Only `create_trip`, `create_invite`, `peek_invite` and `redeem_invite` run as `SECURITY DEFINER`. `create_trip` writes the first membership, so its caller isn't a member yet. A non-member must be able to peek at and redeem an invite. All other RPCs run as the invoker.
+- Column-level grants limit what clients can write. For example, `trip.revision` and `version` are set only by triggers, and the invite token digest is never readable.
 
 ### 3.3 Data boundary
 
@@ -226,7 +227,7 @@ flowchart TD
 
 ### 4.4 Offline cache and status
 
-- Use one IndexedDB database per account (`trip-manager:{userId}`). Sign-out and lost access delete the whole database. Keep the legacy `trip-manager` database untouched until migration is verified.
+- Use one IndexedDB database per account (`trip-manager:{userId}`). Sign-out and an ended session delete the whole database. Losing access to one trip (removal or deletion) deletes that trip's copy. Keep the legacy `trip-manager` database untouched until migration is verified.
 - Cache the trip list, each opened trip's snapshot, and file blobs the traveler opened or chose to **Save offline**.
 - Browsers can evict storage, so compute offline readiness from what is actually present. Call `navigator.storage.persist()` the first time a ticket is saved offline. Safari may delete script-written storage for sites unused for seven days. Recheck readiness on every launch and suggest **Add to Home Screen** on iPhone.
 - Phase 0 spike (2026-12-29, iPhone Safari): `navigator.storage.persist()` returned `false` in a Safari tab and `true` from a Home Screen icon. On iPhone, make **Add to Home Screen** the recommended way to keep tickets offline: offer it when a traveler first chooses **Save offline**, and call `persist()` from the Home Screen app. Treat copies saved in a Safari tab as evictable. Readiness must come from what is actually present, and **Ready offline** must never be cached as a flag. An 8-day revisit test (tab and Home Screen) is pending to measure actual eviction.
@@ -777,6 +778,8 @@ flowchart LR
 | **Tasks** | Schema for `Trip`, `TripMember`, and `Invite`, with `auth_role`, RLS, and the revision trigger. Sign-in flow with return-to-route. Trip create (scratch) and My trips from the server. Who's going sheet with roles, `create_invite`, peek, `redeem_invite`, revoke, role change, and remove. Snapshot fetch, revision polling, and the version-conflict flow (4.3). Per-account IndexedDB snapshots, sign-out wipe, and lost-access wipe. |
 | **Deliverables** | Migrations and policy tests, `api.js` (snapshot, conditional update, RPC wrapper with request IDs), `sync.js`, `/join` page |
 | **Exit** | Two accounts in two browsers. View and edit invites are enforced, including role change, revocation, removal, and replayed redemption. Cross-device updates appear within one poll. A same-record edit shows a conflict and keeps the input. The *Access* checks in section 10 pass. |
+| **Interim scope** | Trips stored on a device before sign-in stay in the legacy database. They are fully editable, marked **On this device**, and migrated in Phase 7. Shared trips carry trip details and the roster only. Their stops, bookings, ideas and expenses stay read-only (empty) until Phases 3 to 5 add those tables, so nothing is written that a later phase would have to merge. Draft import still creates a device trip until `import_draft` (Phase 3). |
+| **Status (2026-12-29)** | Code complete: migration `20261229120000_trips_members_invites.sql`, pgTAP tests in `supabase/tests/database/`, `api.js`, `sync.js`, `sharing.js` with tests, `screens/people.js`, `screens/join.js`. Migration applied to the pilot, and 52 of 52 pgTAP checks pass (`sh scripts/test-db.sh`). Pending: the two-account exit checks. |
 
 ### 9.5 Phase 3: Itinerary, ideas and maps
 

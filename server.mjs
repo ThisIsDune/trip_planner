@@ -7,7 +7,7 @@ const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
 const assets = new Set([
   'index.html', 'style.css', 'app.js', 'ui.js', 'router.js', 'countdown.js', 'itinerary.js', 'editors.js',
   'strings.js', 'model.js', 'import-booking.js', 'gmail-import.js', 'storage.js', 'sw.js', 'trip-draft.js', 'day-map.js',
-  'config.js', 'auth.js', 'screens/account.js', 'vendor/supabase-2.121.0.js',
+  'config.js', 'auth.js', 'api.js', 'sync.js', 'sharing.js', 'screens/account.js', 'screens/join.js', 'screens/people.js', 'vendor/supabase-2.121.0.js',
   'spikes/calendar.html', 'spikes/calendar.js', 'spikes/storage.html', 'spikes/storage.js',
   'screens/trips.js', 'screens/itinerary.js', 'screens/bookings.js', 'screens/ideas.js', 'screens/expenses.js'
 ]);

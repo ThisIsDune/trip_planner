@@ -1,7 +1,12 @@
 // App shell: routing, header, bottom tabs, sheets and focus (IMPLEMENTATION.md §5, Phase 1).
 import { parse, href, legacyHashTarget, workspaceTabs } from './router.js';
 import { loadTrips } from './storage.js';
-import { state, t, findTrip, setRenderer, navigate, goBack, icon, setLocale } from './ui.js';
+import { state, t, e, findTrip, setRenderer, navigate, goBack, icon, setLocale, mergeTrips, avatar, announce } from './ui.js';
+import { configured } from './config.js';
+import { signIn } from './auth.js';
+import { account, startAccount, setActiveTrip } from './sync.js';
+import { can, canEditContent, readInviteToken } from './sharing.js';
+import { joinView, keepInviteToken } from './screens/join.js';
 import * as tripsScreen from './screens/trips.js';
 import * as itineraryScreen from './screens/itinerary.js';
 import * as bookingsScreen from './screens/bookings.js';
@@ -36,6 +41,13 @@ function offlineStatus() {
   return `<span class="status ${kind}" role="status"><span class="dot" aria-hidden="true"></span>${t(key)}</span>`;
 }
 
+function accountLink() {
+  if (!configured() || account.status === 'loading') return '';
+  if (account.status !== 'signedIn') return `<a class="pill mist small" href="/account">${t('signIn')}</a>`;
+  const name = account.user.user_metadata?.full_name || account.user.email;
+  return `<a class="account-link" href="/account" aria-label="${e(t('account') + ' · ' + name)}">${avatar(name)}</a>`;
+}
+
 function renderHeader() {
   document.documentElement.lang = state.locale;
   const workspace = Boolean(tabOf[current.name]);
@@ -43,8 +55,8 @@ function renderHeader() {
   top.innerHTML = workspace
     ? `<a class="back-link" href="/">‹ <span>${t('trips')}</span></a>${offlineStatus()}`
     : `<a class="brand" href="/"><span class="mark" aria-hidden="true">//</span>${t('brand')}</a>
-      <label class="language"><span class="sr">${t('language')}</span><select id="language">
-        <option value="en" ${state.locale === 'en' ? 'selected' : ''}>EN</option><option value="zh-Hans" ${state.locale === 'zh-Hans' ? 'selected' : ''}>中文</option></select></label>`;
+      <div class="top-actions"><label class="language"><span class="sr">${t('language')}</span><select id="language">
+        <option value="en" ${state.locale === 'en' ? 'selected' : ''}>EN</option><option value="zh-Hans" ${state.locale === 'zh-Hans' ? 'selected' : ''}>中文</option></select></label>${accountLink()}</div>`;
   top.querySelector('#language')?.addEventListener('change', event => { setLocale(event.target.value); render(); });
 }
 
@@ -64,8 +76,29 @@ const notAvailable = () => ({
     <a class="pill primary" href="/">${t('goToTrips')}</a></section>`
 });
 
-function renderSheet(view) {
+// A trip that isn't on this device may still be a shared trip: wait for the account, or offer sign-in
+// and come back to the same route (§5.1).
+function missingTrip() {
+  if (!current.params.tripId || !configured()) return notAvailable();
+  if (account.status === 'loading' || (account.status === 'signedIn' && !account.listed)) {
+    return { html: `<p class="empty" role="status">${t('loading')}</p>` };
+  }
+  if (account.status === 'signedIn') return notAvailable();
+  return {
+    html: `<section class="empty-state not-available"><h1>${t('signInToOpen')}</h1><p class="muted">${t('signInToOpenHelp')}</p>
+      <button type="button" class="primary" data-sign-in>${t('signInGoogle')}</button><a class="pill mist" href="/">${t('goToTrips')}</a></section>`,
+    mount(root) {
+      root.querySelector('[data-sign-in]').addEventListener('click', () => signIn(location.pathname + location.search).catch(() => announce(t('authFailed'))));
+    }
+  };
+}
+
+// Until Phases 3 to 5 move stops, bookings, ideas and expenses to the server, shared trips show them read-only.
+const sharedNote = () => `<p class="phase-note" role="note">${t('sharedTripNote')}</p>`;
+
+function renderSheet(view, background) {
   if (current.sheet !== 'import') tripsScreen.resetImport();
+  if (background && view?.static && sheet.open && shownSheet === current.sheet) return;
   if (!view) {
     if (sheet.open) {
       sheet.close();
@@ -81,9 +114,11 @@ function renderSheet(view) {
   shownSheet = current.sheet;
 }
 
-function render() {
+function render({ background = false } = {}) {
   current = parse(location.href);
-  const trip = current.params.tripId ? findTrip(current.params.tripId) : null;
+  const tripId = current.params.tripId;
+  const trip = tripId ? findTrip(tripId) : null;
+  setActiveTrip(tripId && !state.local.some(item => item.id === tripId) ? tripId : null);
   renderHeader();
   renderTabs(trip);
   unmount?.();
@@ -93,13 +128,21 @@ function render() {
 
   let view;
   if (state.loadFailed) view = { html: `<p class="empty">${t('readError')}</p>` };
-  else if (current.name === 'trips') view = { html: tripsScreen.home() };
+  else if (current.name === 'trips') view = { html: tripsScreen.home(), mount: tripsScreen.mountHome };
   else if (current.name === 'account') view = accountView();
-  else if (current.name === 'missing' || !trip) view = notAvailable();
-  else view = screens[current.name][0](trip, current);
+  else if (current.name === 'join') view = joinView();
+  else if (current.name === 'missing') view = notAvailable();
+  else if (!trip) view = missingTrip();
+  else {
+    view = screens[current.name][0](trip, current);
+    if (trip.shared) view = { ...view, html: sharedNote() + view.html };
+  }
+  // Role-aware controls: hidden here, and refused by the database whatever the UI shows (§3.1).
+  app.dataset.content = trip && !canEditContent(trip) ? 'locked' : '';
+  app.dataset.edit = trip && !can(trip, 'edit') ? 'no' : '';
   app.innerHTML = view.html;
   unmount = view.mount?.(app);
-  renderSheet(current.name === 'trips' && current.sheet && !state.loadFailed ? tripsScreen.sheet(current) : null);
+  renderSheet(current.name === 'trips' && current.sheet && !state.loadFailed ? tripsScreen.sheet(current) : null, background);
 
   // Move focus to the new screen, but not when only a query (date, filter) or the sheet changed.
   const path = current.name === 'trips' ? '/' : location.pathname;
@@ -121,12 +164,16 @@ document.addEventListener('click', event => {
   navigate(url.pathname + url.search, { replace: link.hasAttribute('data-replace') });
 });
 
+const readOnlyActions = new Set(['retry-map', 'map-stop', 'ticket-back']);
 app.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   if (!control || state.busy) return;
   const trip = findTrip(current.params.tripId);
-  const handler = screens[current.name]?.[1][control.dataset.action];
-  if (trip && handler) handler(trip, control.dataset.id, control);
+  const action = control.dataset.action;
+  const handler = screens[current.name]?.[1][action];
+  if (!trip || !handler) return;
+  if (action === 'edit-trip' ? !can(trip, 'edit') : !canEditContent(trip) && !readOnlyActions.has(action)) return;
+  handler(trip, control.dataset.id, control);
 });
 
 sheet.addEventListener('click', event => {
@@ -142,9 +189,14 @@ addEventListener('online', () => { renderHeader(); if (current.name === 'map') r
 addEventListener('offline', () => { renderHeader(); if (current.name === 'map') render(); });
 
 const legacy = legacyHashTarget(location.hash);
+// An invite token travels in the fragment. Keep it for this tab only and take it out of the address bar (§6.2).
+const inviteToken = location.pathname === '/join' ? readInviteToken(location.hash) : null;
+if (inviteToken) keepInviteToken(inviteToken);
 history.replaceState({ depth: 0 }, '', legacy ?? location.pathname + location.search);
-try { state.trips = await loadTrips(); } catch { state.loadFailed = true; }
+try { state.local = await loadTrips(); } catch { state.loadFailed = true; }
+mergeTrips();
 render();
+void startAccount(() => { mergeTrips(); render({ background: true }); });
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => { state.ready = true; renderHeader(); }).catch(() => {});
 }

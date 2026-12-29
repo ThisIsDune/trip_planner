@@ -41,7 +41,7 @@ export function bookingsView(trip, route) {
     : trip.bookings.filter(item => filter === 'all' || item.status !== 'booked').map(item => bookingRow(trip, item)).join('');
   const empty = filter === 'files' ? t('noFiles') : t(trip.bookings.length ? 'none' : 'noBookings');
   return {
-    html: `<div class="page-head"><h1>${t('bookings')}</h1><button type="button" class="pill primary" data-action="booking" data-id="">+ ${t('bookingSingular')}</button></div>
+    html: `<div class="page-head"><h1>${t('bookings')}</h1><button type="button" class="pill primary content-edit" data-action="booking" data-id="">+ ${t('bookingSingular')}</button></div>
       <p class="muted subhead">${e(tf('bookedSummary', { booked, total: counts.all }))}  /  ${e(tf('filesSummary', { n: counts.files }))}</p>
       <nav class="chips" aria-label="${t('bookings')}">${chips}</nav>
       ${list ? `<ul class="list">${list}</ul>` : `<p class="empty">${empty}</p>`}`

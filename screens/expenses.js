@@ -9,9 +9,9 @@ export function expensesView(trip) {
   const rows = [...trip.bookings.filter(item => item.cost != null).map(item => ({ ...item, booking: true, amount: bookingShare(item) })), ...trip.expenses];
   const headline = sum.remaining === null ? 'total' : sum.remaining < 0 ? 'over' : 'remaining';
   return {
-    html: `<div class="page-head"><h1>${t('expenses')}</h1><button type="button" class="pill primary" data-action="expense" data-id="">+ ${t('expenseSingular')}</button></div>
+    html: `<div class="page-head"><h1>${t('expenses')}</h1><button type="button" class="pill primary content-edit" data-action="expense" data-id="">+ ${t('expenseSingular')}</button></div>
       <p class="muted subhead">${t('legacyBudgetNote')}</p>
-      <section class="summary-card"><div class="summary-head"><span>${t(headline)}</span><button type="button" class="pill lime small" data-action="set-budget">${t('setBudget')}</button></div>
+      <section class="summary-card"><div class="summary-head"><span>${t(headline)}</span><button type="button" class="pill lime small content-edit" data-action="set-budget">${t('setBudget')}</button></div>
         <p class="summary-value">${e(money(trip, sum.remaining === null ? sum.total : Math.abs(sum.remaining)))}</p>
         <p>${e(trip.budget == null ? t('noBudget') : t('budget') + ' ' + money(trip, trip.budget))}</p></section>
       ${rows.length ? `<ul class="list">${rows.map(item => `<li><button type="button" class="row-main" data-action="${item.booking ? 'booking' : 'expense'}" data-id="${e(item.id)}">
