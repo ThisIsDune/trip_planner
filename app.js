@@ -236,6 +236,7 @@ sheet.addEventListener('cancel', event => {
 });
 
 addEventListener('popstate', render);
+addEventListener('storage-blocked', () => announce(t('storageBlocked')));
 addEventListener('tickets-saved', () => checkReadiness(findTrip(current.params.tripId)));
 addEventListener('online', () => { renderHeader(); if (current.name === 'map') render(); });
 addEventListener('offline', () => { renderHeader(); if (current.name === 'map') render(); });

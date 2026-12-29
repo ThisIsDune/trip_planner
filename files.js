@@ -73,7 +73,8 @@ export async function uploadFile(trip, booking, prepared) {
   let finished = false;
   try { finished = await rpc('finish_attachment', { p_attachment: fileId }); } catch (cause) { if (cause.code !== 'offlineSave') await abandon(cause.code ?? 'uploadFailed'); throw cause; }
   if (!finished) await abandon('uploadFailed');
-  await accountFiles()?.putFile({ id: fileId, tripId: trip.id, blob: prepared.blob, name: prepared.name, type: prepared.type, pinned: true });
+  // The upload is done. Keeping a copy on this device is a convenience, so its failure doesn't fail the upload.
+  await accountFiles()?.putFile({ id: fileId, tripId: trip.id, blob: prepared.blob, name: prepared.name, type: prepared.type, pinned: true }).catch(() => {});
   return fileId;
 }
 
