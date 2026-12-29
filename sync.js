@@ -121,6 +121,9 @@ async function wipe() {
 }
 
 export async function signOutAccount() {
-  try { await signOut(); } catch {}
+  try { await signOut(); } catch {
+    // Never stay signed in by accident: drop the saved Supabase session from this browser directly.
+    try { for (const key of Object.keys(localStorage)) if (/^sb-.+-auth-token/.test(key)) localStorage.removeItem(key); } catch {}
+  }
   await wipe();
 }
