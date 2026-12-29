@@ -17,6 +17,9 @@ export function classify(error) {
   if (error.code === '42501' || error.code === 'PGRST301' || error.status === 401 || error.status === 403) return 'forbidden';
   if (error.message === 'organizer_fixed') return 'organizerFixed';
   if (error.message === 'too_many_invites') return 'tooManyInvites';
+  if (error.message === 'date_outside_trip') return 'dateOutsideTrip';
+  if (error.message === 'dates_in_use') return 'datesInUse';
+  if (error.code === 'P0002') return 'notAvailable';
   if (/^(22|23)/.test(error.code ?? '')) return 'invalidInput';
   return 'saveError';
 }
@@ -79,3 +82,25 @@ export async function revokeInvite(inviteId) {
 }
 
 export const updateMember = (member, values) => updateVersioned('trip_member', member.id, member.version, values, 'id, version, role, state');
+
+// Inserts with a client-assigned ID, so a retry after a lost response finds the first row instead of a duplicate.
+export async function insertRow(table, values, columns) {
+  if (offline()) throw new ApiError('offlineSave');
+  const db = await authClient();
+  const result = await db.from(table).insert(values).select(columns).then(value => value, error => ({ error }));
+  if (result.error?.code === '23505') {
+    const rows = await run(db.from(table).select(columns).eq('id', values.id));
+    if (rows[0]) return rows[0];
+  }
+  if (result.error) throw new ApiError(offline() ? 'offlineSave' : classify(result.error));
+  return result.data[0];
+}
+
+export async function deleteRow(table, id) {
+  const db = await authClient();
+  const rows = await run(db.from(table).delete().eq('id', id).select('id'));
+  if (!rows.length) {
+    const still = await run(db.from(table).select('id').eq('id', id));
+    if (still.length) throw new ApiError('forbidden');
+  }
+}

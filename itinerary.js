@@ -1,5 +1,5 @@
 // Itinerary rules shared by the day plan, day map and lead card (IMPLEMENTATION.md §5.3, §6.3).
-// Until the Phase 3 data model lands, undated stops play the role of Idea Hub ideas.
+// Shared trips keep ideas as their own records (trip.ideas). Device trips keep them as undated stops.
 import { addDays, daysBetween } from './countdown.js';
 
 const maxDays = 366;
@@ -20,7 +20,31 @@ export function orderStops(stops) {
 export const dayStops = (trip, date) => orderStops(trip.stops.filter(stop => stop.date === date));
 export const stopBookings = (trip, stop) => trip.bookings.filter(booking => booking.stopId === stop.id);
 export const dateBookings = (trip, date) => trip.bookings.filter(booking => !booking.stopId && booking.date === date);
-export const ideas = trip => trip.stops.filter(stop => !stop.date);
+// Ideas available to schedule: a shared idea already on a day is left out until its stop is removed.
+export const ideas = trip => trip.ideas ? trip.ideas.filter(idea => !idea.scheduledStopId) : trip.stops.filter(stop => !stop.date);
+export const findIdea = (trip, ideaId) => (trip.ideas ?? trip.stops.filter(stop => !stop.date)).find(idea => idea.id === ideaId) ?? null;
+export const ideaDay = idea => idea.suggested || '';
+
+// Linked bookings whose reservation is dated differently from the given day: "Check your ticket" (§6.3).
+export const ticketDateMismatch = (trip, stop, date = stop.date) =>
+  stopBookings(trip, stop).filter(booking => booking.bookingStart && booking.bookingStart !== date);
+
+// Bookings dated outside the trip after its dates shrank. They keep their reservation dates.
+export function outsideTrip(trip, booking) {
+  const day = booking.bookingStart || booking.date;
+  return Boolean(day) && (day < trip.start || day > trip.end) && !trip.stops.some(stop => stop.id === booking.stopId);
+}
+
+// Shrinking a trip moves these stops back to Idea Hub (§6.3).
+export const stopsOutside = (trip, start, end) => trip.stops.filter(stop => stop.date && (stop.date < start || stop.date > end));
+
+// The flexible stops of a day in their new order after a move up or down, or null when nothing would change.
+export function flexibleOrder(trip, stopId, offset) {
+  const stops = moveFlexibleStop(trip, stopId, offset);
+  if (!stops) return null;
+  const date = trip.stops.find(stop => stop.id === stopId).date;
+  return stops.filter(stop => stop.date === date && !stop.time).map(stop => stop.id);
+}
 
 const cityOf = stops => stops.map(stop => stop.city?.trim()).filter(Boolean);
 
@@ -88,4 +112,21 @@ export function moveFlexibleStop(trip, stopId, offset) {
   const from = stops.indexOf(stop), to = stops.indexOf(target);
   [stops[from], stops[to]] = [stops[to], stops[from]];
   return stops;
+}
+
+export const norm = value => value?.trim().toLowerCase() ?? '';
+
+// The trip's cities in itinerary order, then cities that appear only on ideas.
+export function cities(trip) {
+  const seen = new Map();
+  const add = city => { if (city?.trim() && !seen.has(norm(city))) seen.set(norm(city), city.trim()); };
+  [...trip.stops].filter(stop => stop.date).sort((a, b) => a.date.localeCompare(b.date)).forEach(stop => add(stop.city));
+  ideas(trip).forEach(idea => add(idea.city));
+  return [...seen.values()];
+}
+
+// day: '' (all), 'any' (no suggested day) or an ISO date (suggested for that day).
+export function filterIdeas(list, { city = '', day = '' } = {}) {
+  return list.filter(idea => (!city || norm(idea.city) === norm(city))
+    && (!day || (day === 'any' ? !ideaDay(idea) : ideaDay(idea) === day)));
 }

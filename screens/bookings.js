@@ -3,6 +3,7 @@ import { loadFile } from '../storage.js';
 import { href } from '../router.js';
 import { t, tf, e, dateText, formatTime, goBack } from '../ui.js';
 import { editBooking } from '../editors.js';
+import { outsideTrip } from '../itinerary.js';
 
 const filters = ['all', 'todo', 'files'];
 const fileKind = file => file.type?.startsWith('image/') ? 'qr' : 'pdf';
@@ -21,10 +22,10 @@ function bookingRow(trip, booking) {
   const file = booking.files[0];
   const status = booking.status !== 'booked' ? t('todo') : file ? t('savedOffline') : t('noFileYet');
   const action = file ? openFileLink(trip, file)
-    : booking.status !== 'booked' ? `<button type="button" class="quiet" data-action="import-booking" data-id="${e(booking.id)}">${t('importBooking')}</button>`
-    : `<button type="button" class="quiet" data-action="booking" data-id="${e(booking.id)}">${t('attachAction')}</button>`;
+    : booking.status !== 'booked' ? `<button type="button" class="quiet content-edit" data-action="import-booking" data-id="${e(booking.id)}">${t('importBooking')}</button>`
+    : `<button type="button" class="quiet content-edit" data-action="booking" data-id="${e(booking.id)}">${t('attachAction')}</button>`;
   return `<li><button type="button" class="row-main" data-action="booking" data-id="${e(booking.id)}"><strong>${e(booking.title)}</strong>
-    <span class="muted">${e([when(trip, booking), status].filter(Boolean).join('  /  '))}</span></button>${action}</li>`;
+    <span class="muted">${e([when(trip, booking), status].filter(Boolean).join('  /  '))}</span>${outsideTrip(trip, booking) ? `<span class="hint">${t('outsideTripDates')}</span>` : ''}</button>${action}</li>`;
 }
 
 export function bookingsView(trip, route) {

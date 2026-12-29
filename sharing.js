@@ -13,28 +13,38 @@ export function can(trip, capability) {
   return capability === 'read' && Boolean(trip.role);
 }
 
-// Stops, bookings, ideas and expenses move to the server in Phases 3 to 5. Until then they exist only on device trips.
-export const canEditContent = trip => Boolean(trip) && !trip.shared;
+// What a traveler may change: `plan` covers stops and ideas (shared since Phase 3). Bookings and expenses move to
+// the server in Phases 4 and 5; until then they can be changed only on device trips.
+export function canEditContent(trip, kind = 'bookings') {
+  if (!trip) return false;
+  if (!trip.shared) return true;
+  return kind === 'plan' && can(trip, 'edit');
+}
 
 // A server trip (list_trips row or trip_snapshot) in the shape the screens already use.
-export function fromServer(row, { members = row.members, invites = [], syncedAt = null } = {}) {
+export function fromServer(row, { members = row.members, invites = [], stops = [], ideas = [], bookings = [], syncedAt = null } = {}) {
   return {
     id: row.id, title: row.title, destination: row.destination ?? '', start: row.start, end: row.end,
     currency: row.currency, image: row.image ?? '', revision: row.revision, version: row.version, role: row.role,
     members: members ?? [], invites, syncedAt, shared: true,
-    budget: null, stops: [], bookings: [], expenses: []
+    budget: null, stops, ideas, bookings, expenses: []
   };
 }
 
+export const fromSnapshot = (snapshot, syncedAt) => ({
+  ...fromServer(snapshot.trip, { ...snapshot, syncedAt }),
+  complete: true
+});
+
 // Merges a fresh list_trips result into the cache. Trips that disappeared lost access (removed, or deleted).
-// Invites come only with a snapshot, so they are kept while the revision is unchanged.
+// Content comes only with a snapshot, so the cached copy is kept and shown until a newer snapshot replaces it;
+// `complete` says whether that copy matches the current revision.
 export function reconcile(cached, rows, syncedAt) {
   const previous = new Map(cached.map(trip => [trip.id, trip]));
   const trips = rows.map(row => {
     const old = previous.get(row.id);
-    const current = old && old.revision === row.revision;
-    const trip = fromServer(row, { invites: current ? old.invites : [], syncedAt });
-    return current && old.invitesLoaded ? { ...trip, invitesLoaded: true } : trip;
+    const trip = fromServer(row, old ? { invites: old.invites, stops: old.stops, ideas: old.ideas ?? [], bookings: old.bookings, syncedAt } : { syncedAt });
+    return old?.complete && old.revision === row.revision ? { ...trip, complete: true } : trip;
   });
   const listed = new Set(rows.map(row => row.id));
   return { trips, removed: cached.filter(trip => !listed.has(trip.id)).map(trip => trip.id) };

@@ -6,11 +6,13 @@ import { readConfirmation } from './import-booking.js';
 import { connectGmail, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
 import { bookingCategories as categories, matchingTasks, validCoordinates } from './trip-draft.js';
 import { findPlaces } from './day-map.js';
-import { state, t, tf, e, dateText, dates, today, amountValue, button, render, announce, persist, navigate, forgetLocal } from './ui.js';
+import { state, t, tf, e, dateText, dayText, dates, today, amountValue, button, render, announce, persist, navigate, forgetLocal } from './ui.js';
 import { href } from './router.js';
 import { deleteSharedTrip, updateVersioned } from './api.js';
-import { refreshTrip, refreshList } from './sync.js';
+import { account, refreshTrip, refreshList } from './sync.js';
 import { can, tripPatch, tripValues } from './sharing.js';
+import { stopsOutside, tripDays } from './itinerary.js';
+import { deleteIdea, removeStop, saveIdea, saveStop, setTripDates } from './plan.js';
 
 const editor = document.querySelector('#editor');
 const importer = document.querySelector('#booking-import');
@@ -81,25 +83,48 @@ function linkTripDates() {
   start.addEventListener('change', () => { if (start.value > end.value) end.value = start.value; });
 }
 
-// Shared trip: a versioned update. On a conflict the editor stays open with the input kept, shows the saved values,
-// and the next save is made against the version just seen.
+// Shrinking a trip previews the stops that go back to Idea Hub and asks before moving them (§6.3).
+function confirmShrink(trip, start, end) {
+  const outside = stopsOutside(trip, start, end);
+  if (outside.length && !confirm(tf('shrinkPrompt', { n: outside.length, list: outside.slice(0, 6).map(stop => stop.title).join(', ') }))) {
+    throw new Error('shrinkCancelled');
+  }
+  return outside.length;
+}
+
+// Shared trip: versioned writes. On a conflict the editor stays open with the input kept, shows the saved values,
+// and the next save is made against the version just seen. Date changes go through set_trip_dates.
 function editSharedTrip(trip) {
   let version = trip.version;
   const columns = 'id, version, title, destination, start_date, end_date, currency';
+  const latest = () => account.trips.find(item => item.id === trip.id) ?? trip;
+  const conflict = async () => {
+    await refreshTrip(trip.id, { force: true });
+    const current = latest();
+    version = current.version;
+    const error = new Error('editConflict');
+    error.detail = tf('savedVersion', { title: current.title, dates: dates(current) });
+    return error;
+  };
   openEditor('editTrip', tripFields(trip), async values => {
     if (!values.title.trim()) throw new Error('invalidName');
     if (!values.start || !values.end || values.end < values.start) throw new Error('dateError');
-    try {
-      const saved = await updateVersioned('trip', trip.id, version, tripPatch(values), columns);
-      version = saved.version;
-    } catch (error) {
-      if (error.code !== 'editConflict') throw new Error(error.code ?? 'saveError');
-      version = error.current.version;
-      const current = tripValues(error.current);
-      const conflict = new Error('editConflict');
-      conflict.detail = tf('savedVersion', { title: current.title, dates: dates(current) });
-      void refreshTrip(trip.id, { force: true });
-      throw conflict;
+    const current = latest();
+    if (values.start !== current.start || values.end !== current.end) {
+      confirmShrink(current, values.start, values.end);
+      let next;
+      try { next = await setTripDates({ ...current, version }, values.start, values.end); }
+      catch (error) { throw new Error(error.code ?? 'saveError'); }
+      if (next === null) throw await conflict();
+      version = next;
+    }
+    const { start_date, end_date, ...patch } = tripPatch(values);
+    if (Object.entries(patch).some(([key, value]) => value !== tripPatch(current)[key])) {
+      try { version = (await updateVersioned('trip', trip.id, version, patch, columns)).version; }
+      catch (error) {
+        if (error.code !== 'editConflict') throw new Error(error.code ?? 'saveError');
+        throw await conflict();
+      }
     }
     await refreshTrip(trip.id, { force: true });
   }, can(trip, 'manage') ? async () => {
@@ -116,13 +141,13 @@ export function editTrip(trip) {
   openEditor(trip ? 'editTrip' : 'newTrip', tripFields(draft),
     async values => {
       if (values.end < values.start) throw new Error('dateError');
-      if ([...draft.stops, ...draft.bookings, ...draft.expenses].some(item => item.date && (item.date < values.start || item.date > values.end))) throw new Error('datesInUse');
-      let updated = draft;
+      if (draft.expenses.some(item => item.date && (item.date < values.start || item.date > values.end))) throw new Error('datesInUse');
+      let updated = confirmShrink(draft, values.start, values.end) ? await setTripDates(draft, values.start, values.end) : draft;
       if (values.currency !== draft.currency && (draft.budget != null || draft.bookings.some(item => item.cost != null) || draft.expenses.length)) {
         if (!confirm(t('currencyPrompt'))) return;
         const adjustment = 10 ** (currencyDigits(values.currency) - currencyDigits(draft.currency));
         const convert = value => value == null ? null : Math.round(value * adjustment);
-        updated = { ...draft, budget: convert(draft.budget), bookings: draft.bookings.map(item => ({ ...item, cost: convert(item.cost) })), expenses: draft.expenses.map(item => ({ ...item, amount: convert(item.amount) })) };
+        updated = { ...updated, budget: convert(draft.budget), bookings: draft.bookings.map(item => ({ ...item, cost: convert(item.cost) })), expenses: draft.expenses.map(item => ({ ...item, amount: convert(item.amount) })) };
       }
       await persist({ ...updated, ...values, title: validateName(values.title) });
       if (!trip) navigate(href('itinerary', { tripId: draft.id }), { replace: true });
@@ -135,28 +160,53 @@ export function editTrip(trip) {
   linkTripDates();
 }
 
+const coordinates = values => {
+  const hasLocation = values.latitude !== '' || values.longitude !== '';
+  const latitude = values.latitude === '' ? null : Number(values.latitude);
+  const longitude = values.longitude === '' ? null : Number(values.longitude);
+  if (hasLocation && !validCoordinates(latitude, longitude)) throw new Error('invalidCoordinates');
+  return { latitude, longitude };
+};
+const planError = error => new Error(error.code ?? error.message ?? 'saveError');
+
+// Ideas: activity, city, possible day and notes. Device trips keep them as undated stops.
+export function editIdea(trip, idea) {
+  const days = [['', t('anyDay')], ...tripDays(trip).map(day => [day, dayText(day)])];
+  openEditor(idea ? 'editIdea' : 'saveIdea',
+    input('activity', 'title', idea?.title, 'text', 'required maxlength="120"') + input('city', 'city', idea?.city, 'text', 'maxlength="150"') +
+    input('address', 'address', idea?.address, 'text', 'maxlength="250"') + select('possibleDay', 'suggested', days, idea?.suggested ?? '') + notes(idea?.notes) +
+    `<p class="muted">${t('keepTentative')}</p>`,
+    async values => {
+      try { await saveIdea(trip, idea, { ...idea, ...values, title: validateName(values.title) }); } catch (error) { throw planError(error); }
+    },
+    idea ? async () => { try { await deleteIdea(trip, idea); } catch (error) { throw planError(error); } } : null);
+}
+
+// Add a stop to a day, or edit one. A stop's day changes through Move, so existing stops show it read-only.
 export function editStop(trip, stopId, day = trip.start) {
   const stop = trip.stops.find(item => item.id === stopId);
-  openEditor(stop ? (stop.date ? 'editStop' : 'editIdea') : day ? 'addStop' : 'saveIdea',
+  if (stop && !stop.date) return editIdea(trip, stop);
+  if (!stop && !day) return editIdea(trip, null);
+  openEditor(stop ? 'editStop' : 'addStop',
     input('title', 'title', stop?.title, 'text', 'required maxlength="120"') +
-    `<div class="field-row">${input('date', 'date', stop?.date ?? day, 'date', `min="${trip.start}" max="${trip.end}"`)}${input('time', 'time', stop?.time, 'time')}</div>` +
+    `<div class="field-row">${stop ? `<label>${t('date')}<input value="${e(dayText(stop.date))}" disabled aria-describedby="move-hint"></label>`
+      : input('date', 'date', day, 'date', `min="${trip.start}" max="${trip.end}" required`)}${input('time', 'time', stop?.time, 'time')}</div>` +
+    (stop ? `<p class="muted" id="move-hint">${t('useMoveHint')}</p>` : '') +
     input('city', 'city', stop?.city, 'text', 'maxlength="150"') +
     input('address', 'address', stop?.address, 'text', 'maxlength="250"') +
     `<div class="item-actions">${button('findLocation', 'find-location')}<a class="muted" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>
       <p class="muted" data-place-status role="status"></p><div class="place-results"></div>
       <details><summary>${t('mapCoordinates')}</summary><div class="field-row">${input('latitude', 'latitude', stop?.latitude, 'number', 'min="-85.051129" max="85.051129" step="any"')}${input('longitude', 'longitude', stop?.longitude, 'number', 'min="-180" max="180" step="any"')}</div></details>` + notes(stop?.notes),
     async values => {
-      const hasLocation = values.latitude !== '' || values.longitude !== '';
-      const latitude = values.latitude === '' ? null : Number(values.latitude);
-      const longitude = values.longitude === '' ? null : Number(values.longitude);
-      if (hasLocation && !validCoordinates(latitude, longitude)) throw new Error('invalidCoordinates');
-      const item = { ...values, latitude, longitude, id: stop?.id ?? id(), title: validateName(values.title) };
-      const stops = stop?.date === item.date ? trip.stops.map(old => old.id === item.id ? item : old) : [...trip.stops.filter(old => old.id !== item.id), item];
-      await persist({ ...trip, stops });
-      state.days.set(trip.id, item.date);
-    }, stop ? () => persist({ ...trip, stops: trip.stops.filter(item => item.id !== stop.id),
-      // Removing a stop keeps its bookings on the same itinerary day (IMPLEMENTATION.md §6.3).
-      bookings: trip.bookings.map(item => item.stopId === stop.id ? { ...item, stopId: '', date: item.date || stop.date || '' } : item) }) : null);
+      const date = stop?.date ?? values.date;
+      if (!date || date < trip.start || date > trip.end) throw new Error('dateOutsideTrip');
+      try { await saveStop(trip, stop, { ...values, ...coordinates(values), date, title: validateName(values.title) }); }
+      catch (error) { throw planError(error); }
+      state.days.set(trip.id, date);
+    }, stop ? async () => {
+      // Removing a stop keeps its bookings on the same itinerary day (§6.3).
+      try { await removeStop(trip, stop); } catch (error) { throw planError(error); }
+    } : null);
   const form = editor.querySelector('form');
   const search = form.querySelector('[data-action="find-location"]');
   const status = form.querySelector('[data-place-status]');

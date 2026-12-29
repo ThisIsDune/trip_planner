@@ -789,13 +789,15 @@ flowchart LR
 | **Tasks** | `Stop` and `Idea` schema with the active-link unique index. Itinerary date strip, day context, lead-card rules (5.3), and day plan. Stop details, add/edit, the `move_stop` RPC with the ticket-date check, the `remove_stop` RPC, and reorder. Trip-date shrink preview. Idea Hub with combinable URL filters, Save an idea, Choose a day, and the `schedule_idea` RPC. Day map on `day-map.js`: numbered pins, unresolved accent, caption, Set location, Retry map. Draft import through the `import_draft` RPC, with undated stops becoming ideas. |
 | **Deliverables** | `itinerary.js` (ordering, lead card, day context) with tests. Draft-to-RPC mapping tests. |
 | **Exit** | Every day type in the design renders correctly from imported sample data. Concurrent scheduling of one idea yields one stop. Map and list numbering always match. The day list works with the map blocked. |
+| **Scope notes** | The `Booking` table landed in this phase, because draft import creates to-dos and removing a stop has to keep its booking's date. Members can read bookings; editing, attachments and the storage bucket stay in Phase 4. A stop's day changes only through **Move** (`move_stop`). Deleting a stop by any path keeps linked bookings on its day (a `before delete` trigger). Trip-date changes go through `set_trip_dates`, and a plain update that would strand stops is refused (`dates_in_use`). |
+| **Status (2026-12-30)** | Code complete: migration `20261230120000_stops_ideas_bookings.sql`, `supabase/tests/database/phase3_plan.test.sql` (45 checks), `plan.js` (one operations layer for device and shared trips), `screens/stop.js`, the Idea Hub sheets, and `tests/plan.test.mjs`. Migration applied to the pilot, and all 97 policy checks pass (`sh scripts/test-db.sh`). Pending: the two-browser exit check. |
 
 ### 9.6 Phase 4: Bookings, imports and tickets
 
 | | |
 | --- | --- |
 | **Goal** | Reservations and tickets shared and available offline |
-| **Tasks** | `Booking` and `Attachment` schema and the storage bucket with policies. Bookings list with summary, filters, featured booking-window card, and role-aware row actions. Booking detail and manual entry. Confirmation import (paste, Gmail, manual) with on-device staging, match review, and in-place update. Attachment upload flow (6.5). Ticket viewer with entry-point back, Save offline, and missing state. Offline readiness calculation and header status. Sharing disclosure copy. |
+| **Tasks** | Booking editing grants and policies (the `Booking` table exists since Phase 3), the `Attachment` schema and the storage bucket with policies. Bookings list with summary, filters, featured booking-window card, and role-aware row actions. Booking detail and manual entry. Confirmation import (paste, Gmail, manual) with on-device staging, match review, and in-place update. Attachment upload flow (6.5). Ticket viewer with entry-point back, Save offline, and missing state. Offline readiness calculation and header status. Sharing disclosure copy. |
 | **Deliverables** | `matching.js` with tests, `files.js` (upload, finish, cache, evict), Gmail wired to the deployment client ID |
 | **Exit** | Viewer and editor in separate browsers can both open a shared PDF and a QR image. Tickets open offline after a browser restart on iPhone Safari. A matched confirmation keeps its booking ID, stop link, and files. Tickets offline and the *Offline and revocation* checks pass. |
 
@@ -825,6 +827,7 @@ flowchart LR
 | **Tasks** | **Export trips** in the local app. Hosted bundle import with preview, staging, the `import_legacy` RPC, file upload, retry, and the owner-only financial archive. CSP and header review. Accessibility pass (keyboard, screen reader labels, 44 px targets, contrast). Run the full section 10 matrix on the pilot origin. Write the pilot runbook (resume a paused project, add test users, rotate config). |
 | **Deliverables** | Export and import with tests for repeat and partial failure. Release checklist results. |
 | **Exit** | Every journey in the [PLAN.md](PLAN.md) release acceptance passes on the hosted pilot, on iPhone Safari and a desktop browser, in both languages. **This is the gate for general invites.** |
+| **After exit** | Version 1 is complete. Before general invites, set up the separate dev database and the migration flow in [RELEASE.md](RELEASE.md#after-version-1-dev-flow). Until then, every deployment shares one Supabase project. |
 
 ---
 

@@ -29,20 +29,30 @@ test('server rows take the shape the screens use', () => {
   assert.equal(trip.revision, 4);
 });
 
-test('reconcile keeps invites only while the revision is unchanged and reports lost trips', () => {
+test('reconcile keeps cached content until a fresh snapshot, and reports lost trips', () => {
+  const stops = [{ id: 's', date: '2027-05-10', title: 'Duomo' }];
   const cached = [
-    { ...fromServer(row('a', 3), { invites: [{ id: 'i' }] }), invitesLoaded: true },
-    { ...fromServer(row('b', 1), { invites: [{ id: 'j' }] }), invitesLoaded: true },
+    { ...fromServer(row('a', 3), { invites: [{ id: 'i' }], stops }), complete: true },
+    { ...fromServer(row('b', 1), { invites: [{ id: 'j' }] }), complete: true },
     fromServer(row('gone'))
   ];
   const { trips, removed } = reconcile(cached, [row('a', 3), row('b', 2), row('new')], 99);
   assert.deepEqual(removed, ['gone']);
   assert.deepEqual(trips.map(trip => trip.id), ['a', 'b', 'new']);
-  assert.deepEqual(trips[0].invites, [{ id: 'i' }]);
-  assert.equal(trips[0].invitesLoaded, true);
-  assert.deepEqual(trips[1].invites, []);
-  assert.equal(trips[1].invitesLoaded, undefined);
+  assert.deepEqual(trips[0].stops, stops);
+  assert.equal(trips[0].complete, true);
+  assert.deepEqual(trips[1].invites, [{ id: 'j' }], 'stale copy still shown');
+  assert.equal(trips[1].complete, undefined, 'but marked for a new snapshot');
+  assert.deepEqual(trips[2].stops, []);
   assert.equal(trips[2].syncedAt, 99);
+});
+
+test('content permissions: plans are shared, bookings and expenses wait for later phases', () => {
+  const shared = role => fromServer(row('t', 1, { role }));
+  assert.equal(canEditContent(shared('editor'), 'plan'), true);
+  assert.equal(canEditContent(shared('viewer'), 'plan'), false);
+  assert.equal(canEditContent(shared('organizer'), 'bookings'), false);
+  assert.equal(canEditContent({ id: 'd' }, 'bookings'), true);
 });
 
 test('roster lists active members, organizer first, and marks the viewer', () => {

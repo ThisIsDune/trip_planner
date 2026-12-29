@@ -1,9 +1,12 @@
 // Itinerary (design screens 1–5, 45) and Day map (6, 8).
-import { dateBookings, dayContext, dayStops, ideasForCity, leadCard, moveFlexibleStop, stopBookings, tripDays } from '../itinerary.js';
+import { dateBookings, dayContext, dayStops, ideasForCity, leadCard, moveFlexibleStop, stopBookings, ticketDateMismatch, tripDays } from '../itinerary.js';
 import { isLocated, mountDayMap } from '../day-map.js';
 import { href } from '../router.js';
-import { state, t, tf, e, dates, dayText, weekday, dayOfMonth, formatTime, today, announce, persist, render } from '../ui.js';
+import { state, t, tf, e, dates, dayText, weekday, dayOfMonth, formatTime, today, announce, render } from '../ui.js';
 import { editBooking, editStop, editTrip } from '../editors.js';
+import { canEditContent } from '../sharing.js';
+import { reorderStop } from '../plan.js';
+import { sheet as stopSheet } from './stop.js';
 
 // Picks the selected day: the URL, then the day last viewed in this trip, then today if within the trip, else the start.
 export function selectedDay(trip, requested) {
@@ -51,7 +54,7 @@ function lead(trip, day) {
     booking: () => `<button type="button" class="lead-action" data-action="booking" data-id="${e(card.booking.id)}">${t('bookingDetails')}${arrow}</button>`,
     map: () => `<a class="lead-action" href="${href('map', { tripId: trip.id }, { date: day })}">${t('viewDayMap')}${arrow}</a>`,
     ideas: () => `<a class="lead-action" href="${href('ideas', { tripId: trip.id }, { city: card.context.city })}">${t('browseIdeas')}${arrow}</a>`,
-    add: () => `<button type="button" class="lead-action content-edit" data-action="stop-day" data-id="${e(day)}">+ ${t('addAStop')}${arrow}</button>`
+    add: () => `<button type="button" class="lead-action plan-edit" data-action="stop-day" data-id="${e(day)}">+ ${t('addAStop')}${arrow}</button>`
   }[card.action]();
   return `<section class="lead" aria-label="${e(dayText(day))}">
     <div class="lead-body"><p class="lead-label">${label}</p>
@@ -60,14 +63,18 @@ function lead(trip, day) {
     ${action}</section>`;
 }
 
-// Where a stop row leads: its ticket, its booking, or the stop editor (which also sets a location).
+// Where a stop row leads (§5.3): its ticket, its booking, Set location when unresolved, otherwise stop details.
+// Shared bookings become editable in Phase 4, so until then their stops open stop details, which lists them.
 function stopRow(trip, stop) {
   const bookings = stopBookings(trip, stop);
   const file = bookings.flatMap(booking => booking.files ?? [])[0];
-  const label = `<span class="row-label">${e(stop.time ? formatTime(stop.time) : t('flexible'))}</span><span class="row-title">${e(stop.title)}</span>${arrow}`;
+  const hint = ticketDateMismatch(trip, stop).length ? `<span class="hint">${t('ticketDateDiffers')}</span>` : '';
+  const label = `<span class="row-label">${e(stop.time ? formatTime(stop.time) : t('flexible'))}</span><span class="row-title">${e(stop.title)}${hint}</span>${arrow}`;
+  const query = { date: stop.date };
   if (file) return `<li><a class="row" href="${ticketHref(trip, file)}">${label}</a></li>`;
-  if (bookings[0]) return `<li><button type="button" class="row" data-action="booking" data-id="${e(bookings[0].id)}">${label}</button></li>`;
-  return `<li><button type="button" class="row" data-action="stop" data-id="${e(stop.id)}">${label}</button></li>`;
+  if (bookings[0] && canEditContent(trip, 'bookings')) return `<li><button type="button" class="row" data-action="booking" data-id="${e(bookings[0].id)}">${label}</button></li>`;
+  if (!bookings[0] && !isLocated(stop) && canEditContent(trip, 'plan')) return `<li><a class="row" href="${href('location', { tripId: trip.id, stopId: stop.id }, query)}">${label}</a></li>`;
+  return `<li><a class="row" href="${href('stop', { tripId: trip.id, stopId: stop.id }, query)}">${label}</a></li>`;
 }
 
 export function itineraryView(trip, route) {
@@ -83,7 +90,7 @@ export function itineraryView(trip, route) {
         <span class="row-label">${t(booking.category)}</span><span class="row-title">${e(booking.title)}</span>${arrow}</button></li>`).join('')}</ul>`
     : open.length
       ? `<div class="section-head"><h2>${t('savedIdeas')}</h2><a class="pill mist" href="${href('ideas', { tripId: trip.id }, { city: dayContext(trip, day).city })}">${t('ideaHub')}</a></div>
-        <ul class="rows">${open.map(idea => `<li><button type="button" class="row" data-action="stop" data-id="${e(idea.id)}"><span class="row-label">${t('idea')}</span><span class="row-title">${e(idea.title)}</span>${arrow}</button></li>`).join('')}</ul>`
+        <ul class="rows">${open.map(idea => `<li><a class="row" href="${href('scheduleIdea', { tripId: trip.id, ideaId: idea.id })}"><span class="row-label">${t('idea')}</span><span class="row-title">${e(idea.title)}</span>${arrow}</a></li>`).join('')}</ul>`
       : `<div class="section-head"><h2>${t('dayPlan')}</h2><a class="pill mist" href="${href('map', { tripId: trip.id }, { date: day })}">${t('dayMapButton')}</a></div>`;
   return {
     html: `<div class="trip-head"><div><h1 class="display">${e(trip.title)}</h1><p class="muted">${e(dates(trip))}</p></div>${`<button type="button" class="pill mist small" data-action="edit-trip">${t('editTrip')}</button>`}</div>
@@ -113,8 +120,8 @@ export function mapView(trip, route) {
       ? stop.time ? '' : `<span class="order">${[['moveUp', 'move-up', -1], ['moveDown', 'move-down', 1]].filter(([, , offset]) => moveFlexibleStop(trip, stop.id, offset))
           .map(([key, action]) => `<button type="button" class="quiet" data-action="${action}" data-id="${e(stop.id)}">${t(key)}</button>`).join('')}</span>`
       : file ? `<a class="quiet-link" href="${ticketHref(trip, file)}">${t('ticket')}</a>`
-      : isLocated(stop) ? `<button type="button" class="quiet" data-action="stop" data-id="${e(stop.id)}" aria-label="${e(t('edit') + ' ' + stop.title)}">›</button>`
-      : `<button type="button" class="quiet" data-action="stop" data-id="${e(stop.id)}">${t('setLocation')}</button>`;
+      : isLocated(stop) || !canEditContent(trip, 'plan') ? `<a class="quiet-link" href="${href('stop', { tripId: trip.id, stopId: stop.id }, { date: day })}" aria-label="${e(t('stopDetails') + ' · ' + stop.title)}">›</a>`
+      : `<a class="quiet-link" href="${href('location', { tripId: trip.id, stopId: stop.id }, { date: day })}">${t('setLocation')}</a>`;
     return `<li data-stop-card="${e(stop.id)}" tabindex="-1"><span class="stop-number${isLocated(stop) ? '' : ' unresolved'}">${index + 1}</span>
       <div><strong>${e(stop.title)}</strong><span class="muted">${e(detail)}</span></div>${action}</li>`;
   }).join('');
@@ -125,8 +132,8 @@ export function mapView(trip, route) {
       ${offline ? `<section class="offline-card"><h2>${t('mapUnavailable')}</h2><p>${t('mapUnavailableHelp')}</p><button type="button" class="primary" data-action="retry-map">${t('retryMap')}</button></section>`
         : stops.length ? `<div class="day-map" role="group" aria-label="${t('dayMap')}" data-day-map></div><p class="muted map-caption">${e(missing ? tf('mappedCount', { mapped, missing }) : tf('allMapped', { mapped }))}</p>` : ''}
       ${stops.length ? `<ol class="map-list">${rows}</ol>` : `<p class="empty">${t('noStops')}</p>`}
-      <div class="actions-row">${stops.filter(stop => !stop.time).length > 1 ? `<button type="button" class="mist content-edit" data-action="edit-order" aria-pressed="${editingOrder}">${t(editingOrder ? 'doneOrder' : 'editOrder')}</button>` : ''}
-        <button type="button" class="primary content-edit" data-action="stop-day" data-id="${e(day)}">+ ${t('addStop')}</button></div>`,
+      <div class="actions-row">${stops.filter(stop => !stop.time).length > 1 ? `<button type="button" class="mist plan-edit" data-action="edit-order" aria-pressed="${editingOrder}">${t(editingOrder ? 'doneOrder' : 'editOrder')}</button>` : ''}
+        <button type="button" class="primary plan-edit" data-action="stop-day" data-id="${e(day)}">+ ${t('addStop')}</button></div>`,
     mount(root) {
       const map = root.querySelector('[data-day-map]');
       return map ? mountDayMap(map, stops, t) : undefined;
@@ -135,17 +142,18 @@ export function mapView(trip, route) {
 }
 
 async function move(trip, stopId, offset, control) {
-  const stops = moveFlexibleStop(trip, stopId, offset);
-  if (!stops || state.busy) return;
+  if (!moveFlexibleStop(trip, stopId, offset) || state.busy) return;
   state.busy = true;
   try {
-    await persist({ ...trip, stops });
+    await reorderStop(trip, stopId, offset);
     render();
     announce(t('saved'));
     document.querySelector(`[data-action="${control}"][data-id="${CSS.escape(stopId)}"]`)?.focus();
-  } catch { announce(t('saveError')); }
+  } catch (error) { announce(t(error.code ?? 'saveError')); }
   finally { state.busy = false; }
 }
+
+export const sheet = stopSheet;
 
 export const actions = {
   'edit-trip': trip => editTrip(trip),

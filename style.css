@@ -222,7 +222,7 @@ dialog .section-head { margin-bottom: 14px; flex-wrap: wrap; }
 .form-fields { display: grid; gap: 14px; }
 .form-fields label { display: grid; gap: 5px; min-width: 0; font-weight: 600; font-size: 15px; }
 .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.form-fields .check { display: flex; align-items: center; gap: 8px; }
+.form-fields .form-fields .check, .check { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .check input { width: 21px; min-height: 21px; accent-color: var(--evergreen); }
 .form-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 18px; }
 .form-actions > div { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -243,7 +243,7 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 @media (max-width: 360px) { .field-row { grid-template-columns: minmax(0, 1fr); } .status { font-size: 0; } .status .dot { font-size: 13px; } }
 
 /* Phase 2: accounts and sharing */
-[data-content="locked"] .content-edit, [data-edit="no"] [data-action="edit-trip"] { display: none !important; }
+[data-content="locked"] .content-edit, [data-plan="locked"] .plan-edit, [data-edit="no"] [data-action="edit-trip"] { display: none !important; }
 .top-actions { display: inline-flex; align-items: center; gap: 10px; }
 .account-link { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; border-radius: 50%; }
 .account-link .avatar { width: 34px; height: 34px; }
@@ -261,3 +261,17 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 .pending li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--divider); }
 .invite-note { padding-top: 14px; border-top: 1px solid var(--divider); }
 .join h2 { overflow-wrap: anywhere; }
+
+/* Phase 3: stops and ideas */
+.hint { display: block; color: #9a4a1f; font-size: 13px; font-weight: 600; }
+.danger-text { color: #9a2f1f; }
+.form-fields .check, .check { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
+.check input { width: auto; margin: 0; }
+.ticket-check h3 { color: var(--lime); }
+.day-choices { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; max-height: 46vh; overflow-y: auto; }
+.form-fields .day-choice, .day-choice { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border: 1px solid var(--divider); border-radius: 16px; }
+.day-choice:has(input:checked) { border-color: var(--evergreen); background: var(--mist); }
+.day-choice input, .check input, .choice input { flex: 0 0 auto; width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; accent-color: var(--evergreen); }
+.day-choice > span:not(.tag) { display: grid; flex: 1; }
+.idea-card .idea-body { display: grid; flex: 1; gap: 2px; justify-items: start; justify-content: start; text-align: start; min-width: 0; background: transparent; padding: 0; color: inherit; min-height: 44px; }
+.place-candidates li { min-height: 44px; }

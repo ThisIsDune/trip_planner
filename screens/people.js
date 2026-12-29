@@ -65,7 +65,7 @@ export function sharedPeople(trip) {
     html: sheetHead(t('whosGoing'), e(trip.title)) + `<ul class="roster">${rows.map(person => memberRow(trip, person, manage)).join('')}</ul>
       ${manage ? inviteSection(trip) : `<p class="muted invite-note">${t('onlyOrganizerInvites')}</p>`}`,
     mount(sheet) {
-      if (!trip.invitesLoaded) void refreshTrip(trip.id);
+      if (!trip.complete) void refreshTrip(trip.id);
       const member = id => trip.members.find(item => item.id === id);
       sheet.querySelectorAll('[name="invite-role"]').forEach(control => control.addEventListener('change', () => {
         inviteRole = control.value;
