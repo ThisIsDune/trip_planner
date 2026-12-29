@@ -13,12 +13,12 @@ export function can(trip, capability) {
   return capability === 'read' && Boolean(trip.role);
 }
 
-// What a traveler may change: `plan` covers stops and ideas (shared since Phase 3). Bookings and expenses move to
-// the server in Phases 4 and 5; until then they can be changed only on device trips.
+// What a traveler may change: `plan` covers stops and ideas (shared since Phase 3), `bookings` covers bookings and
+// their files (Phase 4). Expenses move to the server in Phase 5; until then they can be changed only on device trips.
 export function canEditContent(trip, kind = 'bookings') {
   if (!trip) return false;
   if (!trip.shared) return true;
-  return kind === 'plan' && can(trip, 'edit');
+  return (kind === 'plan' || kind === 'bookings') && can(trip, 'edit');
 }
 
 // A server trip (list_trips row or trip_snapshot) in the shape the screens already use.

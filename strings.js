@@ -117,7 +117,7 @@ export const labels = {
   currencyPrompt: ['Change the currency label for all existing amounts? Amounts will stay the same.','更改所有现有金额的货币？金额数值将保持不变。'],
   datesInUse: ['Choose dates that include your existing stops and bookings.','请选择包含已有停留点和预订的日期范围。'],
   invalidName: ['Enter a name.','请输入名称。'], missingRecord: ['This trip is no longer available.','此旅行已不可用。'],
-  fileSizeError: ['Each ticket file must be 25 MB or smaller.','每份票券文件不能超过 25 MB。'],
+  fileSizeError: ['Each ticket file must be 10 MB or smaller.','每份票券文件不能超过 10 MB。'],
   openTrip: ['Open trip','打开旅行'], tripDetails: ['Trip details','旅行详情']
   ,
   // App shell (Phase 1)
@@ -180,7 +180,7 @@ export const labels = {
   onThisDevice: ['On this device','仅在此设备'],
   importStaysOnDevice: ['Imported trips are stored on this device for now. Sharing them arrives in the next update.','导入的旅行目前保存在此设备上。共享功能将在下一次更新中推出。'],
   deviceTripInvite: ['This trip is stored only on this device, so it can’t be shared yet. Trips you create while signed in can be shared.','这次旅行仅保存在此设备上，暂时无法共享。登录后创建的旅行可以共享。'],
-  sharedTripNote: ['Shared trip. Bookings and expenses for shared trips arrive in the next updates; until then they are read-only.','共享旅行。共享旅行的预订和开支将在后续更新中推出，在此之前为只读。'],
+  sharedTripNote: ['Shared trip. Expenses for shared trips arrive in the next update; until then they are read-only.','共享旅行。共享旅行的开支将在下次更新中推出，在此之前为只读。'],
   signInToOpen: ['Sign in to open this trip','登录后打开这次旅行'], signInToOpenHelp: ['This trip may be shared with your account. Sign in to see it.','这次旅行可能已与你的账户共享。请登录查看。'],
   canEdit: ['Can edit','可编辑'], canView: ['Can view','可查看'],
   roleFor: ['Role for {name}','{name} 的权限'], removeMember: ['Remove','移除'], removeNamed: ['Remove {name}','移除 {name}'],
@@ -232,4 +232,30 @@ export const labels = {
   alreadyOn: ['Already on {day}','已在 {day}'], openDay: ['Open day','打开这一天'],
   openDayIn: ['Open day in {city}','在{city}的空闲日'], firstAt: ['{title} at {time}','{time} {title}'], stopsIn: ['{city} · {n} planned','{city} · 已安排 {n} 项'],
   outsideTripDates: ['Outside trip dates','超出旅行日期']
+  ,
+  // Bookings and tickets (Phase 4)
+  partySize: ['Guests','人数'], provider: ['Booked with','预订平台'], confirmation: ['Confirmation','确认信息'],
+  guestsN: ['{n} guests','{n} 位'], showsIn: ['Shows in itinerary','行程中显示'], viewDay: ['View day','查看当天'],
+  files: ['Files','文件'], attachFile: ['Attach file','添加文件'], chooseFile: ['Choose file','选择文件'],
+  fileLimits: ['PDF, PNG, JPEG or WebP, up to 10 MB each.','PDF、PNG、JPEG 或 WebP，每份不超过 10 MB。'],
+  fileLimitsShared: ['PDF, PNG, JPEG or WebP, up to 10 MB each. Everyone on this trip can open them.','PDF、PNG、JPEG 或 WebP，每份不超过 10 MB。此旅行的所有成员都能打开。'],
+  sharedWithTravelers: ['Confirmation details and files you save here are visible to everyone who has joined this trip.','此处保存的确认信息和文件，所有已加入此旅行的成员都能看到。'],
+  fileContentError: ['This file’s contents don’t match its type. Choose the original PDF or image.','文件内容与类型不符，请选择原始 PDF 或图片。'],
+  fileHeicError: ['This photo format can’t be converted here. Take a screenshot or save it as JPEG.','此照片格式无法在这里转换，请截图或另存为 JPEG。'],
+  uploadFailed: ['The file didn’t finish uploading. Try again.','文件未能上传完成，请重试。'],
+  uploading: ['Uploading…','正在上传…'], attached: ['File attached','已添加文件'],
+  fileMissing: ['This file is missing. It may have been removed, or the upload never finished.','此文件不存在，可能已被删除或未上传完成。'],
+  fileOffline: ['This file isn’t saved on this device. Connect to the internet to open it.','此文件未保存在此设备上，请联网后打开。'],
+  fileFailed: ['Could not download this file. Try again.','无法下载此文件，请重试。'],
+  notSavedOffline: ['Not saved offline','未离线保存'], saveOffline: ['Save offline','离线保存'],
+  savedOfflineDone: ['Saved on this device','已保存到此设备'],
+  homeScreenHint: ['On iPhone, add this app to your Home Screen to keep saved tickets reliably.','在 iPhone 上，将此应用添加到主屏幕可更可靠地保留已保存的票券。'],
+  openInBrowser: ['Open in new tab','在新标签页中打开'], download: ['Download','下载'],
+  ticketMissingTitle: ['Ticket not available','票券不可用'],
+  lastSynced: ['Showing the copy saved {time}.','显示的是 {time} 保存的副本。'],
+  neverSynced: ['This trip hasn’t been saved on this device yet.','此旅行尚未保存到此设备。'],
+  readyHelp: ['This trip and its saved tickets are on this device.','此旅行及已保存的票券都在此设备上。'],
+  notReadyShell: ['The app is still being saved for offline use.','应用仍在保存以供离线使用。'],
+  notReadySnapshot: ['Open this trip while online to save its latest version.','请在联网时打开此旅行以保存最新版本。'],
+  notReadyFiles: ['Open these saved tickets while online: {files}.','请在联网时打开这些已保存的票券：{files}。']
 };

@@ -98,15 +98,3 @@ export function tripFromDraft(draft) {
     }))
   };
 }
-
-export function matchingTasks(trip, draft) {
-  return trip.bookings.filter(booking => {
-    if (booking.status !== 'todo' || (draft.category && draft.category !== booking.category)) return false;
-    const linkedDate = trip.stops.find(stop => stop.id === booking.stopId)?.date || booking.date;
-    const start = booking.bookingStart || linkedDate || booking.bookingEnd;
-    const end = booking.bookingEnd || start;
-    const draftStart = draft.date || draft.endDate;
-    const draftEnd = draft.endDate || draftStart;
-    return !start || !draftStart || (start <= draftEnd && end >= draftStart);
-  });
-}

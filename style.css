@@ -243,7 +243,7 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 @media (max-width: 360px) { .field-row { grid-template-columns: minmax(0, 1fr); } .status { font-size: 0; } .status .dot { font-size: 13px; } }
 
 /* Phase 2: accounts and sharing */
-[data-content="locked"] .content-edit, [data-plan="locked"] .plan-edit, [data-edit="no"] [data-action="edit-trip"] { display: none !important; }
+[data-content="locked"] .content-edit, [data-ledger="locked"] .ledger-edit, [data-plan="locked"] .plan-edit, [data-edit="no"] [data-action="edit-trip"] { display: none !important; }
 .top-actions { display: inline-flex; align-items: center; gap: 10px; }
 .account-link { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; border-radius: 50%; }
 .account-link .avatar { width: 34px; height: 34px; }
@@ -275,3 +275,14 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 .day-choice > span:not(.tag) { display: grid; flex: 1; }
 .idea-card .idea-body { display: grid; flex: 1; gap: 2px; justify-items: start; justify-content: start; text-align: start; min-width: 0; background: transparent; padding: 0; color: inherit; min-height: 44px; }
 .place-candidates li { min-height: 44px; }
+
+/* Phase 4: offline status detail, file picker pills, sharing disclosure */
+.status-wrap { position: relative; }
+.status-wrap > summary { list-style: none; cursor: pointer; }
+.status-wrap > summary::-webkit-details-marker { display: none; }
+.status-detail { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: min(280px, 80vw); margin: 0; padding: 12px 14px;
+  border: 1px solid var(--divider); border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); font-size: 14px; color: inherit; }
+.file-pick { position: relative; cursor: pointer; }
+.file-pick input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.file-pick:focus-within { outline: 2px solid var(--evergreen); outline-offset: 2px; }
+.explainer-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--mist, #eef2ee); font-size: 14px; }

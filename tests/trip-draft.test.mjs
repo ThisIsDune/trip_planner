@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { matchingTasks, readTripDraft, tripFromDraft } from '../trip-draft.js';
+import { readTripDraft, tripFromDraft } from '../trip-draft.js';
+import { matchingTasks } from '../matching.js';
 import { totals } from '../model.js';
 
 const fixture = {

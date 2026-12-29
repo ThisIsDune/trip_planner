@@ -1,4 +1,5 @@
 import { inTripWindow, readConfirmation } from './import-booking.js';
+import { config } from './config.js';
 
 const scope = 'https://www.googleapis.com/auth/gmail.readonly';
 const baseURL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
@@ -9,8 +10,12 @@ let identityLibrary;
 
 export const validClientId = value => /^[\w-]+\.apps\.googleusercontent\.com$/.test(value);
 export const gmailConnected = () => Boolean(token && token.expires > Date.now());
+// The deployment's Google web client (config.js) unless this browser saved its own for local testing.
+export const deploymentClientId = () => (validClientId(config.googleClientId ?? '') ? config.googleClientId : '');
 export function gmailClientId() {
-  try { return localStorage.getItem(clientKey) ?? ''; } catch { return ''; }
+  let saved = '';
+  try { saved = globalThis.localStorage?.getItem(clientKey) ?? ''; } catch {}
+  return saved || deploymentClientId();
 }
 
 export function saveGmailClientId(value) {

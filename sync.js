@@ -6,6 +6,7 @@ import { authClient, currentUser, signOut } from './auth.js';
 import { accountStore, dropAccount } from './storage.js';
 import * as api from './api.js';
 import { fromSnapshot, reconcile } from './sharing.js';
+import { cleanStaleUploads, evictFiles } from './files.js';
 
 const POLL_MS = 10_000;
 
@@ -68,13 +69,18 @@ export const refreshList = () => once('list', async () => {
   account.syncedAt = syncedAt;
   try { await store.replace(trips, removed); } catch {}
   setTrips(trips);
+  if (removed.length) void evictFiles().catch(() => {});
 });
 
 // Lost access to one trip removes only that trip's cached copy.
 async function forget(tripId) {
   try { await store.remove(tripId); } catch {}
   setTrips(account.trips.filter(trip => trip.id !== tripId));
+  void evictFiles().catch(() => {});
 }
+
+// The account database, for ticket file copies (files.js). Null when signed out.
+export const accountFiles = () => (account.status === 'signedIn' ? store : null);
 
 export const refreshTrip = (tripId, { force = false } = {}) => once('trip:' + tripId, async () => {
   if (account.status !== 'signedIn') return;
@@ -90,6 +96,8 @@ export const refreshTrip = (tripId, { force = false } = {}) => once('trip:' + tr
     const trip = fromSnapshot(snapshot, Date.now());
     try { await store.put(trip); } catch {}
     setTrips(cached ? account.trips.map(item => item.id === tripId ? trip : item) : [...account.trips, trip]);
+    if (snapshot.staleUploads?.length) void cleanStaleUploads(trip, snapshot.staleUploads).catch(() => {});
+    void evictFiles().catch(() => {});
   } catch {
     // Offline or a provider error: keep showing the saved copy.
   }

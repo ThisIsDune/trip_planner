@@ -97,7 +97,7 @@ select is_empty(format('update public.stop set title = %L where trip_id = %L ret
 select is_empty(format('delete from public.idea where trip_id = %L returning 1', current_setting('test.trip')), 'viewer cannot delete ideas');
 select throws_ok(format('select public.schedule_idea(%L, %L, %L)', current_setting('test.cafe'), '2027-05-10', ''), '42501', null, 'viewer cannot schedule ideas');
 select throws_ok(format('select public.remove_stop(id) from public.stop where trip_id = %L limit 1', current_setting('test.trip')), '42501', null, 'viewer cannot remove stops');
-select throws_ok(format('update public.booking set title = %L', 'x'), '42501', null, 'booking fields are not editable yet');
+select is_empty(format('update public.booking set title = %L returning 1', 'x'), 'viewer cannot edit bookings');
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000c1'); end $$;
 select is_empty('select id from public.stop', 'outsider reads no stops');
 select is_empty('select id from public.idea', 'outsider reads no ideas');

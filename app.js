@@ -1,10 +1,11 @@
 // App shell: routing, header, bottom tabs, sheets and focus (IMPLEMENTATION.md §5, Phase 1).
 import { parse, href, legacyHashTarget, workspaceTabs } from './router.js';
 import { loadTrips } from './storage.js';
-import { state, t, e, findTrip, setRenderer, navigate, goBack, icon, setLocale, mergeTrips, avatar, announce } from './ui.js';
+import { state, t, tf, e, findTrip, setRenderer, navigate, goBack, icon, setLocale, mergeTrips, avatar, announce } from './ui.js';
 import { configured } from './config.js';
 import { signIn } from './auth.js';
 import { account, startAccount, setActiveTrip } from './sync.js';
+import { readiness } from './files.js';
 import { can, canEditContent, readInviteToken } from './sharing.js';
 import { joinView, keepInviteToken } from './screens/join.js';
 import * as tripsScreen from './screens/trips.js';
@@ -23,7 +24,7 @@ const sheet = document.querySelector('#sheet');
 const screens = {
   itinerary: [itineraryScreen.itineraryView, itineraryScreen.actions, itineraryScreen.sheet],
   map: [itineraryScreen.mapView, itineraryScreen.actions, itineraryScreen.sheet],
-  bookings: [bookingsScreen.bookingsView, bookingsScreen.actions],
+  bookings: [bookingsScreen.bookingsView, bookingsScreen.actions, bookingsScreen.sheet],
   ticket: [bookingsScreen.ticketView, bookingsScreen.actions],
   ideas: [ideasScreen.ideasView, ideasScreen.actions, ideasScreen.sheet],
   expenses: [expensesScreen.expensesView, expensesScreen.actions]
@@ -34,12 +35,38 @@ const tabLabel = { itinerary: 'itinerary', bookings: 'bookings', ideas: 'ideaHub
 let unmount;
 let shownPath = null;
 let shownSheet = '';
+let shownHtml = '';
 let opener = null;
 let current = parse(location.href);
 
-function offlineStatus() {
-  const [key, kind] = !navigator.onLine ? ['offline', 'off'] : state.ready ? ['offlineReady', 'ready'] : ['notReadyOffline', 'pending'];
-  return `<span class="status ${kind}" role="status"><span class="dot" aria-hidden="true"></span>${t(key)}</span>`;
+// Ready offline: shell cached, snapshot current, and every file marked Save offline present (§4.4). Computed from
+// what is actually stored on each render, never kept as a flag. Tapping the status says why.
+let fileReadiness = { tripId: '', ready: true, missing: [] };
+function checkReadiness(trip) {
+  if (!trip?.shared) return;
+  void readiness(trip).then(result => {
+    const before = JSON.stringify(fileReadiness);
+    fileReadiness = { tripId: trip.id, ...result };
+    if (JSON.stringify(fileReadiness) !== before) renderHeader();
+  });
+}
+
+function offlineStatus(trip) {
+  const shared = Boolean(trip?.shared);
+  const files = !shared || (fileReadiness.tripId === trip.id && fileReadiness.ready);
+  let key, kind, detail;
+  if (!navigator.onLine) {
+    [key, kind] = ['offline', 'off'];
+    detail = shared ? (trip.syncedAt ? tf('lastSynced', { time: new Date(trip.syncedAt).toLocaleString(state.locale, { dateStyle: 'medium', timeStyle: 'short' }) }) : t('neverSynced')) : t('readyHelp');
+  } else if (state.ready && (!shared || (trip.complete && files))) {
+    [key, kind, detail] = ['offlineReady', 'ready', t('readyHelp')];
+  } else {
+    [key, kind] = ['notReadyOffline', 'pending'];
+    detail = !state.ready ? t('notReadyShell') : !trip.complete ? t('notReadySnapshot')
+      : tf('notReadyFiles', { files: fileReadiness.tripId === trip.id ? fileReadiness.missing.join(', ') : '…' });
+  }
+  return `<details class="status-wrap"><summary class="status ${kind}" role="status"><span class="dot" aria-hidden="true"></span>${t(key)}</summary>
+    <p class="status-detail">${e(detail)}</p></details>`;
 }
 
 function accountLink() {
@@ -53,8 +80,9 @@ function renderHeader() {
   document.documentElement.lang = state.locale;
   const workspace = Boolean(tabOf[current.name]);
   document.title = t('brand');
+  const trip = workspace && current.params.tripId ? findTrip(current.params.tripId) : null;
   top.innerHTML = workspace
-    ? `<a class="back-link" href="/">‹ <span>${t('trips')}</span></a>${offlineStatus()}`
+    ? `<a class="back-link" href="/">‹ <span>${t('trips')}</span></a>${offlineStatus(trip)}`
     : `<a class="brand" href="/"><span class="mark" aria-hidden="true">//</span>${t('brand')}</a>
       <div class="top-actions"><label class="language"><span class="sr">${t('language')}</span><select id="language">
         <option value="en" ${state.locale === 'en' ? 'selected' : ''}>EN</option><option value="zh-Hans" ${state.locale === 'zh-Hans' ? 'selected' : ''}>中文</option></select></label>${accountLink()}</div>`;
@@ -94,9 +122,9 @@ function missingTrip() {
   };
 }
 
-// Until Phases 4 and 5 move bookings and expenses to the server, shared trips show them read-only.
+// Until Phase 5 moves expenses to the server, shared trips show them read-only.
 const sharedNote = () => `<p class="phase-note" role="note">${t('sharedTripNote')}</p>`;
-const lockedTabs = new Set(['bookings', 'ticket', 'expenses']);
+const lockedTabs = new Set(['expenses']);
 
 // Closing a sheet returns to the page under it: My trips, or the workspace tab the sheet was opened over.
 function sheetParent() {
@@ -106,7 +134,9 @@ function sheetParent() {
 
 function renderSheet(view, background) {
   if (current.sheet !== 'import') tripsScreen.resetImport();
-  if (background && view?.static && sheet.open && shownSheet === current.sheet) return;
+  const same = sheet.open && shownSheet === current.sheet;
+  // A background refresh leaves a form sheet, an unchanged sheet, or one that is saving as it is.
+  if (background && same && (view?.static || state.busy || view?.html === shownHtml)) return;
   if (!view) {
     if (sheet.open) {
       sheet.close();
@@ -116,6 +146,7 @@ function renderSheet(view, background) {
     return;
   }
   sheet.innerHTML = view.html;
+  shownHtml = view.html;
   view.mount?.(sheet);
   if (!sheet.open) sheet.showModal();
   if (shownSheet !== current.sheet) (sheet.querySelector('input, textarea, [data-action="close-sheet"]'))?.focus();
@@ -128,6 +159,7 @@ function render({ background = false } = {}) {
   const trip = tripId ? findTrip(tripId) : null;
   setActiveTrip(tripId && !state.local.some(item => item.id === tripId) ? tripId : null);
   renderHeader();
+  checkReadiness(trip);
   renderTabs(trip);
   unmount?.();
   unmount = undefined;
@@ -148,6 +180,7 @@ function render({ background = false } = {}) {
   // Role-aware controls: hidden here, and refused by the database whatever the UI shows (§3.1).
   for (const element of [app, sheet]) {
     element.dataset.content = trip && !canEditContent(trip, 'bookings') ? 'locked' : '';
+    element.dataset.ledger = trip && !canEditContent(trip, 'expenses') ? 'locked' : '';
     element.dataset.plan = trip && !canEditContent(trip, 'plan') ? 'locked' : '';
     element.dataset.edit = trip && !can(trip, 'edit') ? 'no' : '';
   }
@@ -180,8 +213,9 @@ document.addEventListener('click', event => {
 
 const readOnlyActions = new Set(['retry-map', 'map-stop', 'ticket-back']);
 const planActions = new Set(['stop', 'stop-day', 'idea', 'edit-order', 'move-up', 'move-down']);
-const allowed = (trip, action) => readOnlyActions.has(action) || (action === 'edit-trip' ? can(trip, 'edit')
-  : canEditContent(trip, planActions.has(action) ? 'plan' : 'bookings'));
+const ledgerActions = new Set(['expense', 'set-budget']);
+const kindOf = action => planActions.has(action) ? 'plan' : ledgerActions.has(action) ? 'expenses' : 'bookings';
+const allowed = (trip, action) => readOnlyActions.has(action) || (action === 'edit-trip' ? can(trip, 'edit') : canEditContent(trip, kindOf(action)));
 app.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   if (!control || state.busy) return;
@@ -189,7 +223,7 @@ app.addEventListener('click', event => {
   const action = control.dataset.action;
   const handler = screens[current.name]?.[1][action];
   if (!trip || !handler) return;
-  if (!allowed(trip, action)) { if (trip.shared) announce(t(planActions.has(action) ? 'forbidden' : 'sharedLater')); return; }
+  if (!allowed(trip, action)) { if (trip.shared) announce(t(kindOf(action) === 'expenses' && can(trip, 'edit') ? 'sharedLater' : 'forbidden')); return; }
   handler(trip, control.dataset.id, control);
 });
 
@@ -202,6 +236,7 @@ sheet.addEventListener('cancel', event => {
 });
 
 addEventListener('popstate', render);
+addEventListener('tickets-saved', () => checkReadiness(findTrip(current.params.tripId)));
 addEventListener('online', () => { renderHeader(); if (current.name === 'map') render(); });
 addEventListener('offline', () => { renderHeader(); if (current.name === 'map') render(); });
 

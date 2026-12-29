@@ -5,6 +5,7 @@ import { id } from './model.js';
 import { persist } from './ui.js';
 import { ApiError, insertRow, deleteRow, rpc, updateVersioned } from './api.js';
 import { refreshTrip } from './sync.js';
+import { deleteFile, uploadFile } from './files.js';
 import { flexibleOrder, moveFlexibleStop, stopsOutside } from './itinerary.js';
 
 const stopColumns = 'id, version';
@@ -120,3 +121,58 @@ export async function setTripDates(trip, start, end) {
 }
 
 export const importDraft = (request, draft) => rpc('import_draft', { p_request_id: request, p_draft: draft });
+
+// Booking fields to database columns. The stop link and itinerary date are one choice: under a stop, on a day, or
+// only in Bookings.
+export function bookingRow(item) {
+  const text = (value, max) => (value ?? '').toString().trim().slice(0, max);
+  const party = Number(item.partySize);
+  return {
+    title: text(item.title, 120), category: item.category, status: item.status === 'booked' ? 'booked' : 'todo',
+    stop_id: item.stopId || null, itinerary_date: item.stopId ? null : item.date || null,
+    reservation_start: item.bookingStart || null, reservation_start_time: item.bookingStartTime || null,
+    reservation_end: item.bookingEnd || null, reservation_end_time: item.bookingEndTime || null,
+    city: text(item.city, 150), party_size: Number.isInteger(party) && party >= 1 && party <= 99 ? party : null,
+    confirmation_code: text(item.reference, 120), provider: text(item.provider, 120),
+    booking_url: /^https:\/\//i.test(item.url ?? '') ? item.url.trim().slice(0, 2000) : null, notes: text(item.notes, 4000)
+  };
+}
+
+// item: the booking as the editor built it; `existing` is the record being edited (or the matched to-do).
+// files: { added: [prepared files], removed: [file IDs] }. Device trips keep blobs in this browser; shared trips
+// upload each file after the booking row exists, and remove files only after the row is saved.
+export async function saveBooking(trip, existing, item, { added = [], removed = [] } = {}) {
+  if (!trip.shared) {
+    const local = added.map(file => ({ id: id(), name: file.name, type: file.type, blob: file.blob }));
+    const saved = { ...item, files: [...(item.files ?? []).filter(file => !removed.includes(file.id)), ...local.map(({ id, name, type }) => ({ id, name, type }))] };
+    const bookings = existing ? trip.bookings.map(old => old.id === existing.id ? saved : old) : [...trip.bookings, saved];
+    await persist({ ...trip, bookings }, { files: local, remove: removed });
+    return saved;
+  }
+  const row = bookingRow(item);
+  const saved = existing
+    ? await updateVersioned('booking', existing.id, existing.version, row, stopColumns)
+    : await insertRow('booking', { ...row, id: item.id, trip_id: trip.id }, stopColumns);
+  try {
+    for (const fileId of removed) await deleteFile(trip, fileId);
+    for (const file of added) await uploadFile(trip, { id: saved.id }, file);
+  } finally { await refreshed(trip); }
+  return saved;
+}
+
+// Objects go first: the attachment rows disappear with the booking, and the paths would be lost with them.
+export async function deleteBooking(trip, booking) {
+  if (!trip.shared) {
+    await persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== booking.id) }, { remove: booking.files.map(file => file.id) });
+    return;
+  }
+  for (const file of booking.files) await deleteFile(trip, file.id);
+  await deleteRow('booking', booking.id);
+  await refreshed(trip);
+}
+
+// Attach from the booking or ticket screen: only files change, so the booking row and its version stay as they are.
+export async function attachFiles(trip, booking, added) {
+  if (!trip.shared) return saveBooking(trip, booking, booking, { added });
+  try { for (const file of added) await uploadFile(trip, booking, file); } finally { await refreshed(trip); }
+}

@@ -18,7 +18,8 @@ test('roles map to capabilities, and device trips stay fully editable', () => {
   const device = { id: 'd', stops: [] };
   assert.equal(can(device, 'manage'), true);
   assert.equal(canEditContent(device), true);
-  assert.equal(canEditContent(shared('organizer')), false);
+  assert.equal(canEditContent(shared('organizer')), true);
+  assert.equal(canEditContent(shared('viewer')), false);
 });
 
 test('server rows take the shape the screens use', () => {
@@ -47,12 +48,15 @@ test('reconcile keeps cached content until a fresh snapshot, and reports lost tr
   assert.equal(trips[2].syncedAt, 99);
 });
 
-test('content permissions: plans are shared, bookings and expenses wait for later phases', () => {
+test('content permissions: plans and bookings are shared, expenses wait for Phase 5', () => {
   const shared = role => fromServer(row('t', 1, { role }));
   assert.equal(canEditContent(shared('editor'), 'plan'), true);
   assert.equal(canEditContent(shared('viewer'), 'plan'), false);
-  assert.equal(canEditContent(shared('organizer'), 'bookings'), false);
+  assert.equal(canEditContent(shared('editor'), 'bookings'), true);
+  assert.equal(canEditContent(shared('viewer'), 'bookings'), false);
+  assert.equal(canEditContent(shared('organizer'), 'expenses'), false);
   assert.equal(canEditContent({ id: 'd' }, 'bookings'), true);
+  assert.equal(canEditContent({ id: 'd' }, 'expenses'), true);
 });
 
 test('roster lists active members, organizer first, and marks the viewer', () => {
