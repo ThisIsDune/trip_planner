@@ -6,7 +6,7 @@ import { persist } from './ui.js';
 import { ApiError, insertRow, deleteRow, rpc, updateVersioned, upsertRow } from './api.js';
 import { refreshTrip } from './sync.js';
 import { deleteFile, uploadFile } from './files.js';
-import { isJourney, travelersOf } from './travelers.js';
+import { isJourney, travelersOf, writableCodes } from './travelers.js';
 import { flexibleOrder, moveFlexibleStop, stopsOutside } from './itinerary.js';
 
 const stopColumns = 'id, version';
@@ -129,14 +129,14 @@ export function bookingRow(item) {
   const text = (value, max) => (value ?? '').toString().trim().slice(0, max);
   const party = Number(item.partySize);
   const kind = item.kind || null;
-  const place = value => (kind === 'flight' ? text(value, 80).toUpperCase() : text(value, 80));
+  const placeText = value => (kind === 'flight' ? text(value, 80).toUpperCase() : text(value, 80));
   return {
     title: text(item.title, 120), category: item.category, status: item.status === 'booked' ? 'booked' : 'todo',
     stop_id: item.stopId || null, itinerary_date: item.stopId ? null : item.date || null,
     reservation_start: item.bookingStart || null, reservation_start_time: item.bookingStartTime || null,
     reservation_end: item.bookingEnd || null, reservation_end_time: item.bookingEndTime || null,
     city: text(item.city, 150), party_size: Number.isInteger(party) && party >= 1 && party <= 99 ? party : null,
-    kind, service_number: text(item.number, 40), depart_place: place(item.from), arrive_place: place(item.to),
+    kind, service_number: text(item.number, 40), depart_place: placeText(item.from), arrive_place: placeText(item.to),
     confirmation_code: isJourney(item) ? '' : text(item.reference, 120), provider: text(item.provider, 120),
     booking_url: /^https:\/\//i.test(item.url ?? '') ? item.url.trim().slice(0, 2000) : null, notes: text(item.notes, 4000)
   };
@@ -146,7 +146,7 @@ export function bookingRow(item) {
 // files: { added: [prepared files], removed: [file IDs] }. Device trips keep blobs in this browser; shared trips
 // upload each file after the booking row exists, and remove files only after the row is saved.
 // travelers (member IDs) and codes ({ memberId: code }) apply to shared trips only; omit travelers to leave them as they are.
-export async function saveBooking(trip, existing, item, { added = [], removed = [], travelers, codes = {} } = {}) {
+export async function saveBooking(trip, existing, item, { added = [], removed = [], travelers, codes = {}, myId = '' } = {}) {
   if (!trip.shared) {
     const local = added.map(file => ({ id: id(), name: file.name, type: file.type, blob: file.blob }));
     const saved = { ...item, files: [...(item.files ?? []).filter(file => !removed.includes(file.id)), ...local.map(({ id, name, type }) => ({ id, name, type }))] };
@@ -167,8 +167,9 @@ export async function saveBooking(trip, existing, item, { added = [], removed = 
       }
       await rpc('set_booking_travelers', { p_booking: saved.id, p_members: travelers });
     }
-    for (const [memberId, code] of Object.entries(codes)) {
-      if (travelers && !travelers.includes(memberId)) continue;
+    // Codes are written only by a caller who is on the booking after this save, and only for its travelers.
+    const resulting = travelers ?? travelersOf(trip, existing ?? {});
+    for (const [memberId, code] of Object.entries(writableCodes(codes, resulting, myId))) {
       await writeCode(trip, saved.id, memberId, code);
     }
     for (const file of added) await uploadFile(trip, { id: saved.id }, file);

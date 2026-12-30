@@ -35,10 +35,14 @@ export const personalFile = (booking, memberId) =>
 export const canWritePersonal = (trip, booking, myId) => canEditContent(trip, 'bookings') && isOnBooking(trip, booking, myId);
 
 export const myMemberId = (trip, userId) =>
-  trip.shared ? (trip.members ?? []).find(member => member.state === 'active' && member.userId === userId)?.id ?? '' : '';
+  userId && trip.shared ? (trip.members ?? []).find(member => member.state === 'active' && member.userId === userId)?.id ?? '' : '';
 
 // 'BA 2584 VCE' or 'FR 9512 Milano Centrale'; blank without a number.
 export function journeyTitle({ number, to }) {
   const n = (number ?? '').trim();
   return n ? `${n} ${(to ?? '').trim()}`.trim() : '';
 }
+
+// The codes a save may write: none unless the caller is among the booking's travelers, then only the travelers' own.
+export const writableCodes = (codes, travelers, myId) => !myId || !travelers.includes(myId) ? {}
+  : Object.fromEntries(Object.entries(codes ?? {}).filter(([memberId]) => travelers.includes(memberId)));

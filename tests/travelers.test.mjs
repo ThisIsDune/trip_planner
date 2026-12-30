@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canWritePersonal, codeFor, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, personalFile, travelersOf } from '../travelers.js';
+import { canWritePersonal, codeFor, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, writableCodes, personalFile, travelersOf } from '../travelers.js';
 
 const members = [
   { id: 'a', userId: 'ua', state: 'active', role: 'organizer' },
@@ -67,4 +67,15 @@ test('journeyTitle builds flight and train titles', () => {
   assert.equal(journeyTitle({ kind: 'train', number: 'FR 9512', to: 'Milano Centrale' }), 'FR 9512 Milano Centrale');
   assert.equal(journeyTitle({ kind: 'flight', number: '', to: 'VCE' }), '');
   assert.equal(journeyTitle({ kind: 'flight', number: 'BA 1' }), 'BA 1');
+});
+
+test('writableCodes: none when the caller is off the booking, else only travelers', () => {
+  const codes = { a: 'A', b: 'B', c: 'C' };
+  assert.deepEqual(writableCodes(codes, ['a', 'b'], 'c'), {});
+  assert.deepEqual(writableCodes(codes, ['a', 'b'], ''), {});
+  assert.deepEqual(writableCodes(codes, ['a', 'b'], 'a'), { a: 'A', b: 'B' });
+});
+
+test('myMemberId returns blank for a missing user', () => {
+  assert.equal(myMemberId({ shared: true, members: [{ id: 'x', userId: undefined, state: 'active' }] }, undefined), '');
 });
