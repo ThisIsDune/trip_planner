@@ -56,10 +56,10 @@ const bucket = async () => (await authClient()).storage.from('tickets');
 
 // Attachment row (uploading) → object upload → finish_attachment checks the object and marks it ready.
 // A copy is kept on this device, pinned, because the uploader evidently wants the file.
-export async function uploadFile(trip, booking, prepared) {
+export async function uploadFile(trip, booking, prepared, { memberId = null } = {}) {
   const fileId = id();
   await insertRow('attachment', { id: fileId, trip_id: trip.id, booking_id: booking.id, name: prepared.name,
-    media_type: prepared.type, byte_size: prepared.blob.size }, 'id');
+    media_type: prepared.type, byte_size: prepared.blob.size, member_id: memberId || null }, 'id');
   const tickets = await bucket();
   // A failed upload or check removes what it left behind now; anything missed is cleaned as a stale upload (§6.5).
   const abandon = async code => {

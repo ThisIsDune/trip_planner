@@ -44,3 +44,15 @@ test('attaching a ticket to a to-do marks it booked', () => {
   const done = { id: 'b', status: 'booked' };
   assert.equal(bookedWithFile(done), done);
 });
+
+test('bookingRow upper-cases IATA and blanks journey codes', () => {
+  const row = bookingRow({ title: 'Flight', category: 'transport', status: 'booked', kind: 'flight', number: 'BA 2584', from: 'lhr', to: 'vce', reference: 'X1' });
+  assert.equal(row.kind, 'flight');
+  assert.equal(row.service_number, 'BA 2584');
+  assert.equal(row.depart_place, 'LHR');
+  assert.equal(row.arrive_place, 'VCE');
+  assert.equal(row.confirmation_code, '');
+  const stay = bookingRow({ title: 'Hotel', category: 'stay', status: 'booked', reference: 'X1' });
+  assert.equal(stay.kind, null);
+  assert.equal(stay.confirmation_code, 'X1');
+});

@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { canWritePersonal, codeFor, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, personalFile, travelersOf } from '../travelers.js';
+
+const members = [
+  { id: 'a', userId: 'ua', state: 'active', role: 'organizer' },
+  { id: 'b', userId: 'ub', state: 'active', role: 'editor' },
+  { id: 'v', userId: 'uv', state: 'active', role: 'viewer' },
+  { id: 'r', userId: 'ur', state: 'removed', role: 'editor' }
+];
+const shared = (role = 'editor') => ({ shared: true, role, members });
+const local = { shared: false, members: [] };
+
+test('travelersOf: empty means all active', () => {
+  assert.deepEqual(travelersOf(shared(), { travelers: [] }), ['a', 'b', 'v']);
+  assert.deepEqual(travelersOf(shared(), { travelers: ['b'] }), ['b']);
+  assert.deepEqual(travelersOf(local, { travelers: [] }), []);
+});
+
+test('isOnBooking respects explicit rows', () => {
+  assert.equal(isOnBooking(shared(), { travelers: ['b'] }, 'b'), true);
+  assert.equal(isOnBooking(shared(), { travelers: ['b'] }, 'a'), false);
+  assert.equal(isOnBooking(shared(), { travelers: [] }, 'a'), true);
+  assert.equal(isOnBooking(shared(), { travelers: [] }, 'r'), false);
+  assert.equal(isOnBooking(local, { travelers: [] }, ''), true);
+});
+
+test('myMemberId finds the active member for a user', () => {
+  assert.equal(myMemberId(shared(), 'ub'), 'b');
+  assert.equal(myMemberId(shared(), 'ur'), '');
+  assert.equal(myMemberId(local, 'ub'), '');
+});
+
+test('codeFor uses personal codes on shared journeys and reference elsewhere', () => {
+  const flight = { kind: 'flight', reference: 'REF', codes: { a: 'AAA' } };
+  assert.equal(codeFor(shared(), flight, 'a'), 'AAA');
+  assert.equal(codeFor(shared(), flight, 'b'), '');
+  assert.equal(codeFor(local, flight, ''), 'REF');
+  assert.equal(codeFor(shared(), { kind: null, category: 'stay', reference: 'H1' }, 'a'), 'H1');
+  assert.equal(codeFor(shared(), { kind: 'car_rental', reference: 'C1', codes: {} }, 'a'), 'C1');
+});
+
+test('personalFile finds the file owned by a member', () => {
+  const booking = { files: [{ id: 'f1', memberId: '' }, { id: 'f2', memberId: 'a' }] };
+  assert.equal(personalFile(booking, 'a').id, 'f2');
+  assert.equal(personalFile(booking, 'b'), null);
+});
+
+test('canWritePersonal is false for viewers and for editors off the booking', () => {
+  const booking = { travelers: ['a', 'b'] };
+  assert.equal(canWritePersonal(shared('editor'), booking, 'b'), true);
+  assert.equal(canWritePersonal(shared('viewer'), booking, 'v'), false);
+  assert.equal(canWritePersonal(shared('editor'), { travelers: ['a'] }, 'b'), false);
+  assert.equal(canWritePersonal(local, booking, ''), true);
+});
+
+test('band membership', () => {
+  assert.equal(isJourney({ kind: 'train' }), true);
+  assert.equal(isJourney({ kind: 'car_rental' }), false);
+  assert.equal(isBandBooking({ kind: 'car_rental' }), true);
+  assert.equal(isBandBooking({ kind: null, category: 'stay' }), true);
+  assert.equal(isBandBooking({ kind: null, category: 'activity' }), false);
+});
+
+test('journeyTitle builds flight and train titles', () => {
+  assert.equal(journeyTitle({ kind: 'flight', number: 'BA 2584', to: 'VCE' }), 'BA 2584 VCE');
+  assert.equal(journeyTitle({ kind: 'train', number: 'FR 9512', to: 'Milano Centrale' }), 'FR 9512 Milano Centrale');
+  assert.equal(journeyTitle({ kind: 'flight', number: '', to: 'VCE' }), '');
+  assert.equal(journeyTitle({ kind: 'flight', number: 'BA 1' }), 'BA 1');
+});
