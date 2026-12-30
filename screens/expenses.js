@@ -40,8 +40,9 @@ const head = trip => `<div class="page-head"><h1>${t('expenses')}</h1>
 
 // Money owed reads red; money coming back keeps the green amount colour.
 const tone = value => value < 0 ? ' owe' : '';
-const row = (left, title, detail, right, kind = '', payer = '') =>
-  `<li${payer ? ` data-payer="${e(payer)}"` : ''}>${left}<div><strong>${title}</strong><span class="muted">${detail}</span></div><span class="amount${kind}">${right}</span></li>`;
+// No avatar: the line under the title already names who paid.
+const row = (title, detail, right, kind = '', payer = '') =>
+  `<li${payer ? ` data-payer="${e(payer)}"` : ''}><div><strong>${title}</strong><span class="muted">${detail}</span></div><span class="amount${kind}">${right}</span></li>`;
 
 // Who paid: one row per traveler with what they paid in each currency. The bar is split into one shade per currency,
 // sized by rough exchange rates (rates.js) only so currencies can share a bar; the numbers beside it are exact.
@@ -100,13 +101,13 @@ export function expensesView(trip) {
       const detail = tf('paidAmount', { name: nameOf(trip, item.payerId), amount: num(item.amount, item.currency) })
         + (share === null ? ' · ' + t('notIncluded') : ' · ' + tf('yourShare', { amount: num(share, item.currency) }));
       const title = editable ? `<a href="${href('expense', { tripId: trip.id, expenseId: item.id })}">${e(item.description)}</a>` : e(item.description);
-      return row(face(trip, item.payerId), title, e(detail), e(fmt(item.amount, item.currency)), ' total', item.payerId);
+      return row(title, e(detail), e(fmt(item.amount, item.currency)), ' total', item.payerId);
     }
     const detail = tf('paidTo', { from: nameOf(trip, item.fromId), to: nameOf(trip, item.toId), amount: fmt(item.amount, item.currency) });
     const label = item.reverses ? t('reversal') : item.reversed ? t('reversed') : t('settled');
     const undo = editable && !item.reverses && !item.reversed
       ? ` <button type="button" class="quiet ledger-edit" data-action="reverse-payment" data-id="${e(item.id)}">${t('reverse')}</button>` : '';
-    return row(face(trip, item.fromId), t(item.reverses ? 'paymentReversal' : 'payment'), e(detail) + undo, e(label));
+    return row(t(item.reverses ? 'paymentReversal' : 'payment'), e(detail) + undo, e(label));
   }).join('');
   if (payerFilter?.tripId !== trip.id || !(trip.expenses ?? []).some(item => item.payerId === payerFilter.memberId)) payerFilter = null;
   return {
