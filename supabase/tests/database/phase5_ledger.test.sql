@@ -119,6 +119,23 @@ select is((select x -> 'shares' from jsonb_array_elements(public.trip_snapshot(c
     jsonb_build_object('memberId', current_setting('test.vi'), 'share', 333)), 'shares in member order');
 select is((select count(*)::integer from jsonb_array_elements(public.trip_snapshot(current_setting('test.trip')::uuid) -> 'settlements') s where (s ->> 'reversed')::boolean), 1, 'reversed payments are marked');
 
+-- Categories (20270102120000_expense_category.sql): validated, stored, kept by the older nine-argument save, in the snapshot.
+do $$ begin perform set_config('test.x3', '54444444-4444-4444-8444-444444444444', true); end $$;
+select is((select category from public.expense where id = current_setting('test.x1')::uuid), 'other', 'expenses saved without a category are Other');
+select is(public.save_expense(current_setting('test.trip')::uuid, current_setting('test.x3')::uuid, null, 'Tram', 'EUR', 300,
+  current_setting('test.org')::uuid, 'exact', pg_temp.shares(array[current_setting('test.org') || '=300']), 'transport'), 1, 'expense saved with a category');
+select is((select category from public.expense where id = current_setting('test.x3')::uuid), 'transport', 'category stored');
+select throws_ok(format('select public.save_expense(%L, %L, null, %L, %L, 300, %L, %L, %L::jsonb, %L)', current_setting('test.trip'), gen_random_uuid(),
+  'Tram', 'EUR', current_setting('test.org'), 'exact', pg_temp.shares(array[current_setting('test.org') || '=300'])::text, 'flights'),
+  '22023', 'invalid_category', 'unknown categories are rejected');
+select is(public.save_expense(current_setting('test.trip')::uuid, current_setting('test.x3')::uuid, 1, 'Tram', 'EUR', 300,
+  current_setting('test.org')::uuid, 'exact', pg_temp.shares(array[current_setting('test.org') || '=300']), 'food'), 2, 'editing changes the category');
+select is(pg_temp.save(current_setting('test.x3'), 2, 'EUR', 300, current_setting('test.org'), 'exact', array[current_setting('test.org') || '=300']), 3,
+  'an older app copy can still edit');
+select is((select category from public.expense where id = current_setting('test.x3')::uuid), 'food', 'an older app edit keeps the category');
+select is((select x ->> 'category' from jsonb_array_elements(public.trip_snapshot(current_setting('test.trip')::uuid) -> 'expenses') x
+  where x ->> 'id' = current_setting('test.x3')), 'food', 'snapshot carries the category');
+
 -- Viewers and outsiders.
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000c5'); end $$;
 select isnt_empty('select 1 from public.expense where trip_id = ' || quote_literal(current_setting('test.trip')), 'viewer reads expenses');

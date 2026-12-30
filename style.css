@@ -337,3 +337,25 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 .participants .exact { flex: 0 0 110px; }
 dialog.confirm { width: min(420px, calc(100vw - 24px)); }
 dialog.confirm .stack { display: grid; gap: 8px; margin-top: 16px; }
+
+/* Expense categories (design/expenses-categories.html, version 1): a soft tile per category on each row, and a 4 × 2 picker. */
+.category-tile { flex: 0 0 auto; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--mist); color: var(--muted); }
+.category-tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.category-tile.food { background: #fbe3d3; color: #9a4a1f; }
+.category-tile.groceries { background: #e6efcf; color: #4f6b12; }
+.category-tile.transport { background: #dbe7f3; color: #2d5b8a; }
+.category-tile.stay { background: #ece2f0; color: #6e3f73; }
+.category-tile.sightseeing { background: #d9efe6; color: #1d6b4f; }
+.category-tile.entertainment { background: #f6dde4; color: #9b2b4f; }
+.category-tile.shopping { background: #f3ead0; color: #7a5a12; }
+.category-tile.other { background: #e8eae6; color: #53665c; }
+.category-tile.payment { background: var(--mist); color: var(--deep); }
+.category-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.form-fields .category-option {
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 64px; padding: 8px 2px 6px;
+  border-radius: 14px; font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center; color: var(--deep); cursor: pointer; overflow-wrap: anywhere;
+}
+.category-option input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.category-option:hover { background: var(--mist); }
+.category-option:has(input:checked) { background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }
+.category-option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }

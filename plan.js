@@ -192,12 +192,12 @@ export async function attachFiles(trip, booking, added) {
 }
 
 // The shared ledger (§6.6). Every write is one RPC; the screen refreshes from the next snapshot.
-// values: { description, currency, amount, payerId, split, shares: [{ memberId, share }] }. Null means someone
+// values: { description, category, currency, amount, payerId, split, shares: [{ memberId, share }] }. Null means someone
 // saved this expense first (editConflict).
 export async function saveExpense(trip, expense, values) {
   const version = await rpc('save_expense', { p_trip: trip.id, p_expense: expense?.id ?? values.id, p_version: expense?.version ?? null,
     p_description: values.description.trim(), p_currency: values.currency, p_amount: values.amount, p_payer: values.payerId,
-    p_split: values.split, p_shares: values.shares.map(share => ({ member: share.memberId, share: share.share })) });
+    p_split: values.split, p_shares: values.shares.map(share => ({ member: share.memberId, share: share.share })), p_category: values.category });
   await refreshed(trip);
   if (version === null) throw new ApiError('editConflict');
   return version;

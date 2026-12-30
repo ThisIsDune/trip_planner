@@ -8,6 +8,7 @@ import { canEditContent } from '../sharing.js';
 import { minorUnits, currencyDigits, id } from '../model.js';
 import { balances, entries, formatAmount, formatMoney, paidBy, shareOf, sharesFor, equalShares } from '../ledger.js';
 import { RATES_DATE, roughUsd } from '../rates.js';
+import { CATEGORIES, categoryIcon, categoryOf } from '../categories.js';
 import { deleteExpense, recordSettlement, reverseSettlement, saveExpense } from '../plan.js';
 import { saving } from './stop.js';
 
@@ -40,9 +41,10 @@ const head = trip => `<div class="page-head"><h1>${t('expenses')}</h1>
 
 // Money owed reads red; money coming back keeps the green amount colour.
 const tone = value => value < 0 ? ' owe' : '';
-// No avatar: the line under the title already names who paid.
-const row = (title, detail, right, kind = '', payer = '') =>
-  `<li${payer ? ` data-payer="${e(payer)}"` : ''}><div><strong>${title}</strong><span class="muted">${detail}</span></div><span class="amount${kind}">${right}</span></li>`;
+// No avatar: the line under the title already names who paid. The tile on the left shows the category instead.
+const tile = (key, label) => `<span class="category-tile ${key}" role="img" aria-label="${e(label)}">${categoryIcon(key)}</span>`;
+const row = (icon, title, detail, right, kind = '', payer = '') =>
+  `<li${payer ? ` data-payer="${e(payer)}"` : ''}>${icon}<div><strong>${title}</strong><span class="muted">${detail}</span></div><span class="amount${kind}">${right}</span></li>`;
 
 // Who paid: one row per traveler with what they paid in each currency. The bar is split into one shade per currency,
 // sized by rough exchange rates (rates.js) only so currencies can share a bar; the numbers beside it are exact.
@@ -101,13 +103,14 @@ export function expensesView(trip) {
       const detail = tf('paidAmount', { name: nameOf(trip, item.payerId), amount: num(item.amount, item.currency) })
         + (share === null ? ' · ' + t('notIncluded') : ' · ' + tf('yourShare', { amount: num(share, item.currency) }));
       const title = editable ? `<a href="${href('expense', { tripId: trip.id, expenseId: item.id })}">${e(item.description)}</a>` : e(item.description);
-      return row(title, e(detail), e(fmt(item.amount, item.currency)), ' total', item.payerId);
+      const category = categoryOf(item);
+      return row(tile(category, t('cat_' + category)), title, e(detail), e(fmt(item.amount, item.currency)), ' total', item.payerId);
     }
     const detail = tf('paidTo', { from: nameOf(trip, item.fromId), to: nameOf(trip, item.toId), amount: fmt(item.amount, item.currency) });
     const label = item.reverses ? t('reversal') : item.reversed ? t('reversed') : t('settled');
     const undo = editable && !item.reverses && !item.reversed
       ? ` <button type="button" class="quiet ledger-edit" data-action="reverse-payment" data-id="${e(item.id)}">${t('reverse')}</button>` : '';
-    return row(t(item.reverses ? 'paymentReversal' : 'payment'), e(detail) + undo, e(label));
+    return row(tile('payment', t('payment')), t(item.reverses ? 'paymentReversal' : 'payment'), e(detail) + undo, e(label));
   }).join('');
   if (payerFilter?.tripId !== trip.id || !(trip.expenses ?? []).some(item => item.payerId === payerFilter.memberId)) payerFilter = null;
   return {
@@ -201,6 +204,11 @@ function expenseSheet(trip, route) {
   const currencies = Intl.supportedValuesOf('currency');
   const included = new Set(expense ? expense.shares.map(share => share.memberId) : people.map(item => item.id));
   const amountText = (value, code) => value == null ? '' : (value / 10 ** currencyDigits(code)).toFixed(currencyDigits(code));
+  // A new expense starts with no category, so it is a choice rather than a default; older expenses open on Other.
+  const chosenCategory = expense ? categoryOf(expense) : null;
+  const categories = CATEGORIES.map(key => `<label class="category-option" title="${e(t('cat_' + key))}">
+      <input type="radio" name="category" value="${key}" ${key === chosenCategory ? 'checked' : ''}>
+      <span class="category-tile ${key}" aria-hidden="true">${categoryIcon(key)}</span><span>${t('catShort_' + key)}</span></label>`).join('');
   const participants = people.map(person => `<li class="participant"><label class="check"><input type="checkbox" name="member" value="${e(person.id)}" ${included.has(person.id) ? 'checked' : ''}>
       ${face(trip, person.id)}<span>${e(nameOf(trip, person.id))}</span></label>
       <span class="aside" data-share="${e(person.id)}"></span>
@@ -212,6 +220,7 @@ function expenseSheet(trip, route) {
       <label>${t('description')}<input name="description" required maxlength="48" value="${e(expense?.description ?? '')}" placeholder="${t('descriptionExample')}"></label>
       <div class="field-row"><label>${t('currency')}<select name="currency">${currencies.map(code => `<option ${code === currency ? 'selected' : ''}>${code}</option>`).join('')}</select></label>
         <label>${t('amount')}<input name="amount" required inputmode="decimal" value="${e(amountText(expense?.amount, currency))}"></label></div>
+      <fieldset class="category-field"><legend>${t('category')}</legend><div class="category-grid">${categories}</div></fieldset>
       <label>${t('paidBy')}<select name="payer">${people.map(person => `<option value="${e(person.id)}" ${person.id === (expense?.payerId ?? me(trip)?.id) ? 'selected' : ''}>${e(nameOf(trip, person.id))}</option>`).join('')}</select></label>
       <label>${t('splitBetween')}<select name="split"><option value="equal">${t('equally')}</option><option value="exact" ${expense?.split === 'exact' ? 'selected' : ''}>${t('exactAmounts')}</option></select></label>
       <ul class="list participants">${participants}</ul>
@@ -257,10 +266,12 @@ function expenseSheet(trip, route) {
           const { code, amount, chosen, exact, split } = read();
           const description = fields.description.value.trim();
           if (!description) throw new Error('invalidName');
+          const category = form.querySelector('[name=category]:checked')?.value;
+          if (!category) throw new Error('chooseCategory');
           if (!amount || amount < 1 || amount >= 1000000 * 10 ** currencyDigits(code)) throw new Error('amountError');
           const result = sharesFor({ amount, split, participants: chosen, exact }, people);
           if (result.error) throw new Error(result.error);
-          await saveExpense(trip, expense, { id: fresh, description, currency: code, amount, payerId: fields.payer.value, split, shares: result.shares });
+          await saveExpense(trip, expense, { id: fresh, description, category, currency: code, amount, payerId: fields.payer.value, split, shares: result.shares });
           announce(t('saved'));
           closeSheet();
         });

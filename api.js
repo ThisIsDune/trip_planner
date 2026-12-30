@@ -23,6 +23,7 @@ export function classify(error) {
   if (error.message === 'invalid_shares') return 'sharesMustAdd';
   if (error.message === 'invalid_member') return 'invalidMember';
   if (error.message === 'invalid_amount') return 'amountError';
+  if (error.message === 'invalid_category') return 'chooseCategory';
   if (error.code === 'P0002') return 'notAvailable';
   if (/^(22|23)/.test(error.code ?? '')) return 'invalidInput';
   return 'saveError';
