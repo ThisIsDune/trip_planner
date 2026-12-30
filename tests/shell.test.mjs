@@ -23,7 +23,7 @@ test('builds links that round-trip through the parser', () => {
   assert.equal(link, '/trips/trip%201/ideas?city=Venice');
   assert.deepEqual(parse(link).params, { tripId: 'trip 1' });
   assert.equal(href('ticket', { tripId: 't', fileId: 'f' }), '/trips/t/files/f');
-  assert.equal(href('balances', { tripId: 't' }), '/trips/t/balances');
+  assert.equal(parse('/trips/t/balances').name, 'expenses');
   assert.equal(href('expense', { tripId: 't' }), '/trips/t/expenses/new');
   assert.deepEqual([parse('/trips/t/expenses/e1').name, parse('/trips/t/expenses/e1').sheet, parse('/trips/t/expenses/e1').params.expenseId], ['expenses', 'expense', 'e1']);
   assert.equal(parse('/trips/t/expenses/new').params.expenseId, undefined);

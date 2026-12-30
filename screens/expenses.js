@@ -1,12 +1,13 @@
-// Expenses, Balances, Settle up and the expense form: the shared ledger (IMPLEMENTATION.md §5.3, §6.6; design
-// screens 13–16). Device trips have no travelers to split with, so their old budget entries are shown read-only
-// until the Phase 7 move.
+// Expenses, Settle up and the expense form: the shared ledger (IMPLEMENTATION.md §5.3, §6.6; design screens 13–16).
+// One screen: the Your balances card, a Who paid row per traveler (tap to filter the list), then the list.
+// Device trips have no travelers to split with, so their old budget entries are shown read-only until the Phase 7 move.
 import { href } from '../router.js';
 import { state, t, tf, e, dateText, avatar, announce, money, sheetHead, closeSheet } from '../ui.js';
 import { account } from '../sync.js';
 import { canEditContent } from '../sharing.js';
 import { minorUnits, currencyDigits, id } from '../model.js';
-import { balances, entries, formatMoney, shareOf, sharesFor, equalShares } from '../ledger.js';
+import { balances, entries, formatMoney, paidBy, shareOf, sharesFor, equalShares } from '../ledger.js';
+import { RATES_DATE, roughUsd } from '../rates.js';
 import { deleteExpense, recordSettlement, reverseSettlement, saveExpense } from '../plan.js';
 import { saving } from './stop.js';
 
@@ -33,17 +34,46 @@ function summary(trip, groups) {
     ${rows || `<p>${t('noSharedExpenses')}</p>`}</section>`;
 }
 
-const switcher = (trip, current) => `<nav class="switch" aria-label="${t('expenses')}">
-  <a href="${href('expenses', { tripId: trip.id })}" data-replace ${current === 'expenses' ? 'aria-current="page"' : ''}>${t('expenses')}</a>
-  <a href="${href('balances', { tripId: trip.id })}" data-replace ${current === 'balances' ? 'aria-current="page"' : ''}>${t('balances')}</a></nav>`;
-
 const head = trip => `<div class="page-head"><h1>${t('expenses')}</h1>
   <a class="pill primary ledger-edit" href="${href('expense', { tripId: trip.id })}">+ ${t('expenseSingular')}</a></div>`;
 
 // Money owed reads red; money coming back keeps the green amount colour.
 const tone = value => value < 0 ? ' owe' : '';
-const row = (left, title, detail, right, kind = '') =>
-  `<li>${left}<div><strong>${title}</strong><span class="muted">${detail}</span></div><span class="amount${kind}">${right}</span></li>`;
+const row = (left, title, detail, right, kind = '', payer = '') =>
+  `<li${payer ? ` data-payer="${e(payer)}"` : ''}>${left}<div><strong>${title}</strong><span class="muted">${detail}</span></div><span class="amount${kind}">${right}</span></li>`;
+
+// Who paid: one row per traveler with what they paid in each currency. The bar is split into one shade per currency,
+// sized by rough exchange rates (rates.js) only so currencies can share a bar; the numbers beside it are exact.
+const shades = [1, .62, .38, .22];
+function whoPaid(trip, filter) {
+  const rows = paidBy(trip, trip.currency);
+  if (!rows.length) return '';
+  const currencies = [...new Set(rows.flatMap(item => item.amounts.map(amount => amount.currency)))]
+    .sort((a, b) => (a === trip.currency ? '' : a).localeCompare(b === trip.currency ? '' : b));
+  const shade = currency => shades[Math.min(currencies.indexOf(currency), shades.length - 1)];
+  const value = amounts => amounts.reduce((sum, { amount, currency }) => sum + (roughUsd(amount, currency) ?? 0), 0);
+  const max = Math.max(...rows.map(item => value(item.amounts))) || 1;
+  const list = rows.map(({ memberId, amounts }) => {
+    const bar = amounts.map(({ amount, currency }) => {
+      const width = (roughUsd(amount, currency) ?? 0) / max * 100;
+      return width ? `<i style="width:${width.toFixed(2)}%;opacity:${shade(currency)}"></i>` : '';
+    }).join('');
+    const gone = member(trip, memberId)?.state === 'removed' ? `<span class="muted">${t('leftTrip')}</span>` : '';
+    return `<li><button type="button" class="payer" data-filter-payer="${e(memberId)}" aria-pressed="${memberId === filter}">
+      ${face(trip, memberId)}<span class="payer-name">${e(nameOf(trip, memberId))}${gone}</span>
+      <span class="payer-bar" aria-hidden="true">${bar}</span>
+      <span class="payer-amounts">${amounts.map(({ amount, currency }) => e(fmt(amount, currency))).join(' · ')}</span></button></li>`;
+  }).join('');
+  const legend = currencies.length > 1
+    ? `<p class="payer-legend">${currencies.map(currency => `<span><i style="opacity:${shade(currency)}"></i>${e(currency)}</span>`).join('')}
+        <span class="muted">${e(tf('roughRates', { date: dateText(RATES_DATE) }))}</span></p>` : '';
+  return `<section class="who-paid" aria-labelledby="who-paid-title"><div class="section-head"><h2 id="who-paid-title" class="label">${t('whoPaid')}</h2>
+      <span class="muted">${t('whoPaidHelp')}</span></div><ul class="list payers">${list}</ul>${legend}</section>
+    <p class="payer-filter" data-payer-filter hidden><span></span><button type="button" class="quiet small" data-clear-payer>${t('showAll')}</button></p>`;
+}
+
+// The tapped Who paid row, kept while the same trip stays open so a sync re-render doesn't drop it.
+let payerFilter = null; // { tripId, memberId }
 
 // A device trip's entries from before the shared ledger, read-only.
 function legacyView(trip) {
@@ -67,9 +97,10 @@ export function expensesView(trip) {
       const share = shareOf(item, self);
       const detail = tf('paidAmount', { name: nameOf(trip, item.payerId), amount: fmt(item.amount, item.currency) })
         + (share === null ? ' · ' + t('notIncluded') : ' · ' + tf('yourShare', { amount: fmt(share, item.currency) }));
-      const title = editable ? `<a href="${href('expense', { tripId: trip.id, expenseId: item.id })}">${e(item.description)}</a>` : e(item.description);
+      const tag = item.currency !== trip.currency ? ` <span class="currency-tag">${e(item.currency)}</span>` : '';
+      const title = (editable ? `<a href="${href('expense', { tripId: trip.id, expenseId: item.id })}">${e(item.description)}</a>` : e(item.description)) + tag;
       // The row shows what the expense cost; the line under the name already says who paid and your share.
-      return row(face(trip, item.payerId), title, e(detail), e(fmt(item.amount, item.currency)), ' total');
+      return row(face(trip, item.payerId), title, e(detail), e(fmt(item.amount, item.currency)), ' total', item.payerId);
     }
     const detail = tf('paidTo', { from: nameOf(trip, item.fromId), to: nameOf(trip, item.toId), amount: fmt(item.amount, item.currency) });
     const label = item.reverses ? t('reversal') : item.reversed ? t('reversed') : t('settled');
@@ -77,24 +108,30 @@ export function expensesView(trip) {
       ? ` <button type="button" class="quiet ledger-edit" data-action="reverse-payment" data-id="${e(item.id)}">${t('reverse')}</button>` : '';
     return row(face(trip, item.fromId), t(item.reverses ? 'paymentReversal' : 'payment'), e(detail) + undo, e(label));
   }).join('');
+  if (payerFilter?.tripId !== trip.id || !(trip.expenses ?? []).some(item => item.payerId === payerFilter.memberId)) payerFilter = null;
   return {
-    html: head(trip) + (broken ? `<p class="error" role="alert">${t('ledgerBroken')}</p>` : '') + summary(trip, groups) + switcher(trip, 'expenses')
-      + (list ? `<ul class="list ledger-list">${list}</ul>` : `<p class="empty">${t('noSharedExpenses')}</p>`)
-  };
-}
-
-export function balancesView(trip) {
-  if (!trip.shared) return legacyView(trip);
-  const { groups, broken } = groupsOf(trip);
-  const sections = groups.map(({ currency, net, total, people }) => `<h2 class="section-title">${e(tf('groupSpent', { currency, amount: fmt(total, currency) }))}</h2>
-    <ul class="list ledger-list">${people.map(memberId => {
-      const value = net.get(memberId);
-      const gone = member(trip, memberId)?.state === 'removed' ? ` · ${t('leftTrip')}` : '';
-      return row(face(trip, memberId), e(nameOf(trip, memberId)), e(t(value > 0 ? 'getsBack' : value < 0 ? 'owes' : 'settled')) + gone, e(fmt(value, currency)), tone(value));
-    }).join('')}</ul>`).join('');
-  return {
-    html: head(trip) + (broken ? `<p class="error" role="alert">${t('ledgerBroken')}</p>` : '') + summary(trip, groups) + switcher(trip, 'balances')
-      + (sections || `<p class="empty">${t('noSharedExpenses')}</p>`)
+    html: head(trip) + (broken ? `<p class="error" role="alert">${t('ledgerBroken')}</p>` : '') + summary(trip, groups)
+      + whoPaid(trip, payerFilter?.memberId)
+      + (list ? `<ul class="list ledger-list">${list}</ul>` : `<p class="empty">${t('noSharedExpenses')}</p>`),
+    mount(root) {
+      const note = root.querySelector('[data-payer-filter]');
+      if (!note) return;
+      // Filtering hides rows in place; payments between travelers aren't anyone's spending, so they hide too.
+      const apply = () => {
+        const chosen = payerFilter?.memberId;
+        root.querySelectorAll('[data-filter-payer]').forEach(control => control.setAttribute('aria-pressed', String(control.dataset.filterPayer === chosen)));
+        root.querySelectorAll('.ledger-list > li').forEach(item => { item.hidden = Boolean(chosen) && item.dataset.payer !== chosen; });
+        note.hidden = !chosen;
+        if (chosen) note.querySelector('span').textContent = chosen === self ? t('showingYours') : tf('showingTheirs', { name: nameOf(trip, chosen) });
+      };
+      root.querySelectorAll('[data-filter-payer]').forEach(control => control.addEventListener('click', () => {
+        const memberId = control.dataset.filterPayer;
+        payerFilter = payerFilter?.memberId === memberId ? null : { tripId: trip.id, memberId };
+        apply();
+      }));
+      note.querySelector('[data-clear-payer]').addEventListener('click', () => { payerFilter = null; apply(); });
+      apply();
+    }
   };
 }
 

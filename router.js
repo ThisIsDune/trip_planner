@@ -24,7 +24,7 @@ const routes = [
   ['/trips/:tripId/expenses', 'expenses'],
   ['/trips/:tripId/expenses/new', 'expenses', 'expense'],
   ['/trips/:tripId/expenses/:expenseId', 'expenses', 'expense'],
-  ['/trips/:tripId/balances', 'balances'],
+  ['/trips/:tripId/balances', 'expenses'], // the Balances tab was removed; old links open Expenses
   ['/trips/:tripId/settle', 'settle']
 ].map(([pattern, name, sheet = '']) => ({ parts: pattern.split('/').filter(Boolean), name, sheet }));
 
@@ -78,7 +78,6 @@ export function href(name, params = {}, query = {}) {
     scheduleIdea: `/trips/${tripId}/ideas/${segment(params.ideaId ?? '')}/schedule`,
     expenses: `/trips/${tripId}/expenses`,
     expense: `/trips/${tripId}/expenses/${params.expenseId ? segment(params.expenseId) : 'new'}`,
-    balances: `/trips/${tripId}/balances`,
     settle: `/trips/${tripId}/settle`
   }[name];
   if (path === undefined) throw new RangeError('Unknown route ' + name);

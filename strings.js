@@ -1,5 +1,5 @@
 export const labels = {
-  yourBalances: ['Your balances','你的余额'], settleUp: ['Settle up','结清'], balances: ['Balances','余额'],
+  yourBalances: ['Your balances','你的余额'], settleUp: ['Settle up','结清'],
   youreOwed: ['You’re owed','别人欠你'], youOwe: ['You owe','你欠别人'], settled: ['Settled','已结清'],
   noSharedExpenses: ['No expenses yet. Add what someone paid for the group.','还没有开支。添加某人为大家支付的费用。'],
   paidAmount: ['{name} paid {amount}','{name} 支付了 {amount}'], notIncluded: ['Not included','未包含你'],
@@ -9,7 +9,10 @@ export const labels = {
   reversal: ['Reversal','撤销记录'], reversed: ['Reversed','已撤销'], reverse: ['Reverse','撤销'],
   ledgerBroken: ['These balances don’t add up. Refresh the trip, and tell the trip owner if this stays.','余额无法对上。请刷新旅行；若仍如此，请告知旅行所有者。'],
   groupSpent: ['{currency} · Group spent {amount}','{currency} · 团体共花费 {amount}'],
-  leftTrip: ['Left the trip','已离开旅行'], getsBack: ['Gets back','应收回'], owes: ['Owes','应付'],
+  leftTrip: ['Left the trip','已离开旅行'],
+  whoPaid: ['Who paid','谁付的款'], whoPaidHelp: ['Tap a traveler to see what they paid','点一位旅伴，查看其支付的开支'],
+  showingYours: ['Showing what you paid','正在显示你支付的开支'], showingTheirs: ['Showing what {name} paid','正在显示 {name} 支付的开支'],
+  showAll: ['Show all','显示全部'], roughRates: ['Bar lengths use rough exchange rates from {date}.','条形长度按 {date} 的大致汇率计算。'],
   everyoneSettled: ['Everyone is settled.','大家都已结清。'], viewExpenses: ['View expenses','查看开支'],
   recordPayment: ['Record payment','记录付款'], confirmPayment: ['Confirm payment','确认付款'],
   confirmPaymentText: ['Confirm that {from} paid {amount} to {to}. No money will be sent.','确认 {from} 已向 {to} 支付 {amount}。应用不会发送任何款项。'],

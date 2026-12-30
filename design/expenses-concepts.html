@@ -1,0 +1,499 @@
+<title>Ten Expenses tabs</title>
+<meta name="claude:search" content="Ten phone mockups of a redesigned Expenses tab for a group trip planner. Each keeps the Your balances card, drops the Balances tab, and adds a spending tracker such as swimlanes per traveler, budgets, categories, heatmaps or a cumulative chart. Ends with a feature matrix and a recommendation. Similar to Splitwise or Tricount design explorations.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap">
+<style>
+/* Layout: a design-review board. Intro, then a grid of concept cards (notes over a phone mock), then a feature matrix. */
+:root {
+  --bg: #f4f5ef;
+  --surface: #ffffff;
+  --text: #182e25;
+  --soft: #53665c;
+  --line: #d8ded4;
+  --accent: #19533a;
+  --chip: #e5ede2;
+  --display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* The phone mocks are literal app screens, so they keep the app's own light palette in both themes. */
+  --paper: #f9f9f3; --ink: #182e25; --evergreen: #19533a; --deep: #143e30; --lime: #d7f47c;
+  --mist: #e5ede2; --muted: #53665c; --divider: #d8ded4; --rust: #9a4a1f; --danger: #9b2b29;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f1814; --surface: #16221d; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; --accent: #b9dd6a; --chip: #21312a;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1814; --surface: #16221d; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; --accent: #b9dd6a; --chip: #21312a;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--text); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+}
+.wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.intro { display: grid; gap: 14px; max-width: 70ch; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); font-weight: 600; }
+.intro h1 { font-family: var(--display); font-weight: 500; font-size: clamp(34px, 6vw, 52px); line-height: 1.05; letter-spacing: -.015em; }
+.intro p { color: var(--soft); font-size: 16px; }
+.changes { display: flex; flex-wrap: wrap; gap: 8px; }
+.changes span { background: var(--chip); border-radius: 20px; padding: 5px 12px; font-size: 13px; font-weight: 500; }
+
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 372px), 1fr)); gap: 40px 28px; align-items: start; }
+.concept { display: grid; gap: 16px; }
+.concept.pick { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 32px; }
+@media (min-width: 820px) { .concept.pick { grid-template-columns: minmax(0, 1fr) minmax(0, 372px); gap: 40px; align-items: start; } }
+.concept.pick .notes h2 { font-size: 32px; }
+.pickmark { justify-self: start; background: var(--accent); color: var(--bg); border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+.notes { display: grid; gap: 8px; }
+.notes .num { font-size: 12px; font-weight: 600; color: var(--soft); letter-spacing: .06em; text-transform: uppercase; }
+.notes h2 { font-family: var(--display); font-weight: 500; font-size: 26px; line-height: 1.1; }
+.notes p { color: var(--soft); font-size: 14px; max-width: 60ch; }
+.notes dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 4px 0 0; font-size: 13px; }
+.notes dt { font-weight: 600; color: var(--text); }
+.notes dd { margin: 0; color: var(--soft); }
+
+/* ---------- Phone mock: app tokens, fixed light ---------- */
+.phone {
+  width: 100%; max-width: 372px; background: var(--paper); color: var(--ink); border-radius: 34px;
+  border: 1px solid #c9d3c9; box-shadow: 0 1px 2px #0000000d, 0 18px 40px -24px #143e3055;
+  overflow: hidden; font: 14px/1.4 var(--body); font-variant-numeric: tabular-nums;
+}
+.ph-top { display: flex; justify-content: space-between; align-items: center; margin: 0 18px; min-height: 52px; border-bottom: 1px solid var(--divider); font-size: 13px; }
+.ph-top b { font-weight: 650; color: var(--evergreen); }
+.ph-top span { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.ph-top span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #2e9a63; }
+.ph-main { padding: 18px 18px 22px; display: grid; gap: 14px; }
+.m-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.m-head h3 { font-size: 27px; letter-spacing: -.02em; line-height: 1.1; }
+.pill { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 6px 14px; border-radius: 30px; background: var(--mist); color: var(--deep); font-weight: 650; font-size: 13px; white-space: nowrap; }
+.pill.primary { background: var(--evergreen); color: #fff; }
+.pill.lime { background: var(--lime); color: var(--deep); min-height: 30px; padding: 4px 12px; font-size: 12px; }
+.pill.ghost { background: transparent; border: 1px solid var(--divider); }
+.card { display: grid; gap: 6px; padding: 16px 18px; border-radius: 20px; background: var(--deep); color: #fff; }
+.card .ch { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.card .br { display: flex; justify-content: space-between; font-size: 15px; }
+.card .br b { color: var(--lime); }
+.card .sub { color: #c8d8cc; font-size: 12px; }
+.switch { display: flex; gap: 3px; padding: 3px; border-radius: 30px; background: var(--mist); }
+.switch span { flex: 1; text-align: center; min-height: 34px; display: grid; place-items: center; border-radius: 26px; font-weight: 600; font-size: 13px; color: var(--deep); }
+.switch span.on { background: #fff; box-shadow: 0 1px 3px #0002; }
+.lbl { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 650; }
+.row-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.big { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+.mut { color: var(--muted); font-size: 12px; }
+.av { flex: 0 0 auto; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; border: 2px solid #fff; }
+.av.s { width: 22px; height: 22px; font-size: 10px; border-width: 1.5px; }
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+.feed li + li { border-top: 1px solid var(--divider); }
+.feed .t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.feed .t strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.feed .t span { color: var(--muted); font-size: 12px; }
+.feed .a { font-weight: 700; white-space: nowrap; }
+.more { color: var(--evergreen); font-weight: 650; font-size: 13px; }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.chip { flex: 0 0 auto; padding: 5px 11px; border-radius: 20px; background: #fff; border: 1px solid var(--divider); font-size: 12px; font-weight: 600; color: var(--deep); white-space: nowrap; }
+.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 0; }
+.panel { background: #fff; border: 1px solid var(--divider); border-radius: 16px; padding: 14px; display: grid; gap: 10px; }
+svg text { font-family: var(--body); }
+
+/* V1 lanes */
+.lane { display: grid; gap: 4px; }
+.lane .lh { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.lane .lh strong { font-weight: 650; }
+.lane .lh em { font-style: normal; margin-left: auto; font-weight: 700; }
+/* V2 columns */
+.cols { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-inline: -18px; padding-inline: 18px; scrollbar-width: thin; }
+.col { flex: 0 0 136px; background: #fff; border: 1px solid var(--divider); border-radius: 16px; padding: 10px; display: grid; gap: 8px; align-content: start; }
+.col .top { display: grid; gap: 2px; border-top: 4px solid; padding-top: 8px; margin: -10px -10px 0; padding-inline: 10px; border-radius: 16px 16px 0 0; }
+.col .top b { font-size: 18px; }
+.rc { background: var(--paper); border-radius: 10px; padding: 7px 8px; display: grid; gap: 1px; font-size: 12px; }
+.rc strong { font-weight: 600; overflow-wrap: anywhere; }
+.rc span { display: flex; justify-content: space-between; color: var(--muted); }
+.rc span b { color: var(--ink); }
+/* V3 bars */
+.pv { display: grid; gap: 5px; }
+.bar { height: 10px; border-radius: 6px; background: var(--mist); overflow: hidden; display: flex; }
+.bar i { display: block; height: 100%; }
+.tag { font-size: 12px; font-weight: 600; }
+.tag.up { color: var(--evergreen); }
+.tag.down { color: var(--danger); }
+/* V8 heatmap */
+.heat { display: grid; grid-template-columns: 52px repeat(5, 1fr) 54px; gap: 3px; font-size: 11px; }
+.heat .c { aspect-ratio: 1 / .82; border-radius: 7px; display: grid; place-items: center; font-weight: 650; }
+.heat .h { color: var(--muted); text-align: center; font-weight: 600; align-self: end; }
+.heat .n { display: flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; }
+.heat .tot { display: grid; place-items: center end; font-weight: 700; font-size: 12px; }
+.heat .sel { outline: 2.5px solid var(--lime); outline-offset: 1px; box-shadow: 0 0 0 4px var(--deep); }
+/* V9 search */
+.search { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid #bdcfc5; border-radius: 12px; background: #fff; color: var(--muted); font-size: 14px; }
+.badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 8px; background: #f6e3d6; color: var(--rust); text-transform: uppercase; letter-spacing: .04em; }
+.clip { color: var(--muted); }
+/* V10 filter lanes */
+.who { display: grid; gap: 6px; }
+.who .w { display: grid; grid-template-columns: 30px 52px 1fr 76px; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 12px; font-size: 13px; }
+.who .w.on { background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }
+.who .w b { text-align: right; }
+.who .w.dim { opacity: .5; }
+.filterbar { display: flex; justify-content: space-between; align-items: center; background: var(--mist); border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+
+/* ---------- Matrix ---------- */
+.matrix { display: grid; gap: 16px; }
+.matrix h2, .rec h2 { font-family: var(--display); font-weight: 500; font-size: 30px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 14px; }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: center; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font-size: 12px; color: var(--soft); font-weight: 600; letter-spacing: .04em; }
+tbody tr:last-child td { border-bottom: 0; }
+td.y::before { content: "●"; color: var(--accent); }
+td.p::before { content: "○"; color: var(--soft); }
+td small { display: block; color: var(--soft); font-size: 12px; }
+.legend { color: var(--soft); font-size: 13px; }
+.rec { display: grid; gap: 14px; max-width: 72ch; }
+.rec p, .rec li { color: var(--soft); }
+.rec ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.rec strong { color: var(--text); }
+@media (prefers-reduced-motion: no-preference) { .phone { transition: transform .2s; } .phone:hover { transform: translateY(-2px); } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <span class="eyebrow">Trip planner · Expenses redesign</span>
+    <h1>Ten Expenses tabs</h1>
+    <p>Every version keeps the <strong>Your balances</strong> card as the one place to see what you owe or are owed, and drops the Balances tab. Where a second tab remains, it becomes <strong>Spending</strong>: a tracker of what each traveler has paid and used. All screens use the same sample trip, four travelers in Lisbon and Porto, so the numbers line up across versions.</p>
+    <div class="changes"><span>Balances tab removed</span><span>Spending tracker added</span><span>Sample data, not a real trip</span></div>
+  </header>
+
+  <section class="board" id="board"></section>
+
+  <section class="matrix">
+    <h2>What each version covers</h2>
+    <p class="legend">● built into the screen &nbsp; ○ partly, or one tap away. Features marked “new field” need data the ledger doesn’t store yet.</p>
+    <div class="tablewrap"><table id="matrix"></table></div>
+  </section>
+
+  <section class="rec">
+    <h2>Where I would start</h2>
+    <ol>
+      <li><strong>Ship version 10 first.</strong> It removes the tab entirely: the balances card, a compact “who paid” lane per traveler, and the feed. Tapping a lane filters the feed, so the tracker and the list are one screen. It needs no new data.</li>
+      <li><strong>Add date and category to expenses.</strong> The day grouping, heatmap, lanes over time and category views (versions 1, 4, 5, 6, 8) all depend on them. Default the date to today and let category be optional.</li>
+      <li><strong>Then pick one deeper Spending view.</strong> Version 1 (lanes over days) if you want the swimlane picture; version 3 (paid vs. used) if the question people ask is “am I carrying this trip?”; version 4 if your groups set budgets.</li>
+    </ol>
+    <p>One distinction to settle before building: “how much each person spent” can mean what they <strong>paid</strong> out of pocket, or what they <strong>used</strong> (their share of everything). The versions show paid by default and use for fairness views; the label should always say which.</p>
+  </section>
+</div>
+
+<script>
+// ---------- Sample trip (amounts in cents) ----------
+const P = [
+  { id: 'y', name: 'You', c: '#19533a' },
+  { id: 'm', name: 'Maya', c: '#b5602a' },
+  { id: 't', name: 'Theo', c: '#3a6ea5' },
+  { id: 'p', name: 'Priya', c: '#8a4f86' }
+];
+const DAYS = [
+  { d: 'Sat 14', city: 'Lisbon' }, { d: 'Sun 15', city: 'Lisbon' }, { d: 'Mon 16', city: 'Sintra' },
+  { d: 'Tue 17', city: 'Porto' }, { d: 'Wed 18', city: 'Porto' }
+];
+const CATS = { Stay: '#19533a', Food: '#b5602a', Transport: '#3a6ea5', Activities: '#8a4f86', Groceries: '#9a8a2a' };
+const ALL = ['y', 'm', 't', 'p'];
+const E = [
+  [0, 'Alfama apartment, 3 nights', 'Stay', 'y', 84000, ALL, 3],
+  [0, 'Airport taxi', 'Transport', 't', 3800],
+  [0, 'Time Out Market dinner', 'Food', 'm', 9600],
+  [1, 'Pastéis de Belém', 'Food', 'p', 1800],
+  [1, 'Tram 28 day passes', 'Transport', 't', 2560],
+  [1, 'Jerónimos Monastery', 'Activities', 'y', 4800],
+  [1, 'Pingo Doce groceries', 'Groceries', 'm', 4230],
+  [2, 'Sintra day tour', 'Activities', 'p', 18000],
+  [2, 'Lunch in Sintra', 'Food', 'y', 6400],
+  [2, 'Fado at Tasca do Chico', 'Activities', 'm', 7200, ['y', 'm', 'p']],
+  [3, 'Train Lisbon → Porto', 'Transport', 't', 11200],
+  [3, 'Porto guesthouse, 2 nights', 'Stay', 'p', 31000, ALL, 2],
+  [3, 'Francesinha dinner', 'Food', 't', 5800],
+  [4, 'Port tasting at Graham’s', 'Activities', 'y', 6000, ['y', 'm', 't']],
+  [4, 'Livraria Lello tickets', 'Activities', 'm', 4000],
+  [4, 'Uber to Ribeira', 'Transport', 'p', 1480]
+].map(([day, desc, cat, payer, amount, split = ALL, nights = 1], i) => {
+  const n = split.length, base = Math.floor(amount / n), extra = amount % n;
+  const shares = Object.fromEntries(ALL.filter(id => split.includes(id)).map((id, k) => [id, base + (k < extra ? 1 : 0)]));
+  return { i, day, desc, cat, payer, amount, shares, nights };
+});
+const SETTLE = [{ day: 3, from: 't', to: 'y', amount: 5000 }];
+const BUDGET = 240000, PER_DAY = 48000, PER_PERSON = 60000;
+
+const paid = Object.fromEntries(ALL.map(id => [id, 0]));
+const used = Object.fromEntries(ALL.map(id => [id, 0]));
+for (const x of E) { paid[x.payer] += x.amount; for (const [id, s] of Object.entries(x.shares)) used[id] += s; }
+const net = Object.fromEntries(ALL.map(id => [id, paid[id] - used[id]]));
+for (const s of SETTLE) { net[s.from] += s.amount; net[s.to] -= s.amount; }
+const TOTAL = E.reduce((a, x) => a + x.amount, 0);
+const paidOnDay = (id, d) => E.filter(x => x.payer === id && x.day === d).reduce((a, x) => a + x.amount, 0);
+const dayTotal = d => E.filter(x => x.day === d).reduce((a, x) => a + x.amount, 0);
+// Stays spread across the nights they cover, for the budget view.
+const spreadDay = d => E.reduce((a, x) => {
+  if (x.nights > 1) return a + (d >= x.day && d < x.day + x.nights ? x.amount / x.nights : 0);
+  return a + (x.day === d ? x.amount : 0);
+}, 0);
+const catTotal = c => E.filter(x => x.cat === c).reduce((a, x) => a + x.amount, 0);
+
+// ---------- Helpers ----------
+const money = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+const m = c => money.format(c / 100);
+const m0 = c => '€' + Math.round(c / 100).toLocaleString('en-IE');
+const who = id => P.find(p => p.id === id);
+const av = (id, s = '') => `<span class="av ${s}" style="background:${who(id).c}" aria-hidden="true">${who(id).name[0]}</span>`;
+const pct = (a, b) => Math.round(a / b * 100);
+
+const phone = inner => `<div class="phone"><div class="ph-top"><b>‹ Lisbon &amp; Porto</b><span>Synced</span></div><div class="ph-main">${inner}</div></div>`;
+const head = () => `<div class="m-head"><h3>Expenses</h3><span class="pill primary">+ Expense</span></div>`;
+function card() {
+  const v = net.y;
+  return `<div class="card"><div class="ch"><span>Your balances</span><span class="pill lime">Settle up →</span></div>
+    <div class="br"><span>${v >= 0 ? 'You’re owed' : 'You owe'}</span><b>${m(Math.abs(v))}</b></div>
+    <span class="sub">Maya and Theo owe you · Priya is nearly even</span></div>`;
+}
+const sw = (a, b, on) => `<div class="switch"><span class="${on === 0 ? 'on' : ''}">${a}</span><span class="${on === 1 ? 'on' : ''}">${b}</span></div>`;
+function feedRow(x, opts = {}) {
+  const yours = x.shares.y;
+  const detail = opts.detail ?? `${x.payer === 'y' ? 'You' : who(x.payer).name} paid · ${yours == null ? 'not included' : 'your share ' + m(yours)}`;
+  return `<li>${av(x.payer)}<div class="t"><strong>${x.desc}</strong><span>${detail}</span></div><span class="a">${opts.right ?? m(x.amount)}</span></li>`;
+}
+
+// ---------- Versions ----------
+const V = [];
+
+// 1 · Swimlanes over the trip's days
+V.push({
+  name: 'Lanes', idea: 'One swimlane per traveler across the trip’s days. Each bubble is something they paid, sized by amount. You see at a glance who covered the big bills and when.',
+  good: 'The swimlane picture you described; spotting the Airbnb-sized outliers.', watch: 'Needs an expense date. Bubbles overlap on busy days.',
+  html: () => {
+    const W = 300, H = 40, cw = W / 5;
+    const lanes = P.map(p => {
+      const dots = DAYS.map((_, d) => {
+        const items = E.filter(x => x.payer === p.id && x.day === d);
+        return items.map((x, k) => {
+          const r = Math.min(15, 4 + Math.sqrt(x.amount / 100) * 0.55);
+          const cx = cw * d + cw / 2 + (k - (items.length - 1) / 2) * 15;
+          return `<circle cx="${cx.toFixed(1)}" cy="${H / 2}" r="${r.toFixed(1)}" fill="${p.c}" fill-opacity=".85" stroke="#fff" stroke-width="1.5"><title>${x.desc} ${m(x.amount)}</title></circle>`;
+        }).join('');
+      }).join('');
+      const grid = [1, 2, 3, 4].map(k => `<line x1="${k * cw}" x2="${k * cw}" y1="4" y2="${H - 4}" stroke="#d8ded4"/>`).join('');
+      return `<div class="lane"><div class="lh">${av(p.id, 's')}<strong>${p.name}</strong><span class="mut">${E.filter(x => x.payer === p.id).length} paid</span><em>${m(paid[p.id])}</em></div>
+        <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${p.name}'s payments by day"><rect width="${W}" height="${H}" rx="10" fill="#eef2ea"/>${grid}${dots}</svg></div>`;
+    }).join('');
+    const axis = `<svg viewBox="0 0 300 14" width="100%" aria-hidden="true">${DAYS.map((d, k) => `<text x="${k * 60 + 30}" y="11" text-anchor="middle" font-size="10" fill="#53665c">${d.d}</text>`).join('')}</svg>`;
+    return head() + card() + sw('Expenses', 'Spending', 1)
+      + `<div class="row-h"><span class="lbl">Who paid, by day</span><span class="mut">Total ${m(TOTAL)}</span></div>${lanes}${axis}
+         <div class="chips"><span class="chip on">Paid</span><span class="chip">Used</span><span class="chip">All categories ▾</span></div>`;
+  }
+});
+
+// 2 · Columns per traveler
+V.push({
+  name: 'Columns', idea: 'Vertical swimlanes, like a board: one column per traveler holding the receipts they paid for. Swipe sideways to see everyone. The column header carries their total and how it compares to their share.',
+  good: 'Groups who think in “my receipts”. Works with today’s data model.', watch: 'Only two columns fit on a phone at once; long trips make tall columns.',
+  html: () => {
+    const cols = P.map(p => {
+      const items = E.filter(x => x.payer === p.id).sort((a, b) => b.amount - a.amount);
+      const diff = paid[p.id] - used[p.id];
+      return `<div class="col"><div class="top" style="border-color:${p.c}"><span class="lh" style="display:flex;gap:6px;align-items:center;font-weight:650">${av(p.id, 's')}${p.name}</span>
+        <b>${m0(paid[p.id])}</b><span class="tag ${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : '−'}${m0(Math.abs(diff))} vs share</span></div>
+        ${items.map(x => `<div class="rc"><strong>${x.desc}</strong><span>${DAYS[x.day].d}<b>${m0(x.amount)}</b></span></div>`).join('')}</div>`;
+    }).join('');
+    return head() + card() + sw('Expenses', 'Spending', 1)
+      + `<div class="row-h"><span class="lbl">Paid by each traveler</span><span class="mut">Swipe →</span></div><div class="cols">${cols}</div>`;
+  }
+});
+
+// 3 · Paid vs. used
+V.push({
+  name: 'Paid vs. used', idea: 'For each traveler, two bars: what they paid out of pocket and what they actually used. The gap says who is carrying the group and who is being carried, in plain words.',
+  good: 'Answering “am I fronting too much?” Works with today’s data model.', watch: 'Overlaps a little with the balance card; it explains the card rather than repeating it.',
+  html: () => {
+    const max = Math.max(...ALL.map(id => Math.max(paid[id], used[id])));
+    const rows = P.map(p => {
+      const d = paid[p.id] - used[p.id];
+      const txt = Math.abs(d) < 5000 ? 'About even' : d > 0 ? `Fronting ${m0(d)} for the group` : `Covered by others ${m0(-d)}`;
+      const cls = Math.abs(d) < 5000 ? '' : d > 0 ? 'up' : 'down';
+      return `<div class="pv"><div class="row-h"><span style="display:flex;gap:8px;align-items:center;font-weight:650">${av(p.id, 's')}${p.name}</span><span class="tag ${cls}">${txt}</span></div>
+        <div class="row-h mut"><span style="width:34px">Paid</span><div class="bar" style="flex:1"><i style="width:${pct(paid[p.id], max)}%;background:${p.c}"></i></div><span style="width:62px;text-align:right">${m0(paid[p.id])}</span></div>
+        <div class="row-h mut"><span style="width:34px">Used</span><div class="bar" style="flex:1"><i style="width:${pct(used[p.id], max)}%;background:repeating-linear-gradient(135deg,${p.c} 0 3px,${p.c}55 3px 6px)"></i></div><span style="width:62px;text-align:right">${m0(used[p.id])}</span></div></div>`;
+    }).join('');
+    return head() + card() + sw('Expenses', 'Spending', 1)
+      + `<div class="panel"><div class="row-h"><div><span class="lbl">Trip total</span><div class="big">${m(TOTAL)}</div></div><span class="mut" style="text-align:right">${m(TOTAL / 4)}<br>per person</span></div></div>${rows}`;
+  }
+});
+
+// 4 · Budget
+V.push({
+  name: 'Budget', idea: 'The trip gets a budget. Spending shows how much is left, a daily burn chart against the daily allowance, and each traveler’s use against their own cap. Stays are spread across the nights they cover so day one doesn’t look like a disaster.',
+  good: 'Groups that agree a budget up front. Early warning before the money runs out.', watch: 'Needs a budget setting, dates and nights per stay. Not useful for groups that never set one.',
+  html: () => {
+    const W = 300, H = 120, pb = 18, pt = 8, max = 70000, bw = 36, cw = W / 5;
+    const y = v => pt + (H - pt - pb) * (1 - v / max);
+    const bars = DAYS.map((d, k) => {
+      const v = spreadDay(k), over = v > PER_DAY;
+      return `<rect x="${k * cw + (cw - bw) / 2}" y="${y(v).toFixed(1)}" width="${bw}" height="${(H - pb - y(v)).toFixed(1)}" rx="5" fill="${over ? '#9a4a1f' : '#19533a'}"/>
+        <text x="${k * cw + cw / 2}" y="${(y(v) - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${over ? '#9a4a1f' : '#182e25'}">${m0(v)}</text>
+        <text x="${k * cw + cw / 2}" y="${H - 4}" text-anchor="middle" font-size="9.5" fill="#53665c">${d.d}</text>`;
+    }).join('');
+    const line = `<line x1="0" x2="${W}" y1="${y(PER_DAY)}" y2="${y(PER_DAY)}" stroke="#182e25" stroke-dasharray="4 3"/><text x="${W}" y="${y(PER_DAY) - 4}" text-anchor="end" font-size="9" fill="#53665c">€480/day</text>`;
+    const people = P.map(p => `<div class="row-h" style="align-items:center;font-size:13px">${av(p.id, 's')}<div class="bar" style="flex:1"><i style="width:${pct(used[p.id], PER_PERSON)}%;background:${p.c}"></i></div><span style="width:94px;text-align:right">${m0(used[p.id])} <span class="mut">/ €600</span></span></div>`).join('');
+    const left = BUDGET - TOTAL;
+    return head() + card() + sw('Expenses', 'Budget', 1)
+      + `<div class="panel"><div class="row-h"><span class="lbl">Trip budget</span><span class="pill ghost" style="min-height:26px;font-size:11px">Edit</span></div>
+          <div class="row-h"><span class="big">${m0(left)} left</span><span class="mut">${m0(TOTAL)} of ${m0(BUDGET)}</span></div>
+          <div class="bar" style="height:12px"><i style="width:${pct(TOTAL, BUDGET)}%;background:#19533a"></i></div></div>
+        <span class="lbl">Daily spend</span><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Daily spend against the daily allowance">${line}${bars}</svg>
+        <div class="filterbar" style="background:#f6e3d6;color:#9a4a1f">Mon 16 went €116 over the daily allowance</div>
+        <span class="lbl">Each traveler’s share</span>${people}`;
+  }
+});
+
+// 5 · Categories
+V.push({
+  name: 'Categories', idea: 'Spending broken down by what it was for. A single stacked bar for the whole trip, then a lane per category showing who paid into it. Tapping a category filters the expense list.',
+  good: 'Post-trip recaps and planning the next trip (“stays were 57% of it”).', watch: 'Needs a category on each expense; people skip optional fields, so suggest one from the description.',
+  html: () => {
+    const cats = Object.keys(CATS).sort((a, b) => catTotal(b) - catTotal(a));
+    const stack = cats.map(c => `<i style="width:${(catTotal(c) / TOTAL * 100).toFixed(2)}%;background:${CATS[c]}"></i>`).join('');
+    const lanes = cats.map(c => {
+      const t = catTotal(c);
+      const seg = P.map(p => { const v = E.filter(x => x.cat === c && x.payer === p.id).reduce((a, x) => a + x.amount, 0); return v ? `<i style="width:${(v / t * 100).toFixed(2)}%;background:${p.c}" title="${p.name} ${m(v)}"></i>` : ''; }).join('');
+      return `<div class="pv"><div class="row-h" style="font-size:13px"><span><span class="dot" style="background:${CATS[c]}"></span><b>${c}</b> <span class="mut">${pct(t, TOTAL)}%</span></span><b>${m(t)}</b></div><div class="bar" style="height:8px;gap:2px;background:transparent">${seg}</div></div>`;
+    }).join('');
+    return head() + card() + sw('Expenses', 'Spending', 1)
+      + `<div class="chips"><span class="chip on">By category</span><span class="chip">By traveler</span><span class="chip">By day</span></div>
+         <div class="panel"><div class="row-h"><span class="lbl">Where it went</span><b>${m(TOTAL)}</b></div><div class="bar" style="height:16px;border-radius:8px">${stack}</div></div>
+         ${lanes}<div class="mut" style="display:flex;gap:10px;flex-wrap:wrap">Paid by: ${P.map(p => `<span><span class="dot" style="background:${p.c}"></span>${p.name}</span>`).join('')}</div>`;
+  }
+});
+
+// 6 · Day journal
+V.push({
+  name: 'Day by day', idea: 'The expense list grouped by the itinerary’s days, with the city and the day’s total. Each day header carries a thin strip showing who paid that day. Past days collapse; today stays open.',
+  good: 'Tying money to the plan. Catching a day where nobody logged dinner.', watch: 'Needs an expense date. The strip is small; it hints rather than reports.',
+  html: () => {
+    const strip = d => { const t = dayTotal(d); return `<div class="bar" style="height:6px;gap:2px;background:transparent">${P.map(p => { const v = paidOnDay(p.id, d); return v ? `<i style="width:${(v / t * 100).toFixed(2)}%;background:${p.c}"></i>` : ''; }).join('')}</div>`; };
+    const open = 2;
+    const days = DAYS.map((d, k) => {
+      const hd = `<div class="row-h"><span><b>${d.d}</b> <span class="mut">· ${d.city}</span></span><span><b>${m(dayTotal(k))}</b> <span class="mut">${k === open ? '▾' : '▸'}</span></span></div>${strip(k)}`;
+      if (k !== open) return `<div style="display:grid;gap:6px;padding:10px 0;border-top:1px solid #d8ded4">${hd}</div>`;
+      return `<div style="display:grid;gap:6px;padding:10px 0;border-top:1px solid #d8ded4">${hd}<ul class="feed">${E.filter(x => x.day === k).map(x => feedRow(x)).join('')}</ul><span class="more">+ Add to Mon 16</span></div>`;
+    }).join('');
+    return head() + card() + `<div class="chips"><span class="chip on">All days</span><span class="chip">Everyone ▾</span><span class="chip">Category ▾</span></div><div>${days}</div>`;
+  }
+});
+
+// 7 · Running total race
+V.push({
+  name: 'Running totals', idea: 'A line per traveler showing what they have paid so far, day by day. Under it, a gentle “whose turn” suggestion: the person furthest behind their share is nudged to pick up the next bill.',
+  good: 'Groups who take turns paying instead of splitting every bill. Fewer transfers at the end.', watch: 'Needs dates. A nudge can feel pushy; keep it a suggestion and let people dismiss it.',
+  html: () => {
+    const W = 300, H = 160, pl = 30, pr = 74, pt = 10, pb = 20, max = 110000;
+    const x = k => pl + (W - pl - pr) * (k / 4), y = v => pt + (H - pt - pb) * (1 - v / max);
+    const grid = [0, 50000, 100000].map(v => `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="#d8ded4"/><text x="${pl - 4}" y="${y(v) + 3}" text-anchor="end" font-size="9" fill="#53665c">${m0(v)}</text>`).join('');
+    const ends = [];
+    const lines = P.map(p => {
+      let run = 0; const pts = DAYS.map((_, k) => { run += paidOnDay(p.id, k); return [x(k), y(run)]; });
+      ends.push({ p, y: pts[4][1], v: run });
+      return `<polyline points="${pts.map(q => q.map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${p.c}" stroke-width="2.25" stroke-linejoin="round"/><circle cx="${pts[4][0]}" cy="${pts[4][1]}" r="3.5" fill="${p.c}"/>`;
+    }).join('');
+    ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) ends[i].ly = Math.max(ends[i].y, (ends[i - 1].ly ?? ends[i - 1].y) + 12); ends[0].ly = ends[0].y;
+    const labels = ends.map(e => `<text x="${W - pr + 8}" y="${e.ly + 3.5}" font-size="10" font-weight="650" fill="${e.p.c}">${e.p.name} ${m0(e.v)}</text>`).join('');
+    const axis = DAYS.map((d, k) => `<text x="${x(k)}" y="${H - 5}" text-anchor="middle" font-size="9" fill="#53665c">${d.d}</text>`).join('');
+    const behind = ALL.reduce((a, b) => net[a] < net[b] ? a : b);
+    return head() + card() + sw('Expenses', 'Spending', 1)
+      + `<span class="lbl">Paid so far</span><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Running total paid by each traveler">${grid}${lines}${labels}${axis}</svg>
+         <div class="panel"><div class="row-h" style="align-items:center">${av(behind)}<div style="flex:1"><b>${who(behind).name}’s turn to pay?</b><div class="mut">${who(behind).name} is ${m0(-net[behind])} behind their share. Picking up the next dinner evens things out with fewer transfers later.</div></div></div>
+         <div style="display:flex;gap:6px"><span class="pill" style="min-height:30px">Remind ${who(behind).name}</span><span class="pill ghost" style="min-height:30px">Dismiss</span></div></div>`;
+  }
+});
+
+// 8 · Heatmap
+V.push({
+  name: 'Heatmap', idea: 'A traveler-by-day grid, each cell shaded by what that person paid that day, with totals on both edges. Tap a cell to see the expenses behind it. The densest summary of the ten.',
+  good: 'Long trips and big groups where lanes would get crowded.', watch: 'Needs dates. Exact numbers live in the list, the grid only shows weight.',
+  html: () => {
+    const max = Math.max(...ALL.flatMap(id => DAYS.map((_, d) => paidOnDay(id, d))));
+    const cell = (id, d) => {
+      const v = paidOnDay(id, d); const a = v ? 0.12 + 0.85 * Math.pow(v / max, 0.5) : 0;
+      const sel = id === 'p' && d === 2 ? ' sel' : '';
+      return `<div class="c${sel}" style="background:${v ? `rgba(25,83,58,${a.toFixed(2)})` : '#eef2ea'};color:${a > .5 ? '#fff' : '#182e25'}">${v ? m0(v) : '·'}</div>`;
+    };
+    const grid = `<div class="heat"><span></span>${DAYS.map(d => `<span class="h">${d.d.split(' ')[0]}<br>${d.d.split(' ')[1]}</span>`).join('')}<span class="h">Total</span>
+      ${P.map(p => `<span class="n">${av(p.id, 's')}${p.name}</span>${DAYS.map((_, d) => cell(p.id, d)).join('')}<span class="tot">${m0(paid[p.id])}</span>`).join('')}
+      <span class="n mut">Day</span>${DAYS.map((_, d) => `<span class="tot" style="place-items:center">${m0(dayTotal(d))}</span>`).join('')}<span class="tot">${m0(TOTAL)}</span></div>`;
+    return head() + card() + sw('Expenses', 'Spending', 1)
+      + `<span class="lbl">Paid, by traveler and day</span>${grid}
+         <div class="filterbar"><span>Priya · Mon 16</span><span class="more">Clear</span></div><ul class="feed">${E.filter(x => x.payer === 'p' && x.day === 2).map(x => feedRow(x)).join('')}</ul>`;
+  }
+});
+
+// 9 · Search, filters, receipts
+V.push({
+  name: 'Smart feed', idea: 'A single list that does the heavy lifting: search, filter chips, receipt photos, a flag for expenses missing a receipt, and amounts paid in another currency shown with the rate. A one-line spending strip replaces the second tab.',
+  good: 'Groups that reimburse through work or need receipts. Finding “that taxi on Sunday”.', watch: 'Needs receipts storage and an exchange-rate source; the ledger currently never converts.',
+  html: () => {
+    const strip = `<div class="pv"><div class="row-h"><span class="lbl">Paid so far</span><span class="mut">${m(TOTAL)}</span></div><div class="bar" style="height:10px;gap:2px;background:transparent">${P.map(p => `<i style="width:${(paid[p.id] / TOTAL * 100).toFixed(2)}%;background:${p.c}"></i>`).join('')}</div>
+      <div class="mut" style="display:flex;gap:10px;flex-wrap:wrap">${P.map(p => `<span><span class="dot" style="background:${p.c}"></span>${p.name} ${pct(paid[p.id], TOTAL)}%</span>`).join('')}</div></div>`;
+    const ex = E.filter(x => [7, 10, 12, 1].includes(x.i));
+    const rows = ex.map(x => {
+      const extra = x.i === 7 ? '<span>Paid US$196.00 · 1 USD = €0.918</span>' : '';
+      const flag = x.i === 12 || x.i === 1 ? ' <span class="badge">No receipt</span>' : ' <span class="clip" title="Receipt attached">📎</span>';
+      return `<li>${av(x.payer)}<div class="t"><strong>${x.desc}${flag}</strong><span><span class="dot" style="background:${CATS[x.cat]}"></span>${x.cat} · ${DAYS[x.day].d} · ${who(x.payer).name} paid</span>${extra}</div><span class="a">${m(x.amount)}</span></li>`;
+    }).join('');
+    return head() + card() + strip
+      + `<div class="search"><span aria-hidden="true">⌕</span>Search expenses</div>
+         <div class="chips"><span class="chip">Everyone ▾</span><span class="chip">Category ▾</span><span class="chip">Day ▾</span><span class="chip on">Needs receipt · 2</span></div>
+         <ul class="feed">${rows}</ul><div class="row-h"><span class="more">Show all 16</span><span class="more">Export CSV</span></div>`;
+  }
+});
+
+// 10 · One screen, lanes as filters
+V.push({
+  name: 'One screen', idea: 'No tabs at all. Under the balances card, a compact lane per traveler shows what they have paid. The lanes double as filters: tap Maya and the feed below shows only Maya’s expenses.',
+  good: 'The simplest change from today. Works with the current data model, no new fields.', watch: 'With eight or more travelers, the lanes push the feed below the fold; collapse to the top four.',
+  html: () => {
+    const max = Math.max(...Object.values(paid));
+    const lanes = P.map(p => `<div class="w ${p.id === 'm' ? 'on' : 'dim'}">${av(p.id)}<span style="font-weight:650">${p.name}</span><div class="bar"><i style="width:${pct(paid[p.id], max)}%;background:${p.c}"></i></div><b>${m0(paid[p.id])}</b></div>`).join('');
+    const list = E.filter(x => x.payer === 'm').map(x => feedRow(x)).join('');
+    return head() + card()
+      + `<div class="row-h"><span class="lbl">Who paid</span><span class="mut">${m(TOTAL)} total</span></div><div class="who">${lanes}</div>
+         <div class="filterbar"><span>Maya’s 4 expenses · ${m(paid.m)}</span><span class="more">Show all</span></div><ul class="feed">${list}</ul>`;
+  }
+});
+
+document.getElementById('board').innerHTML = V.map((v, k) => `<article class="concept${k === 9 ? ' pick' : ''}">
+  <div class="notes"><span class="num">Version ${k + 1}</span>${k === 9 ? '<span class="pickmark">Recommended starting point</span>' : ''}<h2>${v.name}</h2><p>${v.idea}</p>
+  <dl><dt>Good for</dt><dd>${v.good}</dd><dt>Watch for</dt><dd>${v.watch}</dd></dl></div>${phone(v.html())}</article>`).join('');
+
+// ---------- Feature matrix ----------
+const F = [
+  ['Your balances card + Settle up', 'yyyyyyyyyy'],
+  ['Per-traveler spending tracker', 'yyyyp.yyyy'],
+  ['Swimlanes / lanes per traveler', 'yy.ppp.ypy'],
+  ['Paid vs. used (fair share)', 'pyy.......'],
+  ['Spending over the trip’s days', 'y..y.yyy..', 'new field: date'],
+  ['Categories', 'p..py.p.y.', 'new field: category'],
+  ['Trip budget and alerts', '...y......', 'new setting: budget'],
+  ['Search and filters', 'p...ypp.yy'],
+  ['Receipt photos, missing-receipt flag', '........y.', 'new field: receipt'],
+  ['Other currencies with conversion', '........y.', 'needs exchange rates'],
+  ['“Whose turn to pay” nudge', '......y...'],
+  ['Export CSV', '........yp'],
+  ['Works with today’s data', '.yy......y']
+];
+document.getElementById('matrix').innerHTML = `<thead><tr><th>Feature</th>${V.map((v, k) => `<th>${k + 1}<br>${v.name}</th>`).join('')}</tr></thead><tbody>`
+  + F.map(([f, marks, note]) => `<tr><td>${f}${note ? `<small>${note}</small>` : ''}</td>${[...marks].map(c => `<td class="${c === 'y' ? 'y' : c === 'p' ? 'p' : ''}"></td>`).join('')}</tr>`).join('') + '</tbody>';
+</script>

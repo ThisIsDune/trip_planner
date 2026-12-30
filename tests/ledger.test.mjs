@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { balances, equalShares, formatMoney, impact, sharesFor, suggestTransfers } from '../ledger.js';
+import { balances, equalShares, formatMoney, impact, paidBy, sharesFor, suggestTransfers } from '../ledger.js';
 
 const members = [{ id: 'you', state: 'active' }, { id: 'maya', state: 'active' }, { id: 'leo', state: 'active' }];
 const even = (id, payerId, currency, amount, ids = ['you', 'maya', 'leo']) =>
@@ -79,4 +79,13 @@ test('the expense form checks participants and exact shares', () => {
   assert.deepEqual(sharesFor({ amount: 100, split: 'exact', participants: ['you', 'maya'], exact: { you: 60, maya: 30 } }, members), { error: 'sharesMustAdd' });
   assert.deepEqual(sharesFor({ amount: 90, split: 'exact', participants: ['maya', 'you'], exact: { you: 60, maya: 30 } }, members).shares,
     [{ memberId: 'you', share: 60 }, { memberId: 'maya', share: 30 }]);
+});
+
+test('paid by: per member and currency, trip currency first, payments ignored', () => {
+  const trip = { members, settlements: [{ id: 's', fromId: 'leo', toId: 'you', currency: 'EUR', amount: 500 }], expenses: [
+    even('a', 'maya', 'USD', 3600), even('b', 'you', 'GBP', 3000), even('c', 'you', 'EUR', 9000), even('d', 'you', 'EUR', 1000), even('e', 'you', 'AUD', 200)] };
+  assert.deepEqual(paidBy(trip, 'EUR'), [
+    { memberId: 'you', amounts: [{ currency: 'EUR', amount: 10000 }, { currency: 'AUD', amount: 200 }, { currency: 'GBP', amount: 3000 }] },
+    { memberId: 'maya', amounts: [{ currency: 'USD', amount: 3600 }] }]);
+  assert.deepEqual(paidBy({ members, expenses: [] }, 'EUR'), []);
 });

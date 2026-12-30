@@ -28,10 +28,9 @@ const screens = {
   ticket: [bookingsScreen.ticketView, bookingsScreen.actions],
   ideas: [ideasScreen.ideasView, ideasScreen.actions, ideasScreen.sheet],
   expenses: [expensesScreen.expensesView, expensesScreen.actions, expensesScreen.sheet],
-  balances: [expensesScreen.balancesView, expensesScreen.actions],
   settle: [expensesScreen.settleView, expensesScreen.actions]
 };
-const tabOf = { itinerary: 'itinerary', map: 'itinerary', bookings: 'bookings', ticket: 'bookings', ideas: 'ideas', expenses: 'expenses', balances: 'expenses', settle: 'expenses' };
+const tabOf = { itinerary: 'itinerary', map: 'itinerary', bookings: 'bookings', ticket: 'bookings', ideas: 'ideas', expenses: 'expenses', settle: 'expenses' };
 const tabLabel = { itinerary: 'itinerary', bookings: 'bookings', ideas: 'ideaHub', expenses: 'expenses' };
 
 let unmount;

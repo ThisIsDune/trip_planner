@@ -71,6 +71,23 @@ export function balances(trip) {
   });
 }
 
+// What each member paid for the group, per currency (expenses only; payments between members don't count).
+// Members in snapshot order, only those who paid something; each member's currencies list `first` (the trip
+// currency) ahead of the rest, which are alphabetical.
+export function paidBy(trip, first) {
+  const paid = new Map();
+  for (const expense of trip.expenses ?? []) {
+    if (!paid.has(expense.payerId)) paid.set(expense.payerId, new Map());
+    const amounts = paid.get(expense.payerId);
+    amounts.set(expense.currency, check((amounts.get(expense.currency) ?? 0) + expense.amount));
+  }
+  const rank = currency => currency === first ? '' : currency;
+  return trip.members.filter(member => paid.has(member.id)).map(member => ({
+    memberId: member.id,
+    amounts: [...paid.get(member.id)].sort(([a], [b]) => rank(a).localeCompare(rank(b))).map(([currency, amount]) => ({ currency, amount }))
+  }));
+}
+
 // What one expense means for the viewing member: +x owed to them, −x they owe, or 0 (Even).
 export function impact(expense, memberId) {
   const share = expense.shares.find(item => item.memberId === memberId)?.share ?? 0;

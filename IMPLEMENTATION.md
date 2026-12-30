@@ -265,7 +265,7 @@ Use path routes with the History API, which replaces today's hash routes. Old `#
 | `/trips/:tripId/ideas?city=&day=YYYY-MM-DD\|any` | Idea Hub |
 | `/trips/:tripId/ideas/new`, `/ideas/:ideaId/schedule` | Save an idea, choose a day |
 | `/trips/:tripId/expenses` (`/new`, `/:expenseId`) | Expenses, add or edit expense |
-| `/trips/:tripId/balances`, `/trips/:tripId/settle` | Balances, settle up |
+| `/trips/:tripId/settle` | Settle up (`/trips/:tripId/balances`, from before the Balances tab was removed, opens Expenses) |
 | `/join` | Invitation redemption |
 
 - Routes use stable trip and record IDs. Sheets are routes, so browser back and Escape close them.
@@ -357,8 +357,9 @@ The workspace header holds **‹ My trips** and the offline status. On phone wid
 
 **Expenses** (match the live screens)
 - Dark **Your balances** card with one row per currency ("You're owed", "You owe", "Settled") and a lime **Settle up →**.
-- **Expenses / Balances** switcher. Ledger rows show the payer avatar, title, "{payer} paid {amount} · Your share {share}", and an impact of **+x**, **−x**, **Even**, or **Settled**.
-- **Balances** groups by currency under the heading "{CCY} · Group spent {total}". Each traveler row reads **Gets back**, **Owes**, or **Settled**.
+- One screen, no tabs. Under the card, **Who paid** has one row per traveler who paid something: avatar, name, what they paid in each currency (trip currency first, "840 EUR · 38 GBP"), and a bar with one shade per currency. Bar lengths use the static exchange rates in `rates.js` only so currencies can share a bar; a legend with "Bar lengths use rough exchange rates from {date}." shows when the trip has more than one currency. Tapping a row filters the list to that traveler's expenses (payments hide), with "Showing what {name} paid" and **Show all**; tapping it again clears the filter.
+- Expense rows show the payer avatar, title, a currency tag when it isn't the trip currency, "{payer} paid {amount} · Your share {share}" (or "Not included"), and the expense total on the right in plain text. Payment rows show "{from} paid {to} {amount}" and **Settled**, **Reversed**, or **Reversal**; editors get **Reverse** on a payment that hasn't been reversed.
+- On the dark card, **You owe** uses a light red and **You're owed** stays lime.
 - **Add expense**: description, currency (every `Intl` currency, trip default preselected), amount, paid by, split (**Equally** / **Exact amounts**). Participant checkboxes show the computed share or "Excluded". Inline status shows "Select at least one traveler." or "Shares must add up to {amount}."
 - **Settle up**: explanatory text, suggested transfer rows "{from} → {to} {amount} ›", and a confirm dialog: "Confirm that {from} paid {amount} to {to}. No money will be sent." The settled state shows "Everyone is settled.", group spend, and **View expenses →**.
 - Amounts are formatted as a localized number followed by the ISO code (`36 USD`). Color is always paired with text.
@@ -810,7 +811,7 @@ flowchart LR
 | **Tasks** | `Expense`, `ExpenseShare`, and `Settlement` schema with checks. `ledger.js` (balances, equal split, suggested transfers), ported from and tested against the preview's logic. Expenses, Add/Edit expense, Balances, Settle up with the confirm dialog, and the `record_settlement` RPC with request IDs. Payment reversal. Remove the budget views, `totals`, `bookingShare`, and booking cost and share fields from the UI. |
 | **Deliverables** | `ledger.js` with tests for remainder, exact, payer excluded, removed member, JPY, a three-decimal currency, and zero-sum |
 | **Exit** | The *Ledger* checks in section 10 pass. A replayed settlement records once. No budget controls remain. |
-| **Status (2026-12-30)** | In progress: migration `20270101120000_ledger.sql` (`expense`, `expense_share` and `settlement` tables with amount and share checks, read-only RLS for members, and the `save_expense`, `delete_expense`, `record_settlement` and `reverse_settlement` RPCs; expenses and settlements in the snapshot), `supabase/tests/database/phase5_ledger.test.sql` (41 checks), `ledger.js` with 8 tests, and the Expenses, Balances, Settle up and expense form screens (`screens/expenses.js`). The budget views, `totals`, `bookingShare` and the booking cost and share fields are removed. Migration applied to the pilot (2026-12-30), and all 165 policy checks pass (`sh scripts/test-db.sh`). Scope note: device trips have no travelers, so they get no ledger; their Expenses tab shows earlier entries read-only until the Phase 7 move. Existing cost and share values on device bookings are kept in the data but no longer shown. |
+| **Status (2026-12-30)** | In progress: migration `20270101120000_ledger.sql` (`expense`, `expense_share` and `settlement` tables with amount and share checks, read-only RLS for members, and the `save_expense`, `delete_expense`, `record_settlement` and `reverse_settlement` RPCs; expenses and settlements in the snapshot), `supabase/tests/database/phase5_ledger.test.sql` (41 checks), `ledger.js` with 8 tests, and the Expenses, Balances, Settle up and expense form screens (`screens/expenses.js`). The budget views, `totals`, `bookingShare` and the booking cost and share fields are removed. Migration applied to the pilot (2026-12-30), and all 165 policy checks pass (`sh scripts/test-db.sh`). Scope note: device trips have no travelers, so they get no ledger; their Expenses tab shows earlier entries read-only until the Phase 7 move. Existing cost and share values on device bookings are kept in the data but no longer shown. Expense rows show the total rather than a +/− impact, and owed amounts are red; `design/Phone.html` is updated to match. |
 
 ### 9.8 Phase 6: Reminders and booking outcomes
 
