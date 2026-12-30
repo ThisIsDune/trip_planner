@@ -2,8 +2,11 @@ import { minorUnits } from './model.js';
 
 const monthNames = 'January February March April May June July August September October November December'.split(' ');
 
-function field(text, names) {
-  const pattern = new RegExp('^[ \\t]*(?:' + names + ')(?:[ \\t]*[:：][ \\t]*|[ \\t]+|(?:[ \\t]*\\n)+[ \\t]*)([^\\s][^\\n]*)', 'im');
+// A label, then its value after a colon, a gap or a line break. With `strict`, a single space is not enough, so a
+// common word that starts a sentence ("hotel directly with…") is not read as a label.
+function field(text, names, { strict = false } = {}) {
+  const gap = strict ? '\\t[ \\t]*| {2,}' : '[ \\t]+';
+  const pattern = new RegExp('^[ \\t]*(?:' + names + ')(?:[ \\t]*[:：][ \\t]*|' + gap + '|(?:[ \\t]*\\n)+[ \\t]*)([^\\s][^\\n]*)', 'im');
   return text.match(pattern)?.[1].trim() ?? '';
 }
 
@@ -103,7 +106,8 @@ function read(text, currency) {
   const bookingHeaders = [...header.matchAll(/\bBooking\.com[ \t]+Confirmation[ \t]*[:：][ \t]*([a-z0-9-]+)/gi)];
   const reference = (bookingHeaders.at(-1)?.[1] || field(details, referenceLabels) || field(header, referenceLabels))
     .match(/^[A-Z0-9][A-Z0-9-]{3,39}(?![A-Z0-9-])/i)?.[0] ?? '';
-  const title = rental ? 'Car Rental' : field(details, 'hotel name|property name|accommodation name|attraction name|hotel|property|venue|museum|event|experience|activity|tour|product|ticket type|酒店名称|住宿名称|景点名称')
+  const title = rental ? 'Car Rental' : (field(details, 'hotel name|property name|accommodation name|attraction name|ticket type|酒店名称|住宿名称|景点名称')
+    || field(details, 'hotel|property|venue|museum|event|experience|activity|tour|product', { strict: true }))
     || normalized.match(/\byour (?:booking|reservation) (?:is confirmed )?at[ \t]+([^\n]+)/i)?.[1].trim()
     || subject
     || normalized.split('\n').map(line => line.trim()).find(line => line && !/^(?:from|to|date|sent)\s*[:：]/i.test(line)) || '';

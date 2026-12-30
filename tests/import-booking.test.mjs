@@ -103,3 +103,18 @@ test('a slash date is read only when the order is clear', () => {
   assert.equal(readConfirmation('Booking code: ABCD1\nDate: 05/06/2027', 'EUR').date, '');
   assert.equal(readConfirmation('Booking code: ABCD1\nDate: 05/06/2027', 'EUR', { start: '2027-06-01', end: '2027-06-10' }).date, '2027-06-05');
 });
+
+test('does not take a sentence that starts with "hotel" as the hotel name', () => {
+  const email = `Subject: Your stay at Hotel Aurora
+Check-in: January 23, 2027
+Check-out: January 29, 2027
+If you need to change your booking, please contact the
+hotel directly with the contact details provided in your confirmation.`;
+  assert.equal(readConfirmation(email, 'EUR').title, 'Your stay at Hotel Aurora');
+});
+
+test('still reads a bare label laid out as a table or with a colon', () => {
+  assert.equal(readConfirmation('Hotel\tHotel Aurora\nCheck-in: January 23, 2027', 'EUR').title, 'Hotel Aurora');
+  assert.equal(readConfirmation('Hotel: Hotel Aurora\nCheck-in: January 23, 2027', 'EUR').title, 'Hotel Aurora');
+  assert.equal(readConfirmation('Hotel\nHotel Aurora\nCheck-in: January 23, 2027', 'EUR').title, 'Hotel Aurora');
+});
