@@ -6,7 +6,7 @@ import { state, t, tf, e, dateText, avatar, announce, money, sheetHead, closeShe
 import { account } from '../sync.js';
 import { canEditContent } from '../sharing.js';
 import { minorUnits, currencyDigits, id } from '../model.js';
-import { balances, entries, formatMoney, impact, shareOf, sharesFor, equalShares } from '../ledger.js';
+import { balances, entries, formatMoney, shareOf, sharesFor, equalShares } from '../ledger.js';
 import { deleteExpense, recordSettlement, reverseSettlement, saveExpense } from '../plan.js';
 import { saving } from './stop.js';
 
@@ -42,8 +42,8 @@ const head = trip => `<div class="page-head"><h1>${t('expenses')}</h1>
 
 // Money owed reads red; money coming back keeps the green amount colour.
 const tone = value => value < 0 ? ' owe' : '';
-const row = (left, title, detail, right, value = 0) =>
-  `<li>${left}<div><strong>${title}</strong><span class="muted">${detail}</span></div><span class="amount${tone(value)}">${right}</span></li>`;
+const row = (left, title, detail, right, kind = '') =>
+  `<li>${left}<div><strong>${title}</strong><span class="muted">${detail}</span></div><span class="amount${kind}">${right}</span></li>`;
 
 // A device trip's entries from before the shared ledger, read-only.
 function legacyView(trip) {
@@ -65,12 +65,11 @@ export function expensesView(trip) {
   const list = entries(trip).map(({ kind, item }) => {
     if (kind === 'expense') {
       const share = shareOf(item, self);
-      const effect = impact(item, self);
       const detail = tf('paidAmount', { name: nameOf(trip, item.payerId), amount: fmt(item.amount, item.currency) })
         + (share === null ? ' · ' + t('notIncluded') : ' · ' + tf('yourShare', { amount: fmt(share, item.currency) }));
-      const right = effect === 0 ? t('even') : (effect > 0 ? '+' : '−') + fmt(effect, item.currency);
       const title = editable ? `<a href="${href('expense', { tripId: trip.id, expenseId: item.id })}">${e(item.description)}</a>` : e(item.description);
-      return row(face(trip, item.payerId), title, e(detail), e(right), effect);
+      // The row shows what the expense cost; the line under the name already says who paid and your share.
+      return row(face(trip, item.payerId), title, e(detail), e(fmt(item.amount, item.currency)), ' total');
     }
     const detail = tf('paidTo', { from: nameOf(trip, item.fromId), to: nameOf(trip, item.toId), amount: fmt(item.amount, item.currency) });
     const label = item.reverses ? t('reversal') : item.reversed ? t('reversed') : t('settled');
@@ -91,7 +90,7 @@ export function balancesView(trip) {
     <ul class="list ledger-list">${people.map(memberId => {
       const value = net.get(memberId);
       const gone = member(trip, memberId)?.state === 'removed' ? ` · ${t('leftTrip')}` : '';
-      return row(face(trip, memberId), e(nameOf(trip, memberId)), e(t(value > 0 ? 'getsBack' : value < 0 ? 'owes' : 'settled')) + gone, e(fmt(value, currency)), value);
+      return row(face(trip, memberId), e(nameOf(trip, memberId)), e(t(value > 0 ? 'getsBack' : value < 0 ? 'owes' : 'settled')) + gone, e(fmt(value, currency)), tone(value));
     }).join('')}</ul>`).join('');
   return {
     html: head(trip) + (broken ? `<p class="error" role="alert">${t('ledgerBroken')}</p>` : '') + summary(trip, groups) + switcher(trip, 'balances')
