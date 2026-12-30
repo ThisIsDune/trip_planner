@@ -286,3 +286,24 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 .file-pick input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .file-pick:focus-within { outline: 2px solid var(--evergreen); outline-offset: 2px; }
 .explainer-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--mist, #eef2ee); font-size: 14px; }
+
+/* Shared ledger (Phase 5): Expenses, Balances, Settle up, the expense form */
+.summary-card.ledger { gap: 8px; }
+.balance-row { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; }
+.balance-row b { color: var(--lime); font-variant-numeric: tabular-nums; }
+.switch { display: flex; gap: 4px; padding: 4px; border-radius: 32px; background: var(--mist); margin: 16px 0 8px; }
+.switch a { flex: 1; text-align: center; min-height: 40px; display: grid; place-items: center; border-radius: 28px; color: var(--deep); text-decoration: none; font-weight: 600; }
+.switch a[aria-current] { background: #fff; box-shadow: 0 1px 3px #0002; }
+.ledger-list li { padding: 12px 0; }
+.ledger-list li > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ledger-list strong { overflow-wrap: anywhere; }
+.ledger-list .quiet { min-height: 32px; padding: 4px 12px; font-size: 14px; }
+.ledger-list li > .avatar, .pay-row .avatar { flex: 0 0 auto; }
+.pay-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 0; background: transparent; color: var(--ink); text-align: left; font-weight: 400; border-radius: 0; }
+.pay-row strong { flex: 1; min-width: 0; }
+.participants li { gap: 10px; padding: 6px 0; flex-wrap: wrap; }
+.participants .check { flex: 1; min-width: 0; }
+.participants .aside { color: var(--muted); font-variant-numeric: tabular-nums; }
+.participants .exact { flex: 0 0 110px; }
+dialog.confirm { width: min(420px, calc(100vw - 24px)); }
+dialog.confirm .stack { display: grid; gap: 8px; margin-top: 16px; }

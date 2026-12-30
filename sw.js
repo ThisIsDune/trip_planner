@@ -1,6 +1,6 @@
-const CACHE = 'trip-manager-v30';
+const CACHE = 'trip-manager-v31';
 const shell = ['/', '/index.html', '/style.css', '/app.js', '/ui.js', '/router.js', '/countdown.js', '/itinerary.js', '/editors.js',
-  '/model.js', '/storage.js', '/strings.js', '/import-booking.js', '/gmail-import.js', '/trip-draft.js', '/day-map.js',
+  '/model.js', '/ledger.js', '/storage.js', '/strings.js', '/import-booking.js', '/gmail-import.js', '/trip-draft.js', '/day-map.js',
   '/config.js', '/auth.js', '/api.js', '/sync.js', '/sharing.js', '/vendor/supabase-2.121.0.js',
   '/plan.js', '/files.js', '/matching.js', '/screens/account.js', '/screens/join.js', '/screens/people.js', '/screens/stop.js',
   '/screens/trips.js', '/screens/itinerary.js', '/screens/bookings.js', '/screens/ideas.js', '/screens/expenses.js'];

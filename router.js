@@ -21,7 +21,11 @@ const routes = [
   ['/trips/:tripId/ideas', 'ideas'],
   ['/trips/:tripId/ideas/new', 'ideas', 'newIdea'],
   ['/trips/:tripId/ideas/:ideaId/schedule', 'ideas', 'schedule'],
-  ['/trips/:tripId/expenses', 'expenses']
+  ['/trips/:tripId/expenses', 'expenses'],
+  ['/trips/:tripId/expenses/new', 'expenses', 'expense'],
+  ['/trips/:tripId/expenses/:expenseId', 'expenses', 'expense'],
+  ['/trips/:tripId/balances', 'balances'],
+  ['/trips/:tripId/settle', 'settle']
 ].map(([pattern, name, sheet = '']) => ({ parts: pattern.split('/').filter(Boolean), name, sheet }));
 
 export const workspaceTabs = ['itinerary', 'bookings', 'ideas', 'expenses'];
@@ -72,7 +76,10 @@ export function href(name, params = {}, query = {}) {
     ideas: `/trips/${tripId}/ideas`,
     newIdea: `/trips/${tripId}/ideas/new`,
     scheduleIdea: `/trips/${tripId}/ideas/${segment(params.ideaId ?? '')}/schedule`,
-    expenses: `/trips/${tripId}/expenses`
+    expenses: `/trips/${tripId}/expenses`,
+    expense: `/trips/${tripId}/expenses/${params.expenseId ? segment(params.expenseId) : 'new'}`,
+    balances: `/trips/${tripId}/balances`,
+    settle: `/trips/${tripId}/settle`
   }[name];
   if (path === undefined) throw new RangeError('Unknown route ' + name);
   const search = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined && value !== null && value !== '')).toString();

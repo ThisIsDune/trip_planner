@@ -1,5 +1,5 @@
 // Editing dialogs carried over from the local app. Later phases replace them with routed screens (IMPLEMENTATION.md §9).
-import { id, minorUnits, currencyDigits, wholeSharePercent, shareBasisPoints } from './model.js';
+import { id, minorUnits, currencyDigits } from './model.js';
 import { deleteTrip } from './storage.js';
 import { labels } from './strings.js';
 import { readConfirmation } from './import-booking.js';
@@ -440,9 +440,6 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
     ...stops.map(stop => ['stop:' + stop.id, t('showUnderStop').replace('{stop}', () => stop.title) + ' (' + (stop.date ? dateText(stop.date) : t('unscheduled')) + ')'])
   ];
   const files = booking?.files ?? [];
-  // Cost and share belong to the shared ledger (Phase 5), so shared trips don't ask for them here.
-  const money = shared ? '' : `<div class="field-row">${input('cost', 'cost', amountValue(trip, initial?.cost), 'text', 'inputmode="decimal"')}${input('sharePercent', 'share', wholeSharePercent(initial), 'number', 'required min="0" max="100" step="1" inputmode="numeric"')}</div>` +
-    `<p class="muted">${t('shareHelp')}</p>`;
   openEditor(booking ? 'editBooking' : 'addBooking',
     (booking ? '' : '<p class="muted" data-import-summary role="status" hidden></p><div data-task-match hidden></div>') +
     input('title', 'title', initial?.title, 'text', 'required maxlength="120"') +
@@ -452,7 +449,6 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
     <p class="muted" id="itinerary-placement-help">${t('itineraryPlacementHelp')}</p>
     ${input('itineraryDate', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}
     <div class="field-row">${input('city', 'city', initial?.city, 'text', 'maxlength="150"')}${input('partySize', 'partySize', initial?.partySize ?? '', 'number', 'min="1" max="99" step="1" inputmode="numeric"')}</div>` +
-    money +
     input('reference', 'reference', initial?.reference, 'text', 'maxlength="120"') +
     notes(booking?.notes) +
     `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple></label>
@@ -462,17 +458,12 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
       if (values.bookingStart && values.bookingEnd && values.bookingEnd < values.bookingStart) throw new Error('bookingDateOrder');
       const added = [];
       for (const file of attachments) added.push(await prepareFile(file));
-      const { link, date, share, taskId, cost, ...data } = values;
+      const { link, date, taskId, ...data } = values;
       const task = imported ? trip.bookings.find(item => item.id === taskId && item.status === 'todo') : null;
       if (task && task.category !== data.category) throw new Error('taskCategoryMismatch');
       if (imported && duplicateReference(trip, data.reference)) throw new Error('importDuplicate');
       const existing = task ?? booking;
-      const money = {};
-      if (!shared) {
-        try { money.share = shareBasisPoints(share); } catch { throw new Error('shareError'); }
-        money.cost = parseAmount(cost, trip);
-      }
-      const fields = { ...data, ...money, ...(importedProvider ? { provider: importedProvider } : {}), title: validateName(data.title), partySize: data.partySize ? Number(data.partySize) : null,
+      const fields = { ...data, ...(importedProvider ? { provider: importedProvider } : {}), title: validateName(data.title), partySize: data.partySize ? Number(data.partySize) : null,
         stopId: link?.startsWith('stop:') ? link.slice(5) : '', date: link === 'date' ? date : '' };
       // A confirmed match completes the to-do in place: same booking ID, stop link and files (§6.4).
       const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: booking?.id ?? id(), files: booking?.files ?? [] };
@@ -506,7 +497,6 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
       if (draft.date) bookingStart.value = draft.date;
       if (draft.endDate) bookingEnd.value = draft.endDate;
       updateDateLabels();
-      if (draft.cost != null && fields.namedItem('cost')) fields.namedItem('cost').value = amountValue(trip, draft.cost);
       if (draft.provider) importedProvider = draft.provider;
       if (draft.reference) {
         fields.namedItem('reference').value = draft.reference;
@@ -555,19 +545,3 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
   if (startImport) editor.querySelector('[data-action="import"]')?.click();
 }
 
-export function editExpense(trip, expenseId) {
-  const expense = trip.expenses.find(item => item.id === expenseId);
-  openEditor(expense ? 'editExpense' : 'addExpense',
-    input('title', 'title', expense?.title, 'text', 'required maxlength="120"') +
-    input('amount', 'amount', amountValue(trip, expense?.amount), 'text', 'required inputmode="decimal"') +
-    input('date', 'date', expense?.date ?? trip.start, 'date', 'required') +
-    input('category', 'category', expense?.category, 'text', 'maxlength="120"'),
-    async values => {
-      const item = { ...values, id: expense?.id ?? id(), title: validateName(values.title), amount: parseAmount(values.amount, trip) };
-      await persist({ ...trip, expenses: expense ? trip.expenses.map(old => old.id === item.id ? item : old) : [...trip.expenses, item] });
-    }, expense ? () => persist({ ...trip, expenses: trip.expenses.filter(item => item.id !== expense.id) }) : null);
-}
-export function editBudget(trip) {
-  openEditor('setBudget', input('budget', 'budget', amountValue(trip, trip.budget), 'text', 'inputmode="decimal"'),
-    values => persist({ ...trip, budget: parseAmount(values.budget, trip) }));
-}

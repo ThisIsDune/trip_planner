@@ -13,7 +13,7 @@ for file in "$@"; do
   # Record every assertion's TAP line, then replace the closing finish()/rollback with a summary that aborts.
   sed -E \
     -e 's/^select no_plan\(\);$/select no_plan(); create temp table tap (line text); grant all on tap to authenticated, anon;/' \
-    -e 's/^select (is|isnt|ok|throws_ok|lives_ok|is_empty|isnt_empty|results_eq)\(/insert into tap select \1(/' \
+    -e 's/^select (is|isnt|ok|cmp_ok|throws_ok|lives_ok|is_empty|isnt_empty|results_eq)\(/insert into tap select \1(/' \
     -e '/^select \* from finish\(\);$/,$d' "$file" > "$tmp"
   printf '%s\n' "do \$\$ declare v_failed text; begin
   select string_agg(split_part(line, E'\\n', 1), ' | ') into v_failed from tap where line like 'not ok%';

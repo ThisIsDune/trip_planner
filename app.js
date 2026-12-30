@@ -27,9 +27,11 @@ const screens = {
   bookings: [bookingsScreen.bookingsView, bookingsScreen.actions, bookingsScreen.sheet],
   ticket: [bookingsScreen.ticketView, bookingsScreen.actions],
   ideas: [ideasScreen.ideasView, ideasScreen.actions, ideasScreen.sheet],
-  expenses: [expensesScreen.expensesView, expensesScreen.actions]
+  expenses: [expensesScreen.expensesView, expensesScreen.actions, expensesScreen.sheet],
+  balances: [expensesScreen.balancesView, expensesScreen.actions],
+  settle: [expensesScreen.settleView, expensesScreen.actions]
 };
-const tabOf = { itinerary: 'itinerary', map: 'itinerary', bookings: 'bookings', ticket: 'bookings', ideas: 'ideas', expenses: 'expenses' };
+const tabOf = { itinerary: 'itinerary', map: 'itinerary', bookings: 'bookings', ticket: 'bookings', ideas: 'ideas', expenses: 'expenses', balances: 'expenses', settle: 'expenses' };
 const tabLabel = { itinerary: 'itinerary', bookings: 'bookings', ideas: 'ideaHub', expenses: 'expenses' };
 
 let unmount;
@@ -122,10 +124,6 @@ function missingTrip() {
   };
 }
 
-// Until Phase 5 moves expenses to the server, shared trips show them read-only.
-const sharedNote = () => `<p class="phase-note" role="note">${t('sharedTripNote')}</p>`;
-const lockedTabs = new Set(['expenses']);
-
 // Closing a sheet returns to the page under it: My trips, or the workspace tab the sheet was opened over.
 function sheetParent() {
   if (current.name === 'trips' || !current.params.tripId) return '/';
@@ -154,6 +152,8 @@ function renderSheet(view, background) {
 }
 
 function render({ background = false } = {}) {
+  // A confirm dialog in the page (Settle up) stays open through a background refresh; the next render catches up.
+  if (background && app.querySelector('dialog[open]')) return;
   current = parse(location.href);
   const tripId = current.params.tripId;
   const trip = tripId ? findTrip(tripId) : null;
@@ -174,10 +174,7 @@ function render({ background = false } = {}) {
   else if (current.name === 'join') view = joinView();
   else if (current.name === 'missing') view = notAvailable();
   else if (!trip) view = missingTrip();
-  else {
-    view = screens[current.name][0](trip, current);
-    if (trip.shared && lockedTabs.has(current.name)) view = { ...view, html: sharedNote() + view.html };
-  }
+  else view = screens[current.name][0](trip, current);
   // Role-aware controls: hidden here, and refused by the database whatever the UI shows (§3.1).
   for (const element of [app, sheet]) {
     element.dataset.content = trip && !canEditContent(trip, 'bookings') ? 'locked' : '';
@@ -220,7 +217,7 @@ document.addEventListener('click', event => {
 
 const readOnlyActions = new Set(['retry-map', 'map-stop', 'ticket-back']);
 const planActions = new Set(['stop', 'stop-day', 'idea', 'edit-order', 'move-up', 'move-down']);
-const ledgerActions = new Set(['expense', 'set-budget']);
+const ledgerActions = new Set(['reverse-payment']);
 const kindOf = action => planActions.has(action) ? 'plan' : ledgerActions.has(action) ? 'expenses' : 'bookings';
 const allowed = (trip, action) => readOnlyActions.has(action) || (action === 'edit-trip' ? can(trip, 'edit') : canEditContent(trip, kindOf(action)));
 app.addEventListener('click', event => {
@@ -230,7 +227,7 @@ app.addEventListener('click', event => {
   const action = control.dataset.action;
   const handler = screens[current.name]?.[1][action];
   if (!trip || !handler) return;
-  if (!allowed(trip, action)) { if (trip.shared) announce(t(kindOf(action) === 'expenses' && can(trip, 'edit') ? 'sharedLater' : 'forbidden')); return; }
+  if (!allowed(trip, action)) { if (trip.shared) announce(t('forbidden')); return; }
   handler(trip, control.dataset.id, control);
 });
 

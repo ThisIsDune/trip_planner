@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readTripDraft, sameTrips, tripFromDraft } from '../trip-draft.js';
 import { matchingTasks } from '../matching.js';
-import { totals } from '../model.js';
 
 const fixture = {
   version: 1, title: 'Italy', destination: 'Milan and Venice', start: '2027-05-10', end: '2027-05-14', currency: 'EUR',
@@ -24,7 +23,7 @@ test('turns a reviewed draft into an editable trip with local booking links', ()
   assert.equal(trip.stops[0].latitude, 45.4642);
   assert.equal(trip.bookings[0].stopId, trip.stops[1].id);
   assert.equal(trip.bookings[0].status, 'todo');
-  assert.equal(totals(trip).total, 0);
+  assert.deepEqual(trip.expenses, []);
 });
 
 test('rejects broken references, invalid coordinates, and dates beyond the trip', () => {

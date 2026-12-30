@@ -19,6 +19,10 @@ export function classify(error) {
   if (error.message === 'too_many_invites') return 'tooManyInvites';
   if (error.message === 'date_outside_trip') return 'dateOutsideTrip';
   if (error.message === 'dates_in_use') return 'datesInUse';
+  if (error.message === 'stale_suggestion') return 'staleSuggestion';
+  if (error.message === 'invalid_shares') return 'sharesMustAdd';
+  if (error.message === 'invalid_member') return 'invalidMember';
+  if (error.message === 'invalid_amount') return 'amountError';
   if (error.code === 'P0002') return 'notAvailable';
   if (/^(22|23)/.test(error.code ?? '')) return 'invalidInput';
   return 'saveError';

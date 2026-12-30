@@ -190,3 +190,34 @@ export async function attachFiles(trip, booking, added) {
     }
   } finally { await refreshed(trip); }
 }
+
+// The shared ledger (§6.6). Every write is one RPC; the screen refreshes from the next snapshot.
+// values: { description, currency, amount, payerId, split, shares: [{ memberId, share }] }. Null means someone
+// saved this expense first (editConflict).
+export async function saveExpense(trip, expense, values) {
+  const version = await rpc('save_expense', { p_trip: trip.id, p_expense: expense?.id ?? values.id, p_version: expense?.version ?? null,
+    p_description: values.description.trim(), p_currency: values.currency, p_amount: values.amount, p_payer: values.payerId,
+    p_split: values.split, p_shares: values.shares.map(share => ({ member: share.memberId, share: share.share })) });
+  await refreshed(trip);
+  if (version === null) throw new ApiError('editConflict');
+  return version;
+}
+
+export async function deleteExpense(trip, expense) {
+  await rpc('delete_expense', { p_expense: expense.id });
+  await refreshed(trip);
+}
+
+// `request` is created when the confirm dialog opens, so a retry of the same confirmation records once. The
+// revision is the one the suggestion was computed from; if the ledger changed since, the server refuses.
+export async function recordSettlement(trip, transfer, request) {
+  try {
+    return await rpc('record_settlement', { p_trip: trip.id, p_request: request, p_revision: trip.revision, p_from: transfer.fromId,
+      p_to: transfer.toId, p_currency: transfer.currency, p_amount: transfer.amount });
+  } finally { await refreshed(trip); }
+}
+
+export async function reverseSettlement(trip, payment, request) {
+  try { return await rpc('reverse_settlement', { p_settlement: payment.id, p_request: request }); }
+  finally { await refreshed(trip); }
+}
