@@ -50,6 +50,7 @@ function copyInvite(trip) {
   });
 }
 
+// The refresh inside a task can't redraw the sheet while it is busy, so each task calls render() once it has refreshed.
 async function busy(task) {
   if (state.busy) return;
   state.busy = true;
@@ -82,11 +83,12 @@ export function sharedPeople(trip) {
         await revokeInvite(control.dataset.inviteRevoke);
         if (created?.tripId === trip.id) created = null;
         await refreshTrip(trip.id, { force: true });
+        render();
         announce(t('linkRevoked'));
       })));
       sheet.querySelectorAll('[data-member-role]').forEach(control => control.addEventListener('change', () => busy(async () => {
         try { await updateMember(member(control.dataset.memberRole), { role: control.value }); }
-        finally { await refreshTrip(trip.id, { force: true }); }
+        finally { await refreshTrip(trip.id, { force: true }); render(); }
         announce(t('saved'));
       })));
       sheet.querySelectorAll('[data-member-remove]').forEach(control => control.addEventListener('click', () => {
@@ -94,7 +96,7 @@ export function sharedPeople(trip) {
         if (!person || !confirm(tf('removeMemberPrompt', { name: person.name || t('traveler'), trip: trip.title }))) return;
         void busy(async () => {
           try { await updateMember(person, { state: 'removed' }); }
-          finally { await refreshTrip(trip.id, { force: true }); }
+          finally { await refreshTrip(trip.id, { force: true }); render(); }
           announce(t('memberRemoved'));
         });
       }));
