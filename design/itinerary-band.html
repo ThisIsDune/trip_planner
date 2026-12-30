@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stay and car band</title>
+<meta name="claude:search" content="Phone mockups of a trip planner itinerary with a band under the date strip for hotel stays and car rentals: check-in, check-out, pick-up and return times on their days, tonight's hotel on the days between, three visual treatments of the band.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600&display=swap">
+<style>
+/* Review board around literal phone screens. The phones keep the app's light palette in both themes. */
+:root {
+  --bg: #f4f5ef; --text: #182e25; --soft: #53665c; --line: #d8ded4;
+  --display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --paper: #f9f9f3; --ink: #182e25; --evergreen: #19533a; --deep: #143e30; --lime: #d7f47c;
+  --mist: #e5ede2; --muted: #53665c; --divider: #d8ded4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --bg: #0f1814; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; }
+}
+:root[data-theme="dark"] { color-scheme: dark; --bg: #0f1814; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+.wrap { max-width: 1480px; margin: 0 auto; display: grid; gap: 48px; }
+h1, h2, p { margin: 0; text-wrap: balance; }
+.intro { display: grid; gap: 14px; max-width: 70ch; }
+.intro h1 { font-family: var(--display); font-weight: 500; font-size: clamp(34px, 6vw, 50px); line-height: 1.05; letter-spacing: -.015em; }
+.intro p, .intro li { color: var(--soft); font-size: 16px; }
+.intro ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.intro b { color: var(--text); font-weight: 650; }
+.concept { display: grid; gap: 22px; padding-bottom: 48px; border-bottom: 1px solid var(--line); }
+.notes { display: grid; gap: 10px; max-width: 68ch; }
+.notes h2 { font-family: var(--display); font-weight: 500; font-size: 30px; line-height: 1.12; }
+.notes p { color: var(--soft); font-size: 14px; }
+.notes b { color: var(--text); font-weight: 650; }
+.pick { justify-self: start; padding: 3px 10px; border-radius: 20px; background: var(--lime); color: var(--deep); font-size: 13px; font-weight: 700; }
+.phones { display: flex; align-items: flex-start; gap: 22px; overflow-x: auto; padding: 4px 2px 12px; scroll-snap-type: x proximity; }
+.shot { flex: 0 0 auto; display: grid; align-content: start; gap: 10px; scroll-snap-align: start; }
+.caption { font-size: 13px; color: var(--soft); font-weight: 600; }
+
+/* Phone: a literal app screen */
+.phone { width: 330px; border-radius: 34px; background: var(--paper); color: var(--ink); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--divider), 0 18px 40px -24px #143e3066; font: 15px/1.45 var(--body); display: flex; flex-direction: column; }
+.top { display: flex; align-items: center; justify-content: space-between; margin: 0 18px; min-height: 56px; border-bottom: 1px solid var(--divider); }
+.brand { font-weight: 700; font-size: 17px; display: inline-flex; gap: 8px; align-items: center; }
+.mark { font: italic 800 19px/1 var(--body); letter-spacing: -.12em; }
+.sync { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.sync::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #2e9a63; }
+.phone main { padding: 18px 18px 22px; display: grid; gap: 14px; flex: 1; align-content: start; }
+.trip-title { font-family: var(--display); font-weight: 500; font-size: 29px; line-height: 1.1; letter-spacing: -.01em; }
+.phone .muted { color: var(--muted); font-size: 13px; }
+.strip { display: flex; justify-content: space-between; gap: 2px; margin-inline: -4px; }
+.chip { flex: 1 1 0; display: grid; justify-items: center; gap: 1px; padding: 7px 2px 9px; border-radius: 14px; font-size: 12px; position: relative; }
+.chip strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.chip.on { background: var(--evergreen); color: #fff; }
+.lead { border-radius: 20px; background: var(--deep); color: #fff; overflow: hidden; }
+.lead-body { padding: 18px 18px 16px; display: grid; gap: 4px; }
+.lead-label { color: var(--lime); font-size: 13px; font-weight: 600; }
+.lead-big { font-size: 42px; font-weight: 750; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.lead-title { font-size: 17px; font-weight: 650; }
+.lead-note { font-size: 13px; opacity: .9; }
+.lead-action { display: flex; justify-content: space-between; align-items: center; min-height: 50px; padding: 0 18px; background: var(--lime); color: var(--deep); font-weight: 700; font-size: 15px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; }
+.section-head h3 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+.pill { display: inline-flex; align-items: center; min-height: 34px; padding: 6px 14px; border-radius: 30px; background: var(--mist); color: var(--deep); font-weight: 650; font-size: 13px; }
+.rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
+.rows li + li { border-top: 1px solid var(--divider); }
+.row { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 9px 2px; }
+.row-label { flex: 0 0 64px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.row-title { flex: 1; min-width: 0; font-weight: 650; font-size: 14.5px; }
+.arrow { color: var(--evergreen); font-size: 16px; }
+.tabs { display: flex; background: #fff; border-top: 1px solid var(--divider); padding: 6px 3px 10px; }
+.tabs span { flex: 1; text-align: center; font-size: 11.5px; color: var(--muted); padding: 8px 0; border-radius: 14px; }
+.tabs span.on { background: var(--mist); color: var(--evergreen); font-weight: 600; }
+.icon { flex: 0 0 auto; font-size: 17px; line-height: 1; }
+.go { color: var(--evergreen); font-weight: 650; font-size: 16px; }
+.when { font-variant-numeric: tabular-nums; }
+
+/* 1. List band: one line per booking, name over what happens today */
+.band1 { border-radius: 16px; background: var(--mist); overflow: hidden; }
+.band1 > div { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.band1 > div + div { border-top: 1px solid #d3dfd0; }
+.band1 .txt { flex: 1; min-width: 0; display: grid; }
+.band1 b { font-weight: 650; font-size: 14px; }
+.band1 .txt span { font-size: 13px; color: var(--muted); }
+.band1 .txt span.key { color: var(--evergreen); font-weight: 600; }
+/* Ribbon under the date strip for the nights of a stay */
+.chip.cover::after { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 3px; background: var(--lime); }
+.chip.cover.first::after { left: 50%; border-radius: 3px 0 0 3px; }
+.chip.cover.last::after { right: 50%; border-radius: 0 3px 3px 0; }
+
+/* 2. Tiles: side by side when there are two, full width when there is one */
+.band2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.band2 > div { display: grid; gap: 2px; align-content: start; padding: 11px 12px 12px; border-radius: 16px; background: var(--mist); min-width: 0; }
+.band2 .icon { font-size: 18px; margin-bottom: 4px; }
+.band2 b { font-weight: 650; font-size: 13.5px; line-height: 1.25; }
+.band2 span { font-size: 12.5px; color: var(--muted); }
+.band2 .key { display: block; margin-top: 4px; font-size: 15px; font-weight: 700; color: var(--deep); }
+.band2 > div.night { background: transparent; box-shadow: inset 0 0 0 1px var(--divider); }
+.band2 > div.night { grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; padding: 10px 12px; }
+.band2 > div.night .icon { margin: 0; }
+
+/* 3. Time first: the band borrows the day plan's time column, in a lime-edged strip */
+.band3 { border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--divider); overflow: hidden; position: relative; }
+.band3::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--lime); }
+.band3 > div { display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 16px; }
+.band3 > div + div { border-top: 1px solid var(--divider); }
+.band3 .t { flex: 0 0 58px; font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--deep); }
+.band3 .t.night { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.band3 .txt { flex: 1; min-width: 0; display: grid; }
+.band3 b { font-weight: 650; font-size: 14px; }
+.band3 .txt span { font-size: 12.5px; color: var(--muted); }
+
+.compare { display: grid; gap: 14px; max-width: 84ch; }
+.compare h2 { font-family: var(--display); font-weight: 500; font-size: 30px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 600; }
+td:first-child { font-weight: 650; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+@media (max-width: 420px) { .phone { width: 304px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="intro">
+    <h1>Stays and the car, in one band</h1>
+    <p>Same trip as before: <b>Chalet Lagazuoi</b>, check in Sat 3pm and check out Fri 11am, and a <b>rental car</b>, pick up Sat 10:30am and return Fri 2pm. The rules are the same in every version:</p>
+    <ul>
+      <li><b>Key days:</b> check-in, check-out, pick-up and return show only in the band, with the time. The day plan and the dark card stay about your stops.</li>
+      <li><b>Nights between:</b> only the hotel shows, with which night it is.</li>
+      <li><b>The car:</b> it shows only on pick-up and return days.</li>
+      <li><b>No bookings today:</b> the band disappears.</li>
+      <li><b>Tapping:</b> any line in the band opens that booking.</li>
+    </ul>
+    <p>The fourth screen is a what-if: on Wed you move from Chalet Lagazuoi to <b>Hotel Ambra</b>. It shows how the band handles a check-out and a check-in on the same day.</p>
+  </section>
+
+  <div id="board"></div>
+
+  <section class="compare">
+    <h2>Side by side</h2>
+    <div class="scroll"><table>
+      <thead><tr><th></th><th>Looks like</th><th>Good at</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td>1. List</td><td>One mist panel, one line per booking: name, then what happens today</td><td>Closest to the text you sketched. Reads top to bottom, and the date-strip ribbon shows the stay’s nights.</td><td>On a busy hotel-change day it’s three lines before the dark card.</td></tr>
+        <tr><td>2. Tiles</td><td>Two small tiles side by side on key days. Nights shrink to one outlined line.</td><td>Key days look clearly different from quiet nights. A hotel change stays compact.</td><td>Long hotel names wrap to two lines in a half-width tile.</td></tr>
+        <tr><td>3. Time first</td><td>A white strip edged in lime, with the time in a column like the day plan</td><td>The time is what you look for, and it lines up with the day plan below.</td><td>Looks the most like a list of stops, so it competes a little with the day plan.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+const days = [['Sat',23],['Sun',24],['Mon',25],['Tue',26],['Wed',27],['Thu',28],['Fri',29]];
+const strip = (on, ribbon) => `<div class="strip">${days.map(([w, d], i) =>
+  `<span class="chip${d === on ? ' on' : ''}${ribbon && ribbon.includes(d) ? ' cover' + (d === ribbon[0] ? ' first' : '') + (d === ribbon.at(-1) ? ' last' : '') : ''}"><span>${w}</span><strong>${d}</strong></span>`).join('')}</div>`;
+const row = (label, title) => `<li><div class="row"><span class="row-label">${label}</span><span class="row-title">${title}</span><span class="arrow">→</span></div></li>`;
+const lead = (label, big, title, note, action) => `<section class="lead"><div class="lead-body"><p class="lead-label">${label}</p><p class="lead-big">${big}</p><p class="lead-title">${title}</p>${note ? `<p class="lead-note">${note}</p>` : ''}</div><div class="lead-action">${action}<span>→</span></div></section>`;
+const phone = inner => `<div class="phone"><div class="top"><span class="brand"><span class="mark">tp</span>Trips</span><span class="sync">Synced</span></div>
+  <main><div><p class="trip-title">Dolomites Ski Trip</p><p class="muted">Jan 23 – Jan 29, 2027</p></div>${inner}</main>
+  <div class="tabs"><span class="on">Itinerary</span><span>Bookings</span><span>Ideas</span><span>Expenses</span></div></div>`;
+const plan = rows => `<div class="section-head"><h3>Day plan</h3><span class="pill">Day map</span></div><ul class="rows">${rows}</ul>`;
+
+// What the band says each day. kind: key (something happens at a time) or night (just where you sleep).
+const screens = [
+  { caption: 'Sat 23: arrive', day: 23,
+    band: [{ icon: '🚗', name: 'Rental car', what: 'Pick up', time: '10:30am', kind: 'key' }, { icon: '🛏', name: 'Chalet Lagazuoi', what: 'Check in', time: '3pm', kind: 'key' }],
+    body: lead('Venice → Cortina / Next', '9:05am', 'Land at Venice Airport', 'Next: Dinner in Cortina', 'View day map') + plan(row('9:05am', 'Land at Venice Airport') + row('Flexible', 'Dinner in Cortina')) },
+  { caption: 'Mon 25: a night in between', day: 25,
+    band: [{ icon: '🛏', name: 'Chalet Lagazuoi', what: 'Night 3 of 6', kind: 'night' }],
+    body: lead('Cortina / Timed stop', '8:30am', 'Ski school, Socrepes', 'Next: Lunch at Rifugio Averau', 'View day map') + plan(row('8:30am', 'Ski school, Socrepes') + row('Flexible', 'Lunch at Rifugio Averau')) },
+  { caption: 'What if: change hotels on Wed 27', day: 27, swap: true,
+    band: [{ icon: '🛏', name: 'Chalet Lagazuoi', what: 'Check out', time: '11am', kind: 'key' }, { icon: '🛏', name: 'Hotel Ambra', what: 'Check in', time: '2pm', kind: 'key' }],
+    body: lead('Cortina / Timed stop', '9am', 'Tofana cable car', 'Next: Dinner at El Brite de Larieto', 'View day map') + plan(row('9am', 'Tofana cable car') + row('7:30pm', 'Dinner at El Brite de Larieto')) },
+  { caption: 'Fri 29: leave', day: 29,
+    band: [{ icon: '🛏', name: 'Chalet Lagazuoi', what: 'Check out', time: '11am', kind: 'key' }, { icon: '🚗', name: 'Rental car', what: 'Return', time: '2pm', kind: 'key' }],
+    body: lead('Cortina → Venice / Next', '4:40pm', 'Flight to London', 'Venice Airport', 'View day map') + plan(row('4:40pm', 'Flight to London')) }
+];
+
+const versions = [
+  { name: '1. List', pick: true, ribbon: true,
+    blurb: 'Your sketch, almost as written: an icon, then the name, with what happens today and its time underneath. Times are in green so they stand out from the quiet night lines. A thin lime line on the date strip covers the nights of the stay.',
+    band: items => `<div class="band1">${items.map(item => `<div><span class="icon">${item.icon}</span><span class="txt"><b>${item.name}</b>
+      <span class="${item.kind === 'key' ? 'key' : ''}">${item.what}${item.time ? ` <span class="when">${item.time}</span>` : ''}</span></span><span class="go">›</span></div>`).join('')}</div>` },
+  { name: '2. Tiles', ribbon: false,
+    blurb: 'On key days each booking gets a small tile, side by side, with the time large. On nights in between the band shrinks to one outlined line, so a quiet day looks quiet.',
+    band: items => `<div class="band2">${items.map(item => item.kind === 'night'
+      ? `<div class="night"><span class="icon">${item.icon}</span><b>${item.name}</b><span>${item.what}</span></div>`
+      : `<div><span class="icon">${item.icon}</span><b>${item.name}</b><span>${item.what}</span><span class="key when">${item.time}</span></div>`).join('')}</div>` },
+  { name: '3. Time first', ribbon: false,
+    blurb: 'The time comes first, in a column like the day plan’s, so you can see at a glance when you need to be out of the room or at the rental desk. On nights the time column says which night it is.',
+    band: items => `<div class="band3">${items.map(item => `<div><span class="t${item.kind === 'night' ? ' night' : ''}">${item.time ?? item.what.replace('Night ', 'Night<br>')}</span>
+      <span class="txt"><b>${item.name}</b><span>${item.kind === 'night' ? 'Tonight' : item.icon + ' ' + item.what}</span></span><span class="go">›</span></div>`).join('')}</div>` }
+];
+
+const ribbonFor = () => [23, 24, 25, 26, 27, 28, 29]; // back-to-back stays read as one run of nights
+document.getElementById('board').innerHTML = `<div style="display:grid;gap:56px">${versions.map(version => `<section class="concept">
+  <div class="notes">${version.pick ? '<span class="pick">My pick</span>' : ''}<h2>${version.name}</h2><p>${version.blurb}</p></div>
+  <div class="phones">${screens.map(screen => `<div class="shot"><p class="caption">${screen.caption}</p>${phone(strip(screen.day, version.ribbon && ribbonFor(screen)) + version.band(screen.band) + screen.body)}</div>`).join('')}</div>
+  </section>`).join('')}</div>`;
+</script>
+</body>
+</html>

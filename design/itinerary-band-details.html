@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Band booking details</title>
+<meta name="claude:search" content="Trip planner itinerary timeline band for flights, hotel check-in and check-out, and car pick-up and return, plus six designs for the details sheet that opens when you tap a flight, hotel or car rental in the band.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600&display=swap">
+<style>
+/* Review board around literal phone screens. The phones keep the app's light palette in both themes. */
+:root {
+  --bg: #f4f5ef; --text: #182e25; --soft: #53665c; --line: #d8ded4;
+  --display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --paper: #f9f9f3; --ink: #182e25; --evergreen: #19533a; --deep: #143e30; --lime: #d7f47c;
+  --mist: #e5ede2; --muted: #53665c; --divider: #d8ded4; --face: #f3d9a8; --danger: #9b2b29;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --bg: #0f1814; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; }
+}
+:root[data-theme="dark"] { color-scheme: dark; --bg: #0f1814; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+.wrap { max-width: 1140px; margin: 0 auto; display: grid; gap: 48px; }
+h1, h2, p { margin: 0; text-wrap: balance; }
+.intro { display: grid; gap: 14px; max-width: 72ch; }
+.intro h1 { font-family: var(--display); font-weight: 500; font-size: clamp(34px, 6vw, 50px); line-height: 1.05; letter-spacing: -.015em; }
+.intro p, .intro li { color: var(--soft); font-size: 16px; }
+.intro ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.intro b { color: var(--text); font-weight: 650; }
+.concept { display: grid; gap: 22px; padding-bottom: 48px; border-bottom: 1px solid var(--line); }
+.notes { display: grid; gap: 10px; max-width: 70ch; }
+.notes h2 { font-family: var(--display); font-weight: 500; font-size: 30px; line-height: 1.12; }
+.notes p { color: var(--soft); font-size: 14px; }
+.notes b { color: var(--text); font-weight: 650; }
+.tag { justify-self: start; padding: 3px 10px; border-radius: 20px; background: var(--lime); color: var(--deep); font-size: 13px; font-weight: 700; }
+.tag.done { background: var(--deep); color: #fff; }
+.phones { display: flex; align-items: flex-start; gap: 22px; overflow-x: auto; padding: 4px 2px 12px; scroll-snap-type: x proximity; }
+.shot { flex: 0 0 auto; display: grid; align-content: start; gap: 10px; scroll-snap-align: start; }
+.caption { font-size: 13px; color: var(--soft); font-weight: 600; }
+
+/* Phone */
+.phone { width: 340px; border-radius: 34px; background: var(--paper); color: var(--ink); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--divider), 0 18px 40px -24px #143e3066; font: 15px/1.45 var(--body); display: flex; flex-direction: column; }
+.top { display: flex; align-items: center; justify-content: space-between; margin: 0 18px; min-height: 56px; border-bottom: 1px solid var(--divider); }
+.brand { font-weight: 700; font-size: 17px; display: inline-flex; gap: 8px; align-items: center; }
+.mark { font: italic 800 19px/1 var(--body); letter-spacing: -.12em; }
+.sync { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.sync::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #2e9a63; }
+.phone main { padding: 16px 18px 22px; display: grid; gap: 14px; align-content: start; }
+.trip-title { font-family: var(--display); font-weight: 500; font-size: 27px; line-height: 1.1; letter-spacing: -.01em; }
+.phone .muted { color: var(--muted); font-size: 13px; }
+.strip { display: flex; justify-content: space-between; gap: 2px; margin-inline: -4px; }
+.chip { flex: 1 1 0; display: grid; justify-items: center; gap: 1px; padding: 7px 2px 9px; border-radius: 14px; font-size: 12px; }
+.chip strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.chip.on { background: var(--evergreen); color: #fff; }
+.lead { border-radius: 20px; background: var(--deep); color: #fff; overflow: hidden; }
+.lead-body { padding: 16px 18px 14px; display: grid; gap: 3px; }
+.lead-label { color: var(--lime); font-size: 13px; font-weight: 600; }
+.lead-big { font-size: 36px; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.lead-title { font-size: 16px; font-weight: 650; }
+.lead-action { display: flex; justify-content: space-between; align-items: center; min-height: 46px; padding: 0 18px; background: var(--lime); color: var(--deep); font-weight: 700; font-size: 14.5px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; }
+.section-head h3 { margin: 0; font-size: 18px; }
+.pill { display: inline-flex; align-items: center; min-height: 34px; padding: 6px 14px; border-radius: 30px; background: var(--mist); color: var(--deep); font-weight: 650; font-size: 13px; }
+.rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
+.rows li + li { border-top: 1px solid var(--divider); }
+.row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 2px; }
+.row-label { flex: 0 0 64px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.row-title { flex: 1; font-weight: 650; font-size: 14.5px; }
+.arrow { color: var(--evergreen); font-size: 16px; }
+.tabs { display: flex; background: #fff; border-top: 1px solid var(--divider); padding: 6px 3px 10px; }
+.tabs span { flex: 1; text-align: center; font-size: 11.5px; color: var(--muted); padding: 8px 0; border-radius: 14px; }
+.tabs span.on { background: var(--mist); color: var(--evergreen); font-weight: 600; }
+
+.faces { display: inline-flex; flex: 0 0 auto; }
+.face { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; background: var(--face); color: var(--deep); font-weight: 700; font-size: 10.5px; }
+.face + .face { margin-left: -7px; }
+.face.me { background: var(--evergreen); color: #fff; }
+.faces.big .face { width: 30px; height: 30px; font-size: 12.5px; }
+.faces.big .face + .face { margin-left: -9px; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* The decided band: #2 Timeline */
+.band { border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--divider); padding: 6px 12px; }
+.band > div { display: grid; grid-template-columns: 54px 14px 1fr auto; align-items: center; column-gap: 8px; padding: 7px 0; position: relative; }
+.band .t { font-weight: 750; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--deep); text-align: right; }
+.band .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--evergreen); background: #fff; justify-self: center; position: relative; z-index: 1; }
+.band .dot.mine { background: var(--lime); border-color: var(--deep); }
+.band > div:not(:last-child)::after { content: ""; position: absolute; left: 68px; top: 50%; height: 100%; width: 2px; background: var(--divider); }
+.band .txt { display: grid; min-width: 0; }
+.band b { font-weight: 650; font-size: 13.5px; }
+.band .txt span { font-size: 12px; color: var(--muted); }
+.band .gap { grid-column: 3 / 5; font-size: 11.5px; color: var(--muted); }
+.band .faces.inline { vertical-align: -6px; margin-left: 2px; }
+.band > div.tapped { background: var(--mist); border-radius: 10px; margin-inline: -6px; padding-inline: 6px; }
+
+/* Sheet over the dimmed itinerary */
+.host { background: #8a9a90; justify-content: flex-end; padding-top: 70px; }
+.sheet { background: #fff; border-radius: 26px 26px 0 0; padding: 12px 20px 22px; display: grid; gap: 14px; }
+.sheet::before { content: ""; width: 44px; height: 4px; border-radius: 4px; background: var(--divider); justify-self: center; }
+.sh { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.sh h4 { margin: 0; font-size: 24px; letter-spacing: -.01em; line-height: 1.15; }
+.sh p { margin-top: 4px; color: var(--muted); font-size: 14.5px; }
+.x { font-size: 24px; line-height: 1; }
+.btn { min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 30px; background: var(--mist); color: var(--deep); font-weight: 650; font-size: 14px; }
+.btn.primary { background: var(--evergreen); color: #fff; }
+.btn.danger { color: var(--danger); }
+.stack { display: grid; gap: 8px; }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fine { color: var(--muted); font-size: 12.5px; }
+.link { color: var(--evergreen); font-weight: 650; font-size: 13.5px; white-space: nowrap; }
+
+/* Field rows, as in today's booking sheet */
+.fields { list-style: none; margin: 0; padding: 0; }
+.fields li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--divider); }
+.fields li > div { display: grid; gap: 2px; min-width: 0; }
+.fields b { font-size: 14px; font-weight: 650; }
+.fields span.v { font-size: 13.5px; color: var(--muted); }
+
+/* 2. Journey: two ends joined by a line */
+.journey { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; padding: 14px; border-radius: 18px; background: var(--mist); }
+.journey .end { display: grid; gap: 1px; }
+.journey .end:last-child { text-align: right; }
+.journey .lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+.journey .big { font-size: 26px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.01em; line-height: 1.15; }
+.journey .sub { font-size: 12.5px; color: var(--ink); }
+.journey .mid { align-self: center; display: grid; justify-items: center; gap: 3px; min-width: 64px; font-size: 11.5px; color: var(--muted); }
+.journey .mid i { display: block; width: 64px; height: 2px; background: var(--evergreen); position: relative; }
+.journey .mid i::after { content: ""; position: absolute; right: -2px; top: -3px; border: 4px solid transparent; border-left-color: var(--evergreen); border-right: 0; }
+
+/* 3. The moment you tapped, first */
+.moment { display: grid; gap: 2px; }
+.moment .lbl { font-size: 13px; color: var(--evergreen); font-weight: 650; }
+.moment .big { font-size: 44px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.015em; line-height: 1.05; }
+.moment .sub { font-size: 15px; font-weight: 600; }
+.context { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--mist); font-size: 13px; }
+.context b { font-weight: 650; }
+
+/* 4. Pass card */
+.pass { border-radius: 20px; background: var(--deep); color: #fff; overflow: hidden; }
+.pass .in { padding: 16px 16px 14px; display: grid; gap: 10px; }
+.pass .codes { display: flex; justify-content: space-between; align-items: end; }
+.pass .code { font-size: 34px; font-weight: 800; letter-spacing: .01em; line-height: 1; }
+.pass .code small { display: block; font-size: 12px; font-weight: 500; color: #cfe0d6; letter-spacing: 0; margin-top: 4px; }
+.pass .code.r { text-align: right; }
+.pass .plane { color: var(--lime); font-size: 13px; font-weight: 650; white-space: nowrap; padding-bottom: 14px; }
+.pass .plane.icon { font-size: 18px; }
+.pass .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-top: 10px; border-top: 1px dashed #ffffff40; }
+.pass .meta span { display: grid; font-size: 11px; color: #cfe0d6; }
+.pass .meta b { font-size: 13.5px; color: #fff; font-weight: 650; }
+.pass .meta .faces { display: inline-flex; margin-top: 3px; }
+.pass .meta .face { display: inline-grid; border-color: var(--deep); color: var(--deep); }
+.pass .meta .face.me { color: #fff; }
+.pass .bar { display: flex; justify-content: space-between; align-items: center; min-height: 46px; padding: 0 16px; background: var(--lime); color: var(--deep); font-weight: 700; font-size: 14.5px; }
+
+/* 5. Rail inside the sheet */
+.rail { display: grid; }
+.rail > div { display: grid; grid-template-columns: 58px 14px 1fr; column-gap: 10px; align-items: start; padding: 6px 0; position: relative; }
+.rail > div:not(:last-child)::after { content: ""; position: absolute; left: 74px; top: 18px; bottom: -6px; width: 2px; background: var(--divider); }
+.rail > div.span::after { background: var(--lime); width: 4px; left: 73px; }
+.rail .t { font-weight: 750; font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+.rail .t small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+.rail .dot { margin-top: 5px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--evergreen); background: #fff; position: relative; z-index: 1; }
+.rail .dot.fill { background: var(--lime); border-color: var(--deep); }
+.rail .dot.ghost { border-color: var(--divider); }
+.rail b { font-weight: 650; font-size: 14.5px; display: block; }
+.rail span.v { font-size: 12.5px; color: var(--muted); }
+.rail .ghost-row { opacity: .7; }
+
+/* 6. People and their files */
+.people { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
+.people li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--divider); }
+.people li .face { width: 32px; height: 32px; font-size: 13px; border: 0; }
+.people li b { flex: 1; font-weight: 650; font-size: 14.5px; }
+.filechip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 20px; background: var(--mist); color: var(--deep); font-size: 12.5px; font-weight: 650; }
+.filechip.add { background: transparent; box-shadow: inset 0 0 0 1px var(--field, #bdcfc5); color: var(--evergreen); }
+.when2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.when2 > div { padding: 10px 12px; border-radius: 14px; background: var(--mist); display: grid; gap: 1px; }
+.when2 .lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.when2 b { font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.when2 span { font-size: 12.5px; }
+
+.compare { display: grid; gap: 14px; }
+.compare h2 { font-family: var(--display); font-weight: 500; font-size: 30px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 600; }
+td:first-child { font-weight: 650; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+@media (max-width: 420px) { .phone { width: 304px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="intro">
+    <h1>Tap a band item, see the booking</h1>
+    <p>The band is now the decided <b>#2 Timeline</b>, with two corrections:</p>
+    <ul>
+      <li><b>Flight titles</b> are the flight number and the landing airport only: “BA 2584 VCE”.</li>
+      <li><b>Hotels</b> show only on check-in and check-out days, like the car. There are no night lines, and a day with no timed bookings has no band.</li>
+    </ul>
+    <p>Below that are six designs for the sheet that opens when you tap a band item. Each design shows the same three bookings: your flight <b>BA 2584 VCE</b>, <b>Chalet Lagazuoi</b> and the <b>rental car</b>. Every design keeps the actions the booking sheet already has: Open ticket or Attach file, Edit, and Delete. The decisions so far are in <b>itinerary-band-decisions.md</b>.</p>
+  </section>
+
+  <section class="concept">
+    <div class="notes"><span class="tag done">Decided</span><h2>The band: #2 Timeline, corrected</h2>
+      <p>Sat has the two arrivals, the car and check-in. On Sun only Jiahua’s flight shows, and the hotel night is gone. Fri has check-out, the car return, and two departures. The grey band item on Sat is the one tapped in the sheets below.</p></div>
+    <div class="phones" id="bands"></div>
+  </section>
+
+  <section class="concept">
+    <div class="notes"><span class="tag done">Decided</span><h2>Details: 2. Journey, personal to whoever opens it</h2>
+      <p>The same flight opened on three phones. The journey and who’s on it are shared. The <b>confirmation</b> and <b>boarding pass</b> rows are the signed-in traveler’s own: you see XK7P2Q and your pass, and Maya sees XK7P2R and is asked to attach hers. Travelers on the same flight can open each other’s passes from <b>Others on this flight</b>. <b>Remove me</b> takes only you off a shared flight, and Edit changes the flight for everyone. Leo isn’t on this flight, so he sees no personal rows. A hotel or car has one confirmation for the group, so everyone sees the same one.</p></div>
+    <div class="phones" id="personal"></div>
+  </section>
+
+  <div id="board"></div>
+
+  <section class="compare">
+    <h2>Side by side</h2>
+    <div class="scroll"><table>
+      <thead><tr><th></th><th>Best when</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td>1. Field rows</td><td>You want it to match the booking sheet you already have. Least new.</td><td>Times are small, in rows with everything else, so the moment you tapped doesn’t stand out.</td></tr>
+        <tr><td>2. Journey</td><td>Start and end read at a glance, with what’s between them (flight time, nights, rental days).</td><td>Long place names wrap in the half-width ends.</td></tr>
+        <tr><td>3. Moment first</td><td>The sheet answers the question you tapped: “when do I land, and who’s after me?” The rest of the booking is below.</td><td>The same booking looks different depending on which day you tapped it from.</td></tr>
+        <tr><td>4. Pass card</td><td>It feels like a ticket. Big airport codes, with the file button built in.</td><td>The dark card next to the dark day card makes two heavy shapes. Hotel and car fit the pass shape less naturally.</td></tr>
+        <tr><td>5. Rail</td><td>It continues the band’s timeline inside the sheet, so it’s the same language twice. It can also show what comes next.</td><td>The tallest of the six for flights.</td></tr>
+        <tr><td>6. People and files</td><td>Groups where everyone has their own boarding pass. You see at once who is still missing theirs.</td><td>For a hotel with one confirmation, the per-person list is overkill.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+const people = { Y: 'You', M: 'Maya', L: 'Leo', J: 'Jiahua' };
+const names = who => who.map(key => people[key]).join(', ').replace(/, ([^,]+)$/, ' and $1');
+const faces = (who, cls = '') => `<span class="faces ${cls}">${who.map(key => `<span class="face${key === 'Y' ? ' me' : ''}">${key}</span>`).join('')}</span>`;
+const days = [['Sat',23],['Sun',24],['Mon',25],['Tue',26],['Wed',27],['Thu',28],['Fri',29]];
+const strip = on => `<div class="strip">${days.map(([w, d]) => `<span class="chip${d === on ? ' on' : ''}"><span>${w}</span><strong>${d}</strong></span>`).join('')}</div>`;
+const row = (label, title) => `<li><div class="row"><span class="row-label">${label}</span><span class="row-title">${title}</span><span class="arrow">→</span></div></li>`;
+const lead = (label, big, title) => `<section class="lead"><div class="lead-body"><p class="lead-label">${label}</p><p class="lead-big">${big}</p><p class="lead-title">${title}</p></div><div class="lead-action">View day map<span>→</span></div></section>`;
+const plan = rows => `<div class="section-head"><h3>Day plan</h3><span class="pill">Day map</span></div><ul class="rows">${rows}</ul>`;
+const phone = inner => `<div class="phone"><div class="top"><span class="brand"><span class="mark">tp</span>Trips</span><span class="sync">Synced</span></div>
+  <main><div><p class="trip-title">Dolomites Ski Trip</p><p class="muted">Jan 23 – Jan 29, 2027</p></div>${inner}</main>
+  <div class="tabs"><span class="on">Itinerary</span><span>Bookings</span><span>Ideas</span><span>Expenses</span></div></div>`;
+
+// The decided band.
+const item = (time, title, sub, who, opts = {}) => ({ time, title, sub, who, ...opts });
+const bandDays = [
+  { caption: 'Sat 23: arriving', day: 23, items: [
+      item('9:05am', '🛬 Lands:', 'BA 2584 VCE', ['Y', 'M'], { mine: true, gap: '2h 35m until Leo lands', tapped: true }),
+      item('11:40am', '🛬 Lands:', 'LH 326 VCE', ['L'], { gap: '20 min later' }),
+      item('12pm', '🚗 Rental car', 'Pick up, Venice Airport'),
+      item('3pm', '🛏 Chalet Lagazuoi', 'Check in')],
+    body: lead('Venice → Cortina / Timed stop', '1pm', 'Lunch in Cortina') + plan(row('1pm', 'Lunch in Cortina') + row('Flexible', 'Rent skis, Cortina')) },
+  { caption: 'Sun 24: Jiahua joins late', day: 24, items: [
+      item('6:20pm', '🛬 Lands:', 'KL 1653 VCE', ['J'])],
+    body: lead('Cortina / Timed stop', '9am', 'First day on the slopes') + plan(row('9am', 'First day on the slopes') + row('8pm', 'Dinner, all four')) },
+  { caption: 'Fri 29: leaving', day: 29, items: [
+      item('11am', '🛏 Chalet Lagazuoi', 'Check out'),
+      item('2pm', '🚗 Rental car', 'Return, Venice Airport'),
+      item('4:40pm', '🛫 Departs:', 'BA 2585 LHR', ['Y', 'M', 'J'], { mine: true, gap: '1h 25m before Leo’s flight' }),
+      item('6:05pm', '🛫 Departs:', 'LH 327 FRA', ['L'])],
+    body: lead('Cortina → Venice / Timed stop', '8:30am', 'Last run, Faloria') + plan(row('8:30am', 'Last run, Faloria')) }
+];
+const band = items => `<div class="band">${items.map(entry => `<div class="${entry.tapped ? 'tapped' : ''}"><span class="t">${entry.time}</span><span class="dot${entry.mine ? ' mine' : ''}"></span>
+  <span class="txt"><b>${entry.title}${entry.who ? ' ' + faces(entry.who, 'inline') : ''}</b><span>${entry.sub}</span></span><span></span>
+  ${entry.gap ? `<span></span><span></span><span class="gap">${entry.gap}</span>` : ''}</div>`).join('')}</div>`;
+document.getElementById('bands').innerHTML = bandDays.map(day => `<div class="shot"><p class="caption">${day.caption}</p>${phone(strip(day.day) + band(day.items) + day.body)}</div>`).join('');
+
+// The three bookings shown in every sheet design.
+const flight = { kind: 'flight', title: 'BA 2584 VCE', type: 'Flight', from: 'LHR', fromName: 'London Heathrow', to: 'VCE', toName: 'Venice Marco Polo',
+  start: ['Departs', '6:10am', 'Sat, Jan 23'], end: ['Lands', '9:05am', 'Sat, Jan 23'], span: '1h 55m', who: ['Y', 'M'], ref: 'XK7P2Q', provider: 'British Airways',
+  files: [['Y', 'Boarding pass'], ['M', null]], tapped: 'end', context: `${faces(['L'])}<span><b>Leo lands 2h 35m later</b>, 11:40am on LH 326</span>`, next: ['12pm', 'Pick up rental car', 'Venice Airport'] };
+const hotel = { kind: 'stay', title: 'Chalet Lagazuoi', type: 'Accommodation', place: 'Cortina d’Ampezzo',
+  start: ['Check in', '3pm', 'Sat, Jan 23'], end: ['Check out', '11am', 'Fri, Jan 29'], span: '6 nights', who: ['Y', 'M', 'L', 'J'], ref: '4471203385', provider: 'Booking.com',
+  files: [[null, 'Confirmation.pdf']], tapped: 'start', context: `<span>🚗</span><span><b>Car pick-up is 3 hours before</b>, 12pm at Venice Airport</span>`, next: null };
+const car = { kind: 'car', title: 'Rental car', type: 'Transport', place: 'Venice Airport',
+  start: ['Pick up', '12pm', 'Sat, Jan 23'], end: ['Return', '2pm', 'Fri, Jan 29'], span: '6 days', who: ['Y', 'M', 'L', 'J'], ref: 'VCE-88213', provider: 'Dolomiti Rent',
+  files: [[null, 'Rental voucher.pdf']], tapped: 'start', context: `${faces(['L'])}<span><b>Leo lands 20 min before</b>, 11:40am on LH 326</span>`, next: ['3pm', 'Check in, Chalet Lagazuoi', 'Cortina d’Ampezzo'] };
+const bookings = [['Flight: tapped “Lands 9:05am”', flight], ['Hotel: tapped “Check in 3pm”', hotel], ['Car: tapped “Pick up 12pm”', car]];
+
+const head = (b, sub = b.type) => `<div class="sh"><div><h4>${b.title}</h4><p>${sub}</p></div><span class="x">×</span></div>`;
+const whoLabel = b => b.whoLabel ?? (b.kind === 'stay' ? 'Guests' : 'Who’s on it');
+const fileLine = b => b.files.map(([who, file]) => file).filter(Boolean)[0];
+const actions = (b, open = true) => `<div class="stack">${open && fileLine(b) ? `<span class="btn primary">${b.kind === 'flight' ? 'Open boarding pass' : 'Open ' + fileLine(b)}</span>` : '<span class="btn primary">Attach file</span>'}
+  <div class="duo"><span class="btn">Edit</span><span class="btn danger">Delete</span></div></div>`;
+const place = (b, side) => b.kind === 'flight' ? (side === 'start' ? b.fromName : b.toName) : b.place;
+const sheet = inner => `<div class="phone host"><div class="sheet">${inner}</div></div>`;
+
+const designs = [
+  { name: '1. Field rows', blurb: 'Today’s booking sheet, filled in for each kind: start and end rows with date, time and place, then who’s on it, confirmation and files. Nothing new to learn, and it matches what you see from the Bookings tab.',
+    render: b => head(b) + `<ul class="fields">
+      <li><div><b>${b.start[0]}</b><span class="v">${b.start[2]}, ${b.start[1]} · ${place(b, 'start')}</span></div></li>
+      <li><div><b>${b.end[0]}</b><span class="v">${b.end[2]}, ${b.end[1]} · ${place(b, 'end')}</span></div>${b.kind !== 'flight' ? `<span class="fine">${b.span}</span>` : ''}</li>
+      <li><div><b>${whoLabel(b)}</b><span class="v">${names(b.who)}</span></div>${faces(b.who)}</li>
+      <li><div><b>Confirmation</b><span class="v">${b.ref} / ${b.provider}</span></div></li>
+      ${b.files.map(([who, file]) => `<li><div><b>${file ?? 'Boarding pass'}${who ? ' · ' + people[who] : ''}</b><span class="v">${file ? 'Saved offline' : 'Not added yet'}</span></div><span class="link">${file ? 'Open ↗' : 'Attach'}</span></li>`).join('')}
+    </ul>` + actions(b) },
+  { name: '2. Journey', decided: true, blurb: 'The two ends sit side by side, with what’s between them on the line: flight time, nights, or rental days. Below are the same details as today, in fewer rows.',
+    render: b => head(b) + `<div class="journey"><div class="end"><span class="lbl">${b.start[0]}</span><span class="big">${b.kind === 'flight' ? b.from : b.start[1]}</span><span class="sub">${b.kind === 'flight' ? b.start[1] + ', ' : ''}${b.start[2]}</span></div>
+      <div class="mid"><span>${b.span}</span><i></i></div>
+      <div class="end"><span class="lbl">${b.end[0]}</span><span class="big">${b.kind === 'flight' ? b.to : b.end[1]}</span><span class="sub">${b.kind === 'flight' ? b.end[1] + ', ' : ''}${b.end[2]}</span></div></div>
+      ${b.kind !== 'flight' ? `<p class="fine" style="margin-top:-6px">📍 ${b.place}</p>` : ''}
+      <ul class="fields"><li><div><b>${whoLabel(b)}</b><span class="v">${names(b.who)}</span></div>${faces(b.who)}</li>
+      <li><div><b>Confirmation</b><span class="v">${b.ref} / ${b.provider}</span></div><span class="link">Copy</span></li></ul>` + actions(b) },
+  { name: '3. Moment first', blurb: 'The sheet opens on the moment you tapped, large: “Lands 9:05am”. A small line then links it to the rest of the day, like who lands next or how long until the car. The full booking follows in plain rows. ',
+    render: b => { const m = b[b.tapped]; const other = b.tapped === 'start' ? b.end : b.start;
+      return head(b, `${b.type} · ${b.provider}`) + `<div class="moment"><span class="lbl">${m[0]}</span><span class="big">${m[1]}</span><span class="sub">${m[2]} · ${place(b, b.tapped)}</span></div>
+      <div class="context">${b.context}</div>
+      <ul class="fields"><li><div><b>${other[0]}</b><span class="v">${other[2]}, ${other[1]} · ${place(b, b.tapped === 'start' ? 'end' : 'start')}</span></div><span class="fine">${b.span}</span></li>
+      <li><div><b>${whoLabel(b)}</b><span class="v">${names(b.who)}</span></div>${faces(b.who)}</li>
+      <li><div><b>Confirmation</b><span class="v">${b.ref}</span></div><span class="link">Copy</span></li></ul>` + actions(b); } },
+  { name: '4. Pass card', blurb: 'The booking as a dark ticket, in the same style as the day card: big codes or times, a dashed tear line, then the details. The file button is the lime bar, like the day card’s action.',
+    render: b => head(b) + `<div class="pass"><div class="in">
+      <div class="codes"><span class="code">${b.kind === 'flight' ? b.from : b.start[1]}<small>${b.kind === 'flight' ? b.start[1] + ' · ' + b.start[2] : b.start[0] + ' · ' + b.start[2].replace(/^\w+, /, '')}</small></span>
+      <span class="plane${b.kind === 'flight' ? ' icon' : ''}">${b.kind === 'flight' ? '✈' : b.span}</span>
+      <span class="code r">${b.kind === 'flight' ? b.to : b.end[1]}<small>${b.kind === 'flight' ? b.end[1] + ' · ' + b.end[2] : b.end[0] + ' · ' + b.end[2].replace(/^\w+, /, '')}</small></span></div>
+      <div class="meta"><span>${b.kind === 'flight' ? 'Duration' : 'Where'}<b>${b.kind === 'flight' ? b.span : b.place.replace(' d’Ampezzo', '')}</b></span><span>Confirmation<b>${b.ref}</b></span><span>${whoLabel(b)}${faces(b.who)}</span></div></div>
+      <div class="bar">${b.kind === 'flight' ? 'Open boarding pass' : 'Open ' + fileLine(b)}<span>→</span></div></div>
+      <div class="duo"><span class="btn">Edit</span><span class="btn danger">Delete</span></div>` },
+  { name: '5. Rail', blurb: 'The band’s timeline continues inside the sheet: start, the stretch between (lime), end, then the next booking that day, faded, so you can step on to it. Same visual language as the band.',
+    render: b => head(b, `${b.type} · ${b.provider}`) + `<div class="rail">
+      <div class="span"><span class="t">${b.start[1]}<small>${b.start[2].replace(/, Jan /, ' ')}</small></span><span class="dot${b.tapped === 'start' ? ' fill' : ''}"></span><span><b>${b.start[0]}</b><span class="v">${place(b, 'start')}</span></span></div>
+      <div><span class="t"><small>${b.span}</small></span><span></span><span class="v"></span></div>
+      <div><span class="t">${b.end[1]}<small>${b.end[2].replace(/, Jan /, ' ')}</small></span><span class="dot${b.tapped === 'end' ? ' fill' : ''}"></span><span><b>${b.end[0]}</b><span class="v">${place(b, 'end')}</span></span></div>
+      ${b.next ? `<div class="ghost-row"><span class="t">${b.next[0]}<small>Next</small></span><span class="dot ghost"></span><span><b>${b.next[1]}</b><span class="v">${b.next[2]} ›</span></span></div>` : ''}</div>
+      <ul class="fields"><li><div><b>${whoLabel(b)}</b><span class="v">${names(b.who)}</span></div>${faces(b.who)}</li><li><div><b>Confirmation</b><span class="v">${b.ref}</span></div><span class="link">Copy</span></li></ul>` + actions(b) },
+  { name: '6. People and files', blurb: 'Two small tiles for start and end, then everyone on the booking with their own file. For a group flight you can see who still needs a boarding pass and add it on their behalf. Hotels and cars show the shared confirmation instead.',
+    render: b => head(b) + `<div class="when2"><div><span class="lbl">${b.start[0]}</span><b>${b.start[1]}</b><span>${b.start[2]}${b.kind === 'flight' ? ' · ' + b.from : ''}</span></div>
+      <div><span class="lbl">${b.end[0]}</span><b>${b.end[1]}</b><span>${b.end[2]}${b.kind === 'flight' ? ' · ' + b.to : ''}</span></div></div>
+      ${b.kind !== 'flight' ? `<p class="fine" style="margin-top:-6px">📍 ${b.place} · ${b.span}</p>` : ''}
+      <ul class="people">${b.kind === 'flight'
+        ? b.files.map(([who, file]) => `<li><span class="face${who === 'Y' ? ' me' : ''}">${who}</span><b>${people[who]}</b>${file ? `<span class="filechip">✓ ${file}</span>` : '<span class="filechip add">+ Boarding pass</span>'}</li>`).join('')
+        : `<li>${faces(b.who)}<b>${names(b.who)}</b></li><li><span style="width:32px;text-align:center">📄</span><b>${fileLine(b)}</b><span class="filechip">Open</span></li>`}</ul>
+      <p class="fine">Confirmation ${b.ref} · ${b.provider}</p>
+      <div class="duo"><span class="btn">Edit</span><span class="btn danger">Delete</span></div>` }
+];
+
+document.getElementById('board').innerHTML = `<div style="display:grid;gap:56px">${designs.map(design => `<section class="concept">
+  <div class="notes">${design.decided ? '<span class="tag done">Chosen</span>' : ''}<h2>${design.name}</h2><p>${design.blurb}</p></div>
+  <div class="phones">${bookings.map(([caption, b]) => `<div class="shot"><p class="caption">${caption}</p>${sheet(design.render(b))}</div>`).join('')}</div>
+  </section>`).join('')}</div>`;
+
+// Decided: Journey, with the confirmation and file rows belonging to the signed-in traveler.
+const mine2 = { Y: { ref: 'XK7P2Q', file: 'Boarding pass' }, M: { ref: 'XK7P2R', file: null } };
+const journey = b => `<div class="journey"><div class="end"><span class="lbl">${b.start[0]}</span><span class="big">${b.kind === 'flight' ? b.from : b.start[1]}</span><span class="sub">${b.kind === 'flight' ? b.start[1] + ', ' : ''}${b.start[2]}</span></div>
+  <div class="mid"><span>${b.span}</span><i></i></div>
+  <div class="end"><span class="lbl">${b.end[0]}</span><span class="big">${b.kind === 'flight' ? b.to : b.end[1]}</span><span class="sub">${b.kind === 'flight' ? b.end[1] + ', ' : ''}${b.end[2]}</span></div></div>
+  ${b.kind !== 'flight' ? `<p class="fine" style="margin-top:-6px">📍 ${b.place}</p>` : ''}`;
+// viewer: who is signed in. Faces are drawn from that person's point of view ("You" is the viewer).
+const viewedFaces = (who, viewer) => `<span class="faces">${who.map(key => `<span class="face${key === viewer ? ' me' : ''}">${key === viewer ? 'Y' : key === 'Y' ? 'S' : key}</span>`).join('')}</span>`;
+const viewedNames = (who, viewer) => names(who.map(key => key === viewer ? 'Y' : key === 'Y' ? 'S' : key));
+people.S = 'Sam'; // "You" as the others see you
+const personal = (b, viewer) => {
+  const onIt = b.who.includes(viewer);
+  const own = b.kind === 'flight' ? mine2[viewer] : { ref: b.ref, file: fileLine(b) };
+  const rows = [`<li><div><b>${whoLabel(b)}</b><span class="v">${viewedNames(b.who, viewer)}</span></div>${viewedFaces(b.who, viewer)}</li>`];
+  if (b.kind === 'flight' && !onIt) rows.push(`<li><div><b>You’re not on this flight</b><span class="v">Your flight: LH 326 VCE, lands 11:40am</span></div><span class="link">View ›</span></li>`);
+  if (onIt || b.kind !== 'flight') rows.push(`<li><div><b>${b.kind === 'flight' ? 'Your confirmation' : 'Confirmation'}</b><span class="v">${own.ref} / ${b.provider}</span></div><span class="link">Copy</span></li>`);
+  if (b.kind === 'flight' && onIt) rows.push(`<li><div><b>Your boarding pass</b><span class="v">${own.file ? 'Saved offline' : 'Not added yet'}</span></div></li>`);
+  // Travelers on the same flight can open each other's passes; people not on it can't.
+  const others = b.kind === 'flight' && onIt ? b.who.filter(key => key !== viewer) : [];
+  if (others.length) rows.push(`<li><div><b>Others on this flight</b><span class="v">${others.map(key => `${viewedNames([key], viewer)}: ${mine2[key]?.file ? 'boarding pass saved' : 'no boarding pass yet'}`).join(', ')}</span></div>${others.some(key => mine2[key]?.file) ? '<span class="link">Open ›</span>' : ''}</li>`);
+  const button = b.kind === 'flight'
+    ? !onIt ? '' : own.file ? '<span class="btn primary">Open boarding pass</span>' : '<span class="btn primary">Attach your boarding pass</span>'
+    : `<span class="btn primary">Open ${own.file}</span>`;
+  // On a shared flight, Delete only takes you off it; Edit still changes the flight for everyone.
+  // Someone not on a flight can still fix its details, but can't delete it out from under the travelers on it.
+  const remove = b.kind === 'flight' ? (!onIt ? '' : b.who.length > 1 ? 'Remove me' : 'Delete') : 'Delete';
+  return head(b) + journey(b) + `<ul class="fields">${rows.join('')}</ul><div class="stack">${button}${remove ? `<div class="duo"><span class="btn">Edit</span><span class="btn danger">${remove}</span></div>` : '<span class="btn">Edit</span>'}</div>`;
+};
+document.getElementById('personal').innerHTML = [
+  ['Flight, opened by you', personal(flight, 'Y')],
+  ['Same flight, opened by Maya', personal(flight, 'M')],
+  ['Same flight, opened by Leo (not on it)', personal(flight, 'L')],
+  ['Hotel, opened by anyone', personal(hotel, 'Y')]
+].map(([caption, html]) => `<div class="shot"><p class="caption">${caption}</p>${sheet(html)}</div>`).join('');
+</script>
+</body>
+</html>
