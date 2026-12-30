@@ -5,7 +5,7 @@ import { t, tf, e, dateText, formatTime, goBack, render, announce, sheetHead, cl
 import { editBooking } from '../editors.js';
 import { outsideTrip } from '../itinerary.js';
 import { canEditContent } from '../sharing.js';
-import { attachFiles } from '../plan.js';
+import { attachFiles, deleteBooking } from '../plan.js';
 import { FileError, deleteFile, openFile, pinnedIds, prepareFile, saveOffline } from '../files.js';
 import { saving } from './stop.js';
 
@@ -127,12 +127,22 @@ function bookingSheet(trip, route) {
         <label class="pill ${pending.length ? 'mist' : 'primary'} wide file-pick content-edit">${t(pending.length ? 'attachAnother' : 'attachFile')}<input type="file" accept="${accept}" multiple data-attach></label>
         ${booking.status !== 'booked' ? `<button type="button" class="pill mist wide content-edit" data-booking-import>${t('importBooking')}</button>` : ''}
         <button type="button" class="pill mist wide content-edit" data-booking-edit>${t('edit')}</button>
+        <button type="button" class="pill mist wide danger-text content-edit" data-booking-delete>${t('remove')}</button>
       </div>`,
     mount(sheet) {
       loadPinned(trip);
       const editable = () => canEditContent(trip, 'bookings');
       sheet.querySelector('[data-booking-edit]')?.addEventListener('click', () => { if (editable()) editBooking(trip, booking.id); });
       sheet.querySelector('[data-booking-import]')?.addEventListener('click', () => { if (editable()) editBooking(trip, '', { startImport: true, forTask: booking.id }); });
+      sheet.querySelector('[data-booking-delete]')?.addEventListener('click', async () => {
+        if (!editable() || !confirm(tf('deleteBookingPrompt', { booking: booking.title }))) return;
+        let done = false;
+        await saving(sheet, async () => { await deleteBooking(trip, booking); done = true; });
+        if (!done) return;
+        resetStaged();
+        announce(t('bookingDeleted'));
+        if (!closeSheet()) render();
+      });
       const error = sheet.querySelector('.error');
       // Choosing checks each file at once, so a wrong file is refused before Save; nothing uploads yet.
       const input = sheet.querySelector('[data-attach]');
