@@ -235,6 +235,8 @@ sheet.addEventListener('click', event => {
   if (event.target.closest('[data-action="close-sheet"]') && !state.busy) goBack(sheetParent());
 });
 sheet.addEventListener('cancel', event => {
+  // Escape on the sheet itself. A dismissed file picker also fires a bubbling `cancel`; that one leaves the sheet open.
+  if (event.target !== sheet) return;
   event.preventDefault();
   if (!state.busy) goBack(sheetParent());
 });

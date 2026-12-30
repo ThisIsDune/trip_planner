@@ -291,6 +291,8 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 .summary-card.ledger { gap: 8px; }
 .balance-row { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; }
 .balance-row b { color: var(--lime); font-variant-numeric: tabular-nums; }
+.balance-row b.owe { color: #ffa395; } /* red that stays readable on the dark card */
+.amount.owe { color: var(--danger); }
 .switch { display: flex; gap: 4px; padding: 4px; border-radius: 32px; background: var(--mist); margin: 16px 0 8px; }
 .switch a { flex: 1; text-align: center; min-height: 40px; display: grid; place-items: center; border-radius: 28px; color: var(--deep); text-decoration: none; font-weight: 600; }
 .switch a[aria-current] { background: #fff; box-shadow: 0 1px 3px #0002; }
