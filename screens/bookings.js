@@ -1,7 +1,7 @@
 // Bookings with All / To book / Saved files (design screens 9, 17, 25), booking details, and the ticket viewer (18–20).
 // Every member can read bookings and open tickets. Editors add, edit, import and attach (§3.1).
 import { href } from '../router.js';
-import { t, tf, e, dateText, formatTime, goBack, render, announce, sheetHead } from '../ui.js';
+import { t, tf, e, dateText, formatTime, goBack, render, announce, sheetHead, closeSheet } from '../ui.js';
 import { editBooking } from '../editors.js';
 import { outsideTrip } from '../itinerary.js';
 import { canEditContent } from '../sharing.js';
@@ -21,7 +21,6 @@ function when(trip, booking) {
   if (!day) return '';
   return range.length === 2 && range[0] !== range[1] ? range.map(dateText).join(' – ') : dateText(day);
 }
-const itineraryDay = (trip, booking) => linkedStop(trip, booking)?.date || booking.date || '';
 
 // Which shared files this device has saved offline. Device trips keep every file on the device.
 let pinned = { tripId: '', ids: new Set() };
@@ -88,12 +87,21 @@ async function attachChosen(trip, booking, input, root, after = async () => {}) 
   if (done) { announce(t('attached')); render(); }
 }
 
+// Files chosen on the booking sheet, checked but not uploaded until Save. Kept outside the DOM, so a background
+// refresh of the sheet doesn't lose them; dropped when another booking's sheet opens.
+let staged = { bookingId: '', files: [] };
+const stagedFor = booking => {
+  if (staged.bookingId !== booking.id) staged = { bookingId: booking.id, files: [] };
+  return staged.files;
+};
+export const resetStaged = () => { staged = { bookingId: '', files: [] }; };
+
 // Booking details (design gap built from the field-row list): what was booked, where it shows, and its files.
 function bookingSheet(trip, route) {
   const booking = trip.bookings.find(item => item.id === route.params.bookingId);
   if (!booking) return { html: sheetHead(t('notAvailable')) + `<p class="muted">${t('notAvailableHelp')}</p>` };
+  const pending = stagedFor(booking);
   const stop = linkedStop(trip, booking);
-  const day = itineraryDay(trip, booking);
   const shows = stop ? t('showUnderStop').replace('{stop}', () => stop.title) + (stop.date ? ' · ' + dateText(stop.date) : '')
     : booking.date ? dateText(booking.date) : t('bookingsOnly');
   const confirmation = [booking.reference, booking.provider].filter(Boolean).join('  /  ');
@@ -106,6 +114,8 @@ function bookingSheet(trip, route) {
     confirmation ? fieldRow(t('confirmation'), e(confirmation)) : '',
     /^https:\/\//i.test(booking.url ?? '') ? fieldRow(t('provider'), '', `<a class="quiet-link" href="${e(booking.url)}" target="_blank" rel="noopener noreferrer">↗</a>`) : '',
     ...booking.files.map(file => fieldRow(e(file.name), e(fileState(trip, file)), openFileLink(trip, file))),
+    ...pending.map((file, index) => fieldRow(e(file.name), e(t('readyToSave')),
+      `<button type="button" class="quiet" data-unstage="${index}" aria-label="${e(t('removeFile') + ' · ' + file.name)}">${t('unstage')}</button>`)),
     booking.notes ? fieldRow(t('notes'), e(booking.notes)) : ''
   ].join('');
   return {
@@ -113,9 +123,9 @@ function bookingSheet(trip, route) {
       ${trip.shared ? `<p class="muted content-edit">${t('sharedWithTravelers')}</p>` : ''}
       <p class="error" role="alert"></p>
       <div class="stack">
-        <label class="pill primary wide file-pick content-edit">${t('attachFile')}<input type="file" accept="${accept}" multiple data-attach></label>
+        ${pending.length ? `<button type="button" class="pill primary wide content-edit" data-save-files>${t('saveFiles')}</button>` : ''}
+        <label class="pill ${pending.length ? 'mist' : 'primary'} wide file-pick content-edit">${t(pending.length ? 'attachAnother' : 'attachFile')}<input type="file" accept="${accept}" multiple data-attach></label>
         ${booking.status !== 'booked' ? `<button type="button" class="pill mist wide content-edit" data-booking-import>${t('importBooking')}</button>` : ''}
-        ${day ? `<a class="pill mist wide" href="${href('itinerary', { tripId: trip.id }, { date: day })}">${t('viewDay')}</a>` : ''}
         <button type="button" class="pill mist wide content-edit" data-booking-edit>${t('edit')}</button>
       </div>`,
     mount(sheet) {
@@ -123,8 +133,38 @@ function bookingSheet(trip, route) {
       const editable = () => canEditContent(trip, 'bookings');
       sheet.querySelector('[data-booking-edit]')?.addEventListener('click', () => { if (editable()) editBooking(trip, booking.id); });
       sheet.querySelector('[data-booking-import]')?.addEventListener('click', () => { if (editable()) editBooking(trip, '', { startImport: true, forTask: booking.id }); });
+      const error = sheet.querySelector('.error');
+      // Choosing checks each file at once, so a wrong file is refused before Save; nothing uploads yet.
       const input = sheet.querySelector('[data-attach]');
-      input?.addEventListener('change', () => { if (editable()) void attachChosen(trip, booking, input, sheet); });
+      input?.addEventListener('change', async () => {
+        const chosen = [...input.files];
+        input.value = '';
+        if (!editable() || !chosen.length) return;
+        error.textContent = '';
+        for (const file of chosen) {
+          try { pending.push(await prepareFile(file)); } catch (cause) { error.textContent = t(cause.message); }
+        }
+        const message = error.textContent;
+        render();
+        if (message) document.querySelector('#sheet .error').textContent = message;
+      });
+      sheet.querySelectorAll('[data-unstage]').forEach(control => control.addEventListener('click', () => {
+        pending.splice(Number(control.dataset.unstage), 1);
+        render();
+      }));
+      sheet.querySelector('[data-save-files]')?.addEventListener('click', async () => {
+        if (!editable() || !pending.length) return;
+        let done = false;
+        await saving(sheet, async () => {
+          announce(t('uploading'));
+          await attachFiles(trip, booking, [...pending]);
+          done = true;
+        });
+        if (!done) return;
+        resetStaged();
+        announce(t('attached'));
+        if (!closeSheet()) render();
+      });
     }
   };
 }

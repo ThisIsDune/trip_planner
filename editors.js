@@ -7,7 +7,7 @@ import { connectGmail, deploymentClientId, gmailClientId, gmailConnected, loadGo
 import { bookingCategories as categories, validCoordinates } from './trip-draft.js';
 import { completeTask, matchingTasks } from './matching.js';
 import { findPlaces } from './day-map.js';
-import { state, t, tf, e, dateText, dayText, dates, today, amountValue, button, render, announce, persist, navigate, forgetLocal } from './ui.js';
+import { state, t, tf, e, dateText, dayText, dates, today, amountValue, button, render, closeSheet, announce, persist, navigate, forgetLocal } from './ui.js';
 import { href } from './router.js';
 import { deleteSharedTrip, updateVersioned } from './api.js';
 import { account, refreshTrip, refreshList } from './sync.js';
@@ -34,7 +34,7 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
     <div class="form-fields">${fields}</div><p class="error" role="alert"></p>
     <div class="form-actions">${onDelete ? button(deleteLabel, 'delete-item', '', 'danger') : ''}<div>${button('cancel', 'close-editor')}<button class="primary" type="submit">${t('save')}</button></div></div></form>`;
   const form = editor.querySelector('form');
-  const run = async operation => {
+  const run = async (operation, { deleting = false } = {}) => {
     if (state.busy) return;
     state.busy = true;
     const controls = [...form.elements].filter(control => !control.disabled);
@@ -42,8 +42,9 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
     try {
       await operation();
       editor.close();
-      render();
-      announce(t('saved'));
+      // A deleted item's sheet has nothing left to show: return to the page it was opened from.
+      if (!deleting || !closeSheet()) render();
+      announce(t(deleting ? 'deleted' : 'saved'));
     } catch (error) {
       // Inputs stay in the form; a conflict also shows what the other traveler saved (§4.3).
       editor.querySelector('.error').textContent = (labels[error.message] ? t(error.message) : t('saveError')) + (error.detail ? ' ' + error.detail : '');
@@ -60,7 +61,7 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
     void run(() => onSave(values, files, removed));
   });
   editor.querySelector('[data-action="delete-item"]')?.addEventListener('click', () => {
-    if (!state.busy && confirm(t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete);
+    if (!state.busy && confirm(t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete, { deleting: deleteLabel !== 'deleteTrip' });
   });
   editor.querySelectorAll('[data-action="close-editor"]').forEach(control => control.addEventListener('click', () => editor.close()));
   editor.showModal();
@@ -270,8 +271,9 @@ export function importBooking(trip, onImport) {
     <div class="form-actions"><div><button class="primary" type="submit">${t('reviewImport')}</button></div></div></form></details>`;
   const form = importer.querySelector('[data-paste-import]');
   const apply = (draft, error) => {
-    if (!draft.provider) {
-      error.textContent = t('importProviderError');
+    // Any site's confirmation works; it needs at least a confirmation number or a date to be worth reviewing.
+    if (!draft.reference && !draft.date) {
+      error.textContent = t('importNothingFound');
       return;
     }
     if (duplicateReference(trip, draft.reference)) {
@@ -283,7 +285,7 @@ export function importBooking(trip, onImport) {
   };
   form.addEventListener('submit', event => {
     event.preventDefault();
-    apply(readConfirmation(new FormData(form).get('confirmation'), trip.currency), form.querySelector('.error'));
+    apply(readConfirmation(new FormData(form).get('confirmation'), trip.currency, trip), form.querySelector('.error'));
   });
   importer.querySelector('[data-action="close-import"]').addEventListener('click', () => importer.close());
   setupGmailPicker(trip, apply);

@@ -1,7 +1,7 @@
 // App shell: routing, header, bottom tabs, sheets and focus (IMPLEMENTATION.md §5, Phase 1).
 import { parse, href, legacyHashTarget, workspaceTabs } from './router.js';
 import { loadTrips } from './storage.js';
-import { state, t, tf, e, findTrip, setRenderer, navigate, goBack, icon, setLocale, mergeTrips, avatar, announce } from './ui.js';
+import { state, t, tf, e, findTrip, setRenderer, setSheetCloser, navigate, goBack, icon, setLocale, mergeTrips, avatar, announce } from './ui.js';
 import { configured } from './config.js';
 import { signIn } from './auth.js';
 import { account, startAccount, setActiveTrip } from './sync.js';
@@ -165,6 +165,7 @@ function render({ background = false } = {}) {
   unmount = undefined;
   if (current.name !== 'map') itineraryScreen.resetMap();
   if (current.name !== 'ticket') bookingsScreen.releaseTicket();
+  if (current.sheet !== 'booking') bookingsScreen.resetStaged();
 
   let view;
   if (state.loadFailed) view = { html: `<p class="empty">${t('readError')}</p>` };
@@ -199,6 +200,12 @@ function render({ background = false } = {}) {
   }
 }
 setRenderer(render);
+// After an item is deleted from an editor over its sheet, go back to the list instead of showing the missing item.
+setSheetCloser(() => {
+  if (!sheet.open) return false;
+  goBack(sheetParent());
+  return true;
+});
 
 document.addEventListener('click', event => {
   const link = event.target.closest('a[href]');

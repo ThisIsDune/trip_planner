@@ -1,0 +1,7 @@
+From: Example Rail <noreply@examplerail.com>
+Subject: Your train ticket confirmation
+PNR: QX7T2M
+Departure: 12/05/2027 09:05 Milano Centrale
+Arrival: 12:30 Venezia S. Lucia
+Train 9547, Coach 6, Seat 12A
+Total price: EUR 39.90

@@ -21,7 +21,8 @@ test('filters Gmail results by known reservation dates and includes overlapping 
     assert.equal(options.headers.Authorization, 'Bearer fake-token');
     const format = url.searchParams.get('format');
     if (!format) {
-      assert.match(url.searchParams.get('q'), /from:booking\.com/);
+      assert.doesNotMatch(url.searchParams.get('q'), /from:/);
+      assert.match(url.searchParams.get('q'), /subject:reservation/);
       assert.doesNotMatch(url.searchParams.get('q'), /(?:after|before):/);
       return Response.json({ messages: Object.keys(dates).map(id => ({ id })), nextPageToken: 'next' });
     }
@@ -66,7 +67,7 @@ test('finds a car rental in an older page using the HTML alternative', async con
   const seenPages = [];
   context.mock.method(globalThis, 'fetch', async url => {
     if (!url.searchParams.get('format')) {
-      assert.match(url.searchParams.get('q'), /from:cars\.booking\.com.*subject:"car rental"/);
+      assert.match(url.searchParams.get("q"), /subject:"car rental"/);
       const pageToken = url.searchParams.get('pageToken');
       seenPages.push(pageToken);
       return Response.json(pageToken ? { messages: [{ id: 'rental' }] } : { nextPageToken: 'older' });

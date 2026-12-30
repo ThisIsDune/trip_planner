@@ -41,6 +41,10 @@ export const findTrip = tripId => state.trips.find(trip => trip.id === tripId);
 let renderer = () => {};
 export const setRenderer = fn => { renderer = fn; };
 export const render = () => renderer();
+// Closes the open sheet and returns to the page under it (set by app.js). Returns false when no sheet is open.
+let sheetCloser = () => false;
+export const setSheetCloser = fn => { sheetCloser = fn; };
+export const closeSheet = () => sheetCloser();
 
 // History entries carry a depth so in-app Back can return to the previous screen,
 // and deep links (depth 0) fall back to a sensible parent instead of leaving the app.
