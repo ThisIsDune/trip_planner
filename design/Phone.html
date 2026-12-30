@@ -175,7 +175,7 @@ function moneyPage(page){
   host.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{
    chosenTransfer=+b.dataset.pay;
    const {from,to,amount,currency}=due[chosenTransfer];
-   modal.querySelector('p').textContent='Confirm that '+travelers[from]+' paid '+money(amount,currency)+' to '+travelers[to]+'. No money will be sent.';
+   modal.querySelector('p').textContent='Confirm that '+travelers[from]+' paid '+money(amount,currency)+' to '+travelers[to]+'.';
    modal.showModal();
   });
   modal.querySelector('.cancel').onclick=()=>modal.close();
