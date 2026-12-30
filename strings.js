@@ -1,6 +1,6 @@
 export const labels = {
-  yourBalances: ['Your balances','你的余额'], settleUp: ['Settle up','结清'],
-  youreOwed: ['You’re owed','别人欠你'], youOwe: ['You owe','你欠别人'], settled: ['Settled','已结清'],
+  balancesTitle: ['Balances','余额'], settleUp: ['Settle up','结清'],
+  getBack: ['Get back','应收'], toPay: ['Pay','应付'], nothing: ['Nothing','无'], allSettled: ['All settled','已全部结清'], settled: ['Settled','已结清'],
   noSharedExpenses: ['No expenses yet. Add what someone paid for the group.','还没有开支。添加某人为大家支付的费用。'],
   paidAmount: ['{name} paid {amount}','{name} 支付了 {amount}'], notIncluded: ['Not included','未包含你'],
   yourShare: ['Your share {amount}','你的份额 {amount}'], even: ['Even','持平'],
@@ -15,7 +15,7 @@ export const labels = {
   showAll: ['Show all','显示全部'], roughRates: ['Bar lengths use rough exchange rates from {date}.','条形长度按 {date} 的大致汇率计算。'],
   everyoneSettled: ['Everyone is settled.','大家都已结清。'], viewExpenses: ['View expenses','查看开支'],
   recordPayment: ['Record payment','记录付款'], confirmPayment: ['Confirm payment','确认付款'],
-  confirmPaymentText: ['Confirm that {from} paid {amount} to {to}. No money will be sent.','确认 {from} 已向 {to} 支付 {amount}。应用不会发送任何款项。'],
+  confirmPaymentText: ['Confirm that {from} paid {amount} to {to}.','确认 {from} 已向 {to} 支付 {amount}。'],
   settleHelp: ['Suggested payments that settle every balance. Pay each other however you like, then record it here.','以下是结清所有余额的建议付款。请自行转账，然后在此记录。'],
   staleSuggestion: ['The balances changed. Check the updated suggestions and try again.','余额已变化。请查看更新后的建议后重试。'],
   paymentRecorded: ['Payment recorded','已记录付款'], paymentReversed: ['Payment reversed','已撤销付款'],

@@ -1,8 +1,8 @@
 // Expenses, Settle up and the expense form: the shared ledger (IMPLEMENTATION.md §5.3, §6.6; design screens 13–16).
-// One screen: the Your balances card, a Who paid row per traveler (tap to filter the list), then the list.
+// One screen: the Balances card, a Who paid row per traveler (tap to filter the list), then the list.
 // Device trips have no travelers to split with, so their old budget entries are shown read-only until the Phase 7 move.
 import { href } from '../router.js';
-import { state, t, tf, e, dateText, avatar, announce, money, sheetHead, closeSheet } from '../ui.js';
+import { state, t, tf, e, dateText, avatar, announce, money, sheetHead, closeSheet, render } from '../ui.js';
 import { account } from '../sync.js';
 import { canEditContent } from '../sharing.js';
 import { minorUnits, currencyDigits, id } from '../model.js';
@@ -25,15 +25,19 @@ function groupsOf(trip) {
   try { return { groups: balances(trip) }; } catch { return { groups: [], broken: true }; }
 }
 
+// Balances: what comes back on the left, what to pay on the right, one line per currency. No pronouns; the screen is already yours.
 function summary(trip, groups) {
   const self = me(trip)?.id;
-  const rows = groups.map(({ currency, net }) => {
-    const value = net.get(self) ?? 0;
-    return `<div class="balance-row"><span>${t(value > 0 ? 'youreOwed' : value < 0 ? 'youOwe' : 'settled')}</span><b class="${tone(value).trim()}">${e(fmt(value, currency))}</b></div>`;
-  }).join('');
-  return `<section class="summary-card ledger"><div class="summary-head"><span>${t('yourBalances')}</span>
+  const values = groups.map(({ currency, net }) => ({ currency, value: net.get(self) ?? 0 }));
+  const column = (label, items, kind) => `<div><span class="balance-label">${t(label)}</span>
+    ${items.map(({ currency, value }) => `<b class="${kind}">${e(fmt(Math.abs(value), currency))}</b>`).join('') || `<span class="balance-none">${t('nothing')}</span>`}</div>`;
+  const back = values.filter(item => item.value > 0), pay = values.filter(item => item.value < 0);
+  const body = !groups.length ? `<p>${t('noSharedExpenses')}</p>`
+    : !back.length && !pay.length ? `<p class="balance-done">${t('allSettled')}</p>`
+    : `<div class="balance-cols">${column('getBack', back, '')}${column('toPay', pay, 'owe')}</div>`;
+  return `<section class="summary-card ledger"><div class="summary-head"><span>${t('balancesTitle')}</span>
       ${groups.some(group => group.transfers.length) ? `<a class="pill lime small ledger-edit" href="${href('settle', { tripId: trip.id })}">${t('settleUp')} →</a>` : ''}</div>
-    ${rows || `<p>${t('noSharedExpenses')}</p>`}</section>`;
+    ${body}</section>`;
 }
 
 const head = trip => `<div class="page-head"><h1>${t('expenses')}</h1>
@@ -182,11 +186,13 @@ export function settleView(trip) {
         if (!pending) return;
         try { await recordSettlement(trip, pending.transfer, pending.request); }
         catch (error) {
-          if (error.code === 'staleSuggestion') { pending = null; dialog.close(); announce(t('staleSuggestion')); return; }
+          if (error.code === 'staleSuggestion') { pending = null; dialog.close(); render(); announce(t('staleSuggestion')); return; }
           throw error;
         }
         pending = null;
         dialog.close();
+        // The refresh after recording was held back while the dialog was open; show the updated suggestions now.
+        render();
         announce(t('paymentRecorded'));
       }));
       return () => { if (dialog.open) dialog.close(); };

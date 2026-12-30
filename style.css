@@ -289,9 +289,15 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 
 /* Shared ledger (Phase 5): Expenses, Balances, Settle up, the expense form */
 .summary-card.ledger { gap: 8px; }
-.balance-row { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; }
-.balance-row b { color: var(--lime); font-variant-numeric: tabular-nums; }
-.balance-row b.owe { color: #ffa395; } /* red that stays readable on the dark card */
+.balance-cols { display: grid; grid-template-columns: 1fr 1fr; padding-top: 12px; border-top: 1px solid #ffffff22; }
+.balance-cols > div { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.balance-cols > div + div { border-left: 1px solid #ffffff22; padding-left: 16px; }
+.balance-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #ffffffa8; }
+.balance-cols b { color: var(--lime); font-size: 20px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.balance-cols b.owe { color: #ffa395; } /* red that stays readable on the dark card */
+.balance-none { color: #ffffffa8; }
+.balance-done { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.balance-done::before { content: "✓"; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--lime); color: var(--deep); font-size: 12px; font-weight: 800; }
 .amount.owe { color: var(--danger); }
 .amount.total { color: var(--ink); } /* a cost, not money owed or coming back */
 /* Who paid: one row per traveler; the bar has one shade of evergreen per currency (rates.js sizes it roughly). */
