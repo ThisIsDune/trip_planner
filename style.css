@@ -318,9 +318,10 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 .payer-bar { display: flex; height: 8px; border-radius: 5px; background: var(--mist); overflow: hidden; }
 .payer-bar i, .payer-legend i { display: block; background: var(--evergreen); }
 .payer-amounts { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-.payer-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; color: var(--muted); padding-inline: 10px; }
+.payer-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 11px; line-height: 1.35; color: var(--muted); padding-inline: 10px; }
+.payer-legend .muted { font-size: inherit; } /* a footnote, not body text */
 .payer-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.payer-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.payer-legend i { width: 8px; height: 8px; border-radius: 2px; }
 .payer-filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 14px; background: var(--mist); font-size: 14px; font-weight: 600; }
 .payer-filter .quiet { min-height: 36px; }
 .currency-tag { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--mist); color: var(--deep); font-size: 11px; font-weight: 700; letter-spacing: .04em; vertical-align: 1px; }
