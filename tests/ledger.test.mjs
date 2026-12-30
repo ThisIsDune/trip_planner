@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { balances, equalShares, formatMoney, impact, paidBy, sharesFor, suggestTransfers } from '../ledger.js';
+import { balances, equalShares, formatAmount, formatMoney, impact, paidBy, sharesFor, suggestTransfers } from '../ledger.js';
 
 const members = [{ id: 'you', state: 'active' }, { id: 'maya', state: 'active' }, { id: 'leo', state: 'active' }];
 const even = (id, payerId, currency, amount, ids = ['you', 'maya', 'leo']) =>
@@ -64,6 +64,8 @@ test('JPY and three-decimal currencies stay in their own minor units', () => {
   assert.equal(formatMoney(1001, 'KWD'), '1.001 KWD');
   assert.equal(formatMoney(3600, 'USD'), '36 USD');
   assert.equal(formatMoney(-1250, 'EUR'), '12.50 EUR');
+  assert.equal(formatAmount(7300, 'GBP'), '73');
+  assert.equal(formatAmount(3650, 'GBP'), '36.50');
 });
 
 test('every currency sums to zero; broken data is caught', () => {

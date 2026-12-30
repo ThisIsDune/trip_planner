@@ -6,12 +6,13 @@ import { state, t, tf, e, dateText, avatar, announce, money, sheetHead, closeShe
 import { account } from '../sync.js';
 import { canEditContent } from '../sharing.js';
 import { minorUnits, currencyDigits, id } from '../model.js';
-import { balances, entries, formatMoney, paidBy, shareOf, sharesFor, equalShares } from '../ledger.js';
+import { balances, entries, formatAmount, formatMoney, paidBy, shareOf, sharesFor, equalShares } from '../ledger.js';
 import { RATES_DATE, roughUsd } from '../rates.js';
 import { deleteExpense, recordSettlement, reverseSettlement, saveExpense } from '../plan.js';
 import { saving } from './stop.js';
 
 const fmt = (amount, currency) => formatMoney(amount, currency, state.locale);
+const num = (amount, currency) => formatAmount(amount, currency, state.locale);
 const me = trip => trip.members.find(member => member.userId === account.user?.id);
 const member = (trip, memberId) => trip.members.find(item => item.id === memberId);
 const nameOf = (trip, memberId) => memberId === me(trip)?.id ? t('you') : member(trip, memberId)?.name || t('traveler');
@@ -95,11 +96,10 @@ export function expensesView(trip) {
   const list = entries(trip).map(({ kind, item }) => {
     if (kind === 'expense') {
       const share = shareOf(item, self);
-      const detail = tf('paidAmount', { name: nameOf(trip, item.payerId), amount: fmt(item.amount, item.currency) })
-        + (share === null ? ' · ' + t('notIncluded') : ' · ' + tf('yourShare', { amount: fmt(share, item.currency) }));
-      const tag = item.currency !== trip.currency ? ` <span class="currency-tag">${e(item.currency)}</span>` : '';
-      const title = (editable ? `<a href="${href('expense', { tripId: trip.id, expenseId: item.id })}">${e(item.description)}</a>` : e(item.description)) + tag;
-      // The row shows what the expense cost; the line under the name already says who paid and your share.
+      // The currency appears once, on the total at the right; the line under the name carries bare numbers.
+      const detail = tf('paidAmount', { name: nameOf(trip, item.payerId), amount: num(item.amount, item.currency) })
+        + (share === null ? ' · ' + t('notIncluded') : ' · ' + tf('yourShare', { amount: num(share, item.currency) }));
+      const title = editable ? `<a href="${href('expense', { tripId: trip.id, expenseId: item.id })}">${e(item.description)}</a>` : e(item.description);
       return row(face(trip, item.payerId), title, e(detail), e(fmt(item.amount, item.currency)), ' total', item.payerId);
     }
     const detail = tf('paidTo', { from: nameOf(trip, item.fromId), to: nameOf(trip, item.toId), amount: fmt(item.amount, item.currency) });

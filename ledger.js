@@ -119,9 +119,13 @@ export function sharesFor(values, members) {
 
 // "36 USD", "1,234.50 EUR", "1,500 JPY": a localized number followed by the ISO code. Whole amounts drop the decimals.
 export function formatMoney(amount, currency, locale = 'en') {
+  return formatAmount(amount, currency, locale) + ' ' + currency;
+}
+
+// The same number without the ISO code, for lines where the currency is already shown next to them.
+export function formatAmount(amount, currency, locale = 'en') {
   const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
   const scale = 10 ** digits;
   const value = Math.abs(amount) / scale;
-  const shown = new Intl.NumberFormat(locale, { minimumFractionDigits: amount % scale ? digits : 0, maximumFractionDigits: digits }).format(value);
-  return shown + ' ' + currency;
+  return new Intl.NumberFormat(locale, { minimumFractionDigits: amount % scale ? digits : 0, maximumFractionDigits: digits }).format(value);
 }
