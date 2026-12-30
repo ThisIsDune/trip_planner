@@ -498,10 +498,9 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
       if (draft.endDate) bookingEnd.value = draft.endDate;
       updateDateLabels();
       if (draft.provider) importedProvider = draft.provider;
-      if (draft.reference) {
-        fields.namedItem('reference').value = draft.reference;
-        fields.namedItem('status').value = 'booked';
-      }
+      if (draft.reference) fields.namedItem('reference').value = draft.reference;
+      // A confirmation email means the booking is made, with or without a readable reference.
+      fields.namedItem('status').value = 'booked';
       const taskMatch = editor.querySelector('[data-task-match]');
       const chosen = trip.bookings.find(item => item.id === forTask && item.status === 'todo');
       const candidates = matchingTasks(trip, draft);
