@@ -99,14 +99,8 @@ export function tripFromDraft(draft) {
   };
 }
 
-export function matchingTasks(trip, draft) {
-  return trip.bookings.filter(booking => {
-    if (booking.status !== 'todo' || (draft.category && draft.category !== booking.category)) return false;
-    const linkedDate = trip.stops.find(stop => stop.id === booking.stopId)?.date || booking.date;
-    const start = booking.bookingStart || linkedDate || booking.bookingEnd;
-    const end = booking.bookingEnd || start;
-    const draftStart = draft.date || draft.endDate;
-    const draftEnd = draft.endDate || draftStart;
-    return !start || !draftStart || (start <= draftEnd && end >= draftStart);
-  });
+// Trips that look like this draft imported before: same name (ignoring case and spacing) and the same dates.
+export function sameTrips(trips, draft) {
+  const name = value => (value ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  return trips.filter(trip => name(trip.title) === name(draft.title) && trip.start === draft.start && trip.end === draft.end);
 }

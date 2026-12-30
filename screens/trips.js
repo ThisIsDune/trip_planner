@@ -1,7 +1,7 @@
 // My trips, the New trip sheets and the Who's going sheet (design screens 0, 42–48).
 import { id } from '../model.js';
 import { arrangeTrips, tripStatus } from '../countdown.js';
-import { readTripDraft, tripFromDraft } from '../trip-draft.js';
+import { readTripDraft, sameTrips, tripFromDraft } from '../trip-draft.js';
 import { tripDays } from '../itinerary.js';
 import { href } from '../router.js';
 import { state, t, tf, e, dates, dateText, today, avatar, announce, persist, navigate, sheetHead } from '../ui.js';
@@ -139,9 +139,15 @@ function draftPreview(draft) {
 
 function importSheet() {
   if (staged) {
+    // Importing the same draft twice is usually a retry: offer the trip that already exists first.
+    const existing = sameTrips(state.trips, staged)[0];
+    const actions = existing
+      ? `<section class="explainer" role="status"><h3>${t('alreadyImported')}</h3><p>${e(tf('alreadyImportedHelp', { title: existing.title }))}</p></section>
+        <div class="stack"><a class="pill primary wide" href="${href('itinerary', { tripId: existing.id })}">${t('openExistingTrip')}</a>
+        <button type="button" class="mist wide" data-action="create-imported">${t('createAnotherCopy')}</button><button type="button" class="mist wide" data-action="edit-draft">${t('back')}</button></div>`
+      : `<div class="stack"><button type="button" class="primary wide" data-action="create-imported">${t('createTrip')}</button><button type="button" class="mist wide" data-action="edit-draft">${t('back')}</button></div>`;
     return {
-      html: sheetHead(t('previewImported')) + draftPreview(staged) + `<p class="error" role="alert"></p>
-        <div class="stack"><button type="button" class="primary wide" data-action="create-imported">${t('createTrip')}</button><button type="button" class="mist wide" data-action="edit-draft">${t('back')}</button></div>`,
+      html: sheetHead(t('previewImported')) + draftPreview(staged) + `<p class="error" role="alert"></p>${actions}`,
       mount(sheet) {
         sheet.querySelector('[data-action="edit-draft"]').addEventListener('click', () => { staged = { ...staged, editing: true }; navigate(href('import'), { replace: true }); });
         sheet.querySelector('[data-action="create-imported"]').addEventListener('click', async () => {

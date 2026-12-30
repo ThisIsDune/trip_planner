@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Expense categories</title>
+<meta name="claude:search" content="Ten phone mockups of a group trip planner's Expenses tab with category icons on each expense (food, groceries, transport, stay, sightseeing, entertainment, shopping) and a category picker in the add-expense sheet. Built on the split-bars who-paid layout; amounts stay in their original currency.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap">
+<style>
+/* Review board: intro, the base version full width, nine variations, then a comparison. Each version shows the Expenses screen and its + Expense sheet. */
+:root {
+  --bg: #f4f5ef; --surface: #ffffff; --text: #182e25; --soft: #53665c; --line: #d8ded4; --chip: #e5ede2;
+  --display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Phone mocks are literal app screens: they keep the app's light palette in both themes. */
+  --paper: #f9f9f3; --ink: #182e25; --evergreen: #19533a; --deep: #143e30; --lime: #d7f47c;
+  --mist: #e5ede2; --muted: #53665c; --divider: #d8ded4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --bg: #0f1814; --surface: #16221d; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; --chip: #21312a; }
+}
+:root[data-theme="dark"] { color-scheme: dark; --bg: #0f1814; --surface: #16221d; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; --chip: #21312a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+.wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.intro { display: grid; gap: 14px; max-width: 72ch; }
+.round { font-size: 14px; color: var(--soft); font-weight: 600; }
+.intro h1 { font-family: var(--display); font-weight: 500; font-size: clamp(34px, 6vw, 50px); line-height: 1.05; letter-spacing: -.015em; }
+.intro p { color: var(--soft); font-size: 16px; }
+.intro strong { color: var(--text); }
+.keyrow { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 14px 16px; border-radius: 16px; background: var(--paper); color: var(--ink); max-width: 100%; }
+.keyrow span { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+
+.board { display: grid; gap: 56px; }
+.concept { display: grid; gap: 20px; padding-bottom: 48px; border-bottom: 1px solid var(--line); }
+@media (min-width: 900px) { .concept { grid-template-columns: minmax(0, 1fr) auto; gap: 40px; } }
+.notes { display: grid; gap: 10px; align-content: start; max-width: 60ch; }
+.num { font-size: 14px; font-weight: 600; color: var(--soft); }
+.notes h2 { font-family: var(--display); font-weight: 500; font-size: 28px; line-height: 1.12; }
+.concept.base .notes h2 { font-size: 34px; }
+.notes p { color: var(--soft); font-size: 14px; }
+.notes p b { color: var(--text); font-weight: 650; }
+.notes ul { margin: 2px 0 0; padding-left: 18px; color: var(--soft); font-size: 14px; display: grid; gap: 4px; }
+.phones { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.cap { font-size: 13px; color: var(--soft); margin: 0 0 8px 4px; font-weight: 500; }
+
+/* ---------- Phone ---------- */
+.phone { width: 320px; max-width: 100%; background: var(--paper); color: var(--ink); border-radius: 32px; border: 1px solid #c9d3c9;
+  box-shadow: 0 1px 2px #0000000d, 0 18px 40px -24px #143e3055; overflow: hidden; font: 14px/1.4 var(--body); font-variant-numeric: tabular-nums; }
+.ph-top { display: flex; justify-content: space-between; align-items: center; margin: 0 18px; min-height: 50px; border-bottom: 1px solid var(--divider); font-size: 13px; }
+.ph-top b { font-weight: 650; color: var(--evergreen); }
+.ph-top span { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.ph-top span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #2e9a63; }
+.ph-main { padding: 18px 16px 22px; display: grid; gap: 14px; }
+.m-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.m-head h3 { font-size: 27px; letter-spacing: -.02em; line-height: 1.1; }
+.pill { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border-radius: 30px; background: var(--mist); color: var(--deep); font-weight: 650; font-size: 13px; white-space: nowrap; }
+.pill.primary { background: var(--evergreen); color: #fff; }
+.pill.lime { background: var(--lime); color: var(--deep); min-height: 28px; padding: 3px 11px; font-size: 12px; }
+.card { display: grid; gap: 6px; padding: 16px 18px; border-radius: 20px; background: var(--deep); color: #fff; }
+.card .ch { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.card .br { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
+.card .br b { color: var(--lime); }
+.card .br b.owe { color: #ffa395; }
+.lbl { font-size: 13px; color: var(--muted); font-weight: 650; }
+.row-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mut { color: var(--muted); font-size: 12px; }
+.av { flex: 0 0 auto; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; border: 2px solid #fff; }
+.av.sm { width: 22px; height: 22px; font-size: 10px; border-width: 1.5px; }
+.who { display: grid; gap: 2px; }
+.w { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 12px; font-size: 13px; }
+.w.on { background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }
+.w.dim { opacity: .5; }
+.w .nm { font-weight: 650; }
+.bar { height: 8px; border-radius: 5px; background: var(--mist); overflow: hidden; display: flex; margin-top: 4px; }
+.bar i { display: block; height: 100%; }
+.legend { display: flex; gap: 10px; font-size: 12px; color: var(--muted); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; background: var(--ink); }
+.filterbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--mist); border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+.filterbar .l { display: inline-flex; align-items: center; gap: 8px; }
+.more { color: var(--evergreen); font-weight: 650; font-size: 13px; }
+.code { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 5px; border-radius: 5px; background: var(--mist); color: var(--deep); vertical-align: 1px; }
+
+/* Category icon */
+.ic { flex: 0 0 auto; position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; }
+.ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ic.sm { width: 24px; height: 24px; border-radius: 7px; }
+.ic.sm svg { width: 15px; height: 15px; }
+.ic.lg { width: 44px; height: 44px; border-radius: 14px; }
+.ic.lg svg { width: 24px; height: 24px; }
+.ic.quiet { background: transparent !important; color: var(--ink) !important; border: 1.5px solid var(--divider); border-radius: 50%; }
+.ic.bare { background: transparent !important; width: 24px; }
+.ic .badge { position: absolute; right: -5px; bottom: -5px; }
+
+/* Feed */
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.feed li + li { border-top: 1px solid var(--divider); }
+.feed li.stripe { padding-left: 10px; border-left: 4px solid; border-radius: 2px; }
+.feed .t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.feed .t strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.feed .t span { color: var(--muted); font-size: 12px; }
+.feed .a { display: grid; justify-items: end; gap: 1px; font-weight: 700; white-space: nowrap; }
+.sec { display: flex; align-items: center; gap: 10px; padding: 12px 0 6px; border-bottom: 1px solid var(--divider); font-size: 13px; }
+.sec b { font-weight: 700; }
+.sec .tot { margin-left: auto; font-weight: 700; }
+.catrow { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.cchip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 4px; border-radius: 20px; background: #fff; border: 1px solid var(--divider); font-size: 12px; font-weight: 600; color: var(--deep); white-space: nowrap; }
+.cchip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.cchip.on .ic { background: #ffffff22 !important; color: #fff !important; }
+.ctot { flex: 0 0 auto; display: grid; justify-items: start; gap: 4px; padding: 8px 10px; border-radius: 14px; background: #fff; border: 1px solid var(--divider); font-size: 12px; min-width: 96px; }
+.ctot b { font-weight: 650; font-size: 12px; }
+
+/* ---------- + Expense sheet ---------- */
+.phone.modal { background: #6f7b74; }
+.behind { background: var(--paper); opacity: .38; max-height: 150px; overflow: hidden; }
+.sheet { background: #fff; border-radius: 24px 24px 0 0; margin-top: -24px; position: relative; padding: 10px 16px 20px; display: grid; gap: 12px; }
+.grab { width: 38px; height: 5px; border-radius: 3px; background: var(--divider); justify-self: center; }
+.sh-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; font-size: 14px; }
+.sh-head b { font-size: 16px; font-weight: 700; }
+.sh-head .x { color: var(--evergreen); font-weight: 600; }
+.sh-head .r { justify-self: end; color: var(--muted); font-size: 12px; }
+.field { display: grid; gap: 4px; }
+.field > span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.input { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 8px 12px; border-radius: 12px; background: var(--paper); border: 1px solid var(--divider); font-size: 14px; font-weight: 500; }
+.input.amt { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.cur { font-size: 13px; font-weight: 700; background: var(--mist); color: var(--deep); border-radius: 20px; padding: 4px 10px; white-space: nowrap; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.add { min-height: 46px; border-radius: 14px; background: var(--evergreen); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 15px; }
+.add.off { background: var(--mist); color: var(--muted); }
+.need { color: #9b2b29; font-size: 12px; font-weight: 600; }
+.cgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.cgrid .opt { display: grid; justify-items: center; gap: 4px; padding: 8px 2px 6px; border-radius: 14px; font-size: 11px; font-weight: 600; text-align: center; line-height: 1.2; color: var(--deep); }
+.cgrid .opt.on { background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink); }
+.cgrid.big { grid-template-columns: 1fr 1fr; gap: 8px; }
+.cgrid.big .opt { grid-template-columns: auto 1fr; justify-items: start; align-items: center; gap: 10px; padding: 10px; font-size: 13px; text-align: left; background: var(--paper); border: 1px solid var(--divider); }
+.cgrid.icons { grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.cgrid.icons .opt { padding: 4px 0; }
+.rlist { display: grid; border: 1px solid var(--divider); border-radius: 14px; overflow: hidden; }
+.rlist div { display: flex; align-items: center; gap: 10px; padding: 7px 12px; font-size: 13px; font-weight: 600; }
+.rlist div + div { border-top: 1px solid var(--divider); }
+.rlist .dot { margin-left: auto; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--divider); }
+.rlist .on .dot { border: 5px solid var(--evergreen); }
+.suggest { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 12px; background: var(--paper); border: 1px solid var(--divider); font-size: 14px; font-weight: 600; }
+.suggest small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+.suggest .more { margin-left: auto; }
+.steps { font-size: 12px; color: var(--muted); font-weight: 600; }
+.bigamt { text-align: center; display: grid; gap: 6px; justify-items: center; padding: 6px 0 2px; }
+.bigamt b { font-size: 40px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.keys span { min-height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--paper); font-size: 18px; font-weight: 600; }
+
+/* ---------- Comparison ---------- */
+.compare { display: grid; gap: 14px; }
+.compare h2, .rec h2 { font-family: var(--display); font-weight: 500; font-size: 30px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.cmp { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 14px; }
+.cmp th, .cmp td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.cmp thead th { font-size: 13px; color: var(--soft); font-weight: 600; }
+.cmp tbody tr:last-child td { border-bottom: 0; }
+.cmp td:first-child { font-weight: 600; white-space: nowrap; }
+.cmp td { color: var(--soft); }
+.rec { display: grid; gap: 12px; max-width: 72ch; }
+.rec li { color: var(--soft); }
+.rec strong { color: var(--text); }
+.rec ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro">
+    <span class="round">Trip planner, Expenses round 3</span>
+    <h1>Expense categories</h1>
+    <p>All ten start from the <strong>Split bars</strong> screen you picked: the balances card, a who-paid bar per traveler shaded by currency, and the expense list. Each expense row now shows a <strong>category icon</strong> where the payer’s avatar was, and the payer’s name moves into the line underneath. Each version also shows its <strong>+ Expense</strong> sheet, where you choose a category.</p>
+    <p>Same sample trip as before: four travelers in Lisbon and London, paying in euros, pounds and one booking in US dollars. Amounts always stay in the currency they were paid in, and the bars use a rough euro estimate only for their length.</p>
+    <div class="keyrow" id="key"></div>
+  </header>
+
+  <section class="board" id="board"></section>
+
+  <section class="compare">
+    <h2>How the versions compare</h2>
+    <div class="tablewrap"><table class="cmp" id="cmp"></table></div>
+  </section>
+
+  <section class="rec">
+    <h2>Where I would start</h2>
+    <ol>
+      <li><strong>Build version 1.</strong> Tinted icon tiles are easy to tell apart at a glance, and the eight-tile grid picks a category in one tap without scrolling.</li>
+      <li><strong>Add the suggestion from version 6</strong> next. Guessing the category from the description (“dinner” is Food &amp; drink) means most expenses need no extra tap, and it can start with a short word list before anything smarter.</li>
+      <li><strong>Hold off on filtering by category (versions 5 and 9)</strong> until people ask for it. Filtering by who paid already covers the common question, and a second filter row adds weight to a screen you wanted kept simple.</li>
+      <li><strong>Existing expenses</strong> have no category yet. They can show the Other icon until someone edits them, or get a one-time guess from their description.</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+// ---------- Categories ----------
+const CAT = {
+  food:  { name: 'Food & drink',  short: 'Food',     bg: '#fbe3d3', fg: '#9a4a1f', d: '<path d="M6 3v6a2 2 0 0 0 4 0V3M8 11v10M17 21V3c-2 1.4-3 4-3 8h3"/>' },
+  groc:  { name: 'Groceries',     short: 'Groceries', bg: '#e6efcf', fg: '#4f6b12', d: '<path d="M3.5 9h17l-1.8 10.2a1 1 0 0 1-1 .8H6.3a1 1 0 0 1-1-.8z"/><path d="M8.5 9 11 4M15.5 9 13 4M9 13v3M12 13v3M15 13v3"/>' },
+  trans: { name: 'Transport',     short: 'Transport', bg: '#dbe7f3', fg: '#2d5b8a', d: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M9 17l-2 4M15 17l2 4M9 13.5h0M15 13.5h0"/>' },
+  stay:  { name: 'Stay',          short: 'Stay',     bg: '#ece2f0', fg: '#6e3f73', d: '<path d="M3 19V6M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11.5" r="1.6"/>' },
+  sight: { name: 'Sightseeing',   short: 'Sights',   bg: '#d9efe6', fg: '#1d6b4f', d: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7 10 4.5h4L15.5 7"/><circle cx="12" cy="13.5" r="3.3"/>' },
+  ent:   { name: 'Entertainment', short: 'Fun',      bg: '#f6dde4', fg: '#9b2b4f', d: '<path d="M3.5 8a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v2.2a2 2 0 0 0 0 3.6V16a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-2.2a2 2 0 0 0 0-3.6z"/><path d="M14.5 7.5v9" stroke-dasharray="1.5 2.2"/>' },
+  shop:  { name: 'Shopping',      short: 'Shopping', bg: '#f3ead0', fg: '#7a5a12', d: '<path d="M5.5 8h13l-1 12.2H6.5z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>' },
+  other: { name: 'Other',         short: 'Other',    bg: '#e8eae6', fg: '#53665c', d: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>' }
+};
+const CATS = Object.keys(CAT);
+
+// ---------- Sample trip (minor units) ----------
+const P = [
+  { id: 'y', name: 'You', c: '#19533a' }, { id: 'm', name: 'Maya', c: '#b5602a' },
+  { id: 't', name: 'Theo', c: '#3a6ea5' }, { id: 'p', name: 'Priya', c: '#8a4f86' }
+];
+const ALL = P.map(p => p.id);
+const RATE = { EUR: 1, GBP: 1.19, USD: 0.92 }; // sample, bar length only
+const CURS = ['EUR', 'GBP', 'USD'];
+const CUR_TINT = { EUR: 1, GBP: .6, USD: .32 };
+const DAYS = ['Sat 14', 'Sun 15', 'Mon 16', 'Tue 17', 'Wed 18'];
+const E = [
+  [0, 'Alfama apartment, 3 nights', 'stay', 'y', 'EUR', 84000],
+  [0, 'Time Out Market dinner', 'food', 'm', 'EUR', 9600],
+  [1, 'Tram 28 day passes', 'trans', 't', 'EUR', 2560],
+  [1, 'Jerónimos Monastery', 'sight', 'y', 'EUR', 4800],
+  [1, 'Pingo Doce groceries', 'groc', 'm', 'EUR', 4230],
+  [2, 'Sintra day tour, booked online', 'sight', 'p', 'USD', 19600],
+  [2, 'Fado at Tasca do Chico', 'ent', 'm', 'EUR', 7200, ['y', 'm', 'p']],
+  [3, 'Shoreditch flat, 2 nights', 'stay', 'p', 'GBP', 38000],
+  [3, 'Dishoom dinner', 'food', 't', 'GBP', 9200],
+  [4, 'Oyster top-ups', 'trans', 't', 'GBP', 6000],
+  [4, 'Borough Market lunch', 'food', 'y', 'GBP', 3800]
+].map(([day, desc, cat, payer, cur, amount, split = ALL], i) => {
+  const chosen = ALL.filter(id => split.includes(id)), base = Math.floor(amount / chosen.length), extra = amount % chosen.length;
+  return { i, day, desc, cat, payer, cur, amount, shares: Object.fromEntries(chosen.map((id, k) => [id, base + (k < extra ? 1 : 0)])) };
+}).reverse();
+const SETTLE = [{ from: 't', to: 'y', cur: 'EUR', amount: 5000 }];
+
+const zero = () => Object.fromEntries(CURS.map(c => [c, 0]));
+const paid = Object.fromEntries(ALL.map(id => [id, zero()]));
+const used = Object.fromEntries(ALL.map(id => [id, zero()]));
+for (const x of E) { paid[x.payer][x.cur] += x.amount; for (const [id, s] of Object.entries(x.shares)) used[id][x.cur] += s; }
+const net = Object.fromEntries(ALL.map(id => [id, Object.fromEntries(CURS.map(c => [c, paid[id][c] - used[id][c]]))]));
+for (const s of SETTLE) { net[s.from][s.cur] += s.amount; net[s.to][s.cur] -= s.amount; }
+const paidHome = id => CURS.reduce((a, c) => a + paid[id][c] * RATE[c], 0);
+const maxHome = Math.max(...ALL.map(paidHome));
+
+// ---------- Helpers ----------
+const fmts = Object.fromEntries(CURS.map(c => [c, new Intl.NumberFormat('en-IE', { style: 'currency', currency: c })]));
+const m = (v, c) => fmts[c].format(v / 100);
+const m0 = (v, c) => fmts[c].format(Math.round(v / 100)).replace(/\.00$/, '');
+const who = id => P.find(p => p.id === id);
+const av = (id, sm) => `<span class="av${sm ? ' sm' : ''}" style="background:${who(id).c}" aria-hidden="true">${who(id).name[0]}</span>`;
+const list = id => CURS.filter(c => paid[id][c]).map(c => m0(paid[id][c], c)).join(' · ');
+const sumBy = items => CURS.map(c => [c, items.filter(x => x.cur === c).reduce((a, x) => a + x.amount, 0)]).filter(([, v]) => v).map(([c, v]) => m0(v, c)).join(' + ');
+const ofCat = (k, items = E) => items.filter(x => x.cat === k);
+
+const ic = (k, cls = '', extra = '') => `<span class="ic ${cls}" style="background:${CAT[k].bg};color:${CAT[k].fg}" role="img" aria-label="${CAT[k].name}"><svg viewBox="0 0 24 24">${CAT[k].d}</svg>${extra}</span>`;
+
+const phone = (inner, cap) => `<div><p class="cap">${cap}</p><div class="phone"><div class="ph-top"><b>‹ Lisbon &amp; London</b><span>Synced</span></div><div class="ph-main">${inner}</div></div></div>`;
+const head = () => `<div class="m-head"><h3>Expenses</h3><span class="pill primary">+ Expense</span></div>`;
+const balLine = c => { const v = net.y[c]; if (!v) return ''; return `<div class="br"><span>${v > 0 ? 'You’re owed' : 'You owe'}</span><b class="${v < 0 ? 'owe' : ''}">${m(Math.abs(v), c)}</b></div>`; };
+const card = () => `<div class="card"><div class="ch"><span>Your balances</span><span class="pill lime">Settle up</span></div>${CURS.map(balLine).join('')}</div>`;
+
+// Split bars: one row per traveler, bar shaded by currency. `sel` highlights one traveler.
+const split = sel => `<div class="row-h"><span class="lbl">Who paid</span><span class="legend">${CURS.map(c => `<span><span class="sw" style="opacity:${CUR_TINT[c]}"></span>${c}</span>`).join('')}</span></div>
+  <div class="who">${ALL.map(id => `<div class="w ${sel ? (sel === id ? 'on' : 'dim') : ''}">${av(id)}<div>
+    <div class="row-h"><span class="nm">${who(id).name}</span><span class="mut">${list(id)}</span></div>
+    <div class="bar">${CURS.map(c => `<i style="width:${(paid[id][c] * RATE[c] / maxHome * 100).toFixed(1)}%;background:${who(id).c};opacity:${CUR_TINT[c]}"></i>`).join('')}</div></div></div>`).join('')}</div>`;
+
+// Expense row. `icon(x)` draws the category mark.
+const detail = x => `${x.payer === 'y' ? 'You' : who(x.payer).name} paid · ${x.shares.y == null ? 'not in your split' : 'your share ' + m(x.shares.y, x.cur)}`;
+const tile = x => ic(x.cat);
+function row(x, o = {}) {
+  const icon = (o.icon || tile)(x);
+  const code = x.cur !== 'EUR' && o.code !== false ? ` <span class="code">${x.cur}</span>` : '';
+  const style = o.stripe ? ` class="stripe" style="border-left-color:${CAT[x.cat].fg}"` : '';
+  return `<li${style}>${icon}<div class="t"><strong>${x.desc}${code}</strong><span>${(o.detail || detail)(x)}</span></div><span class="a">${m(x.amount, x.cur)}</span></li>`;
+}
+const feed = (items, o) => `<ul class="feed">${items.map(x => row(x, o)).join('')}</ul>`;
+const moreLink = n => `<span class="more">Show ${n} older</span>`;
+
+// ---------- + Expense sheet ----------
+const sheet = (body, cap, title = 'New expense', right = '') => `<div><p class="cap">${cap}</p><div class="phone modal">
+  <div class="behind"><div class="ph-top"><b>‹ Lisbon &amp; London</b><span>Synced</span></div><div class="ph-main">${head()}${card()}</div></div>
+  <div class="sheet"><span class="grab"></span><div class="sh-head"><span class="x">Cancel</span><b>${title}</b><span class="r">${right}</span></div>${body}</div></div></div>`;
+const field = (label, inner, cls = '') => `<label class="field"><span>${label}</span><div class="input ${cls}">${inner}</div></label>`;
+const desc = (t = 'Dishoom dinner') => field('What was it?', t);
+const amount = () => field('Amount', `92.00<span class="cur">GBP £ ▾</span>`, 'amt');
+const payerSplit = () => `<div class="two">${field('Paid by', `<span style="display:inline-flex;align-items:center;gap:8px">${av('t', 1)}Theo</span>`)}${field('Split', 'Everyone (4)')}</div>`;
+const addBtn = (off) => `<span class="add${off ? ' off' : ''}">Add expense</span>`;
+const catField = inner => `<div class="field"><span>Category</span>${inner}</div>`;
+const grid = (sel, cls = '', label = true, size = '') => `<div class="cgrid ${cls}">${CATS.map(k => `<span class="opt ${k === sel ? 'on' : ''}">${ic(k, size)}${label ? `<span>${cls === 'big' ? CAT[k].name : CAT[k].short}</span>` : ''}</span>`).join('')}</div>`;
+const chipsRow = (sel, wrap) => `<div class="catrow" ${wrap ? 'style="flex-wrap:wrap"' : ''}>${CATS.map(k => `<span class="cchip ${k === sel ? 'on' : ''}">${ic(k, 'sm')}${CAT[k].short}</span>`).join('')}</div>`;
+
+// ---------- Versions ----------
+const V = [];
+
+V.push({
+  name: 'Tinted tiles', base: true,
+  idea: 'Each expense gets a rounded tile in its category’s colour with a simple line icon. The payer moves to the grey line under the description. In the sheet, the category is a grid of eight tiles: one tap, no scrolling.',
+  sheetNote: '<b>Category picker:</b> a 4 × 2 grid under the amount. Add expense stays disabled until a category is picked.',
+  bullets: ['Colours are soft so they don’t compete with the payer colours in the bars above.', 'Each icon also has a written label for screen readers.', 'Old expenses without a category show the Other icon.'],
+  screen: () => head() + card() + split() + feed(E.slice(0, 6)) + moreLink(5),
+  sheet: () => desc() + amount() + catField(grid('food')) + payerSplit() + addBtn()
+});
+
+V.push({
+  name: 'Quiet outlines',
+  idea: 'Icons are drawn in dark ink inside a thin circle, with no colour. The list stays calm, and the only colours on screen are the travelers’ bars and the balances card.',
+  sheetNote: '<b>Category picker:</b> one row of chips that scrolls sideways, each with an icon and a short name.',
+  screen: () => head() + card() + split() + feed(E.slice(0, 6), { icon: x => ic(x.cat, 'quiet') }) + moreLink(5),
+  sheet: () => desc() + amount() + catField(chipsRow('food')) + payerSplit() + addBtn()
+});
+
+V.push({
+  name: 'Colour edge',
+  idea: 'A coloured edge on the left of each row marks the category, with a small icon in the same colour. In a long list you can run your eye down the edge to find one colour, like the orange food rows.',
+  sheetNote: '<b>Category picker:</b> a short list with radio buttons. The four most used categories show first, with the rest behind “More categories”.',
+  screen: () => head() + card() + split() + feed(E.slice(0, 6), { stripe: true, icon: x => `<span class="ic bare" style="color:${CAT[x.cat].fg}" role="img" aria-label="${CAT[x.cat].name}"><svg viewBox="0 0 24 24">${CAT[x.cat].d}</svg></span>` }),
+  sheet: () => desc() + amount() + catField(`<div class="rlist">${['food', 'stay', 'trans', 'sight'].map(k => `<div class="${k === 'food' ? 'on' : ''}">${ic(k, 'sm')}${CAT[k].name}<span class="dot"></span></div>`).join('')}<div><span class="more">More categories</span></div></div>`) + payerSplit() + addBtn()
+});
+
+V.push({
+  name: 'Grouped by category',
+  idea: 'The list is split into one section per category, each headed by its icon and its total. Totals list each currency separately, so food reads “€96 + £130”. Rows inside a section drop the icon.',
+  sheetNote: '<b>Category picker:</b> the same tile grid as version 1. A new expense lands in its category’s section.',
+  screen: () => head() + card() + split() + ['food', 'stay', 'trans'].map(k => `<div class="sec">${ic(k, 'sm')}<b>${CAT[k].name}</b><span class="tot">${sumBy(ofCat(k))}</span></div>${feed(ofCat(k), { icon: () => '' })}`).join('') + `<span class="more">Show 3 more categories</span>`,
+  sheet: () => desc() + amount() + catField(grid('food')) + payerSplit() + addBtn()
+});
+
+V.push({
+  name: 'Category filter chips',
+  idea: 'A row of category chips sits between the who-paid bars and the list. Tap one to show only that category; tap a traveler too for “Theo’s food”. The bar above the list says what’s showing and clears it.',
+  sheetNote: '<b>Category picker:</b> the same chips, wrapped onto two lines so all eight show at once.',
+  screen: () => head() + card() + split() + chipsRow('food') + `<div class="filterbar"><span class="l">${ic('food', 'sm')}Food &amp; drink · ${sumBy(ofCat('food'))}</span><span class="more">Clear</span></div>` + feed(ofCat('food')),
+  sheet: () => desc() + amount() + catField(chipsRow('food', true)) + payerSplit() + addBtn()
+});
+
+V.push({
+  name: 'Suggested category',
+  idea: 'The list uses the tinted tiles. In the sheet, typing a description fills in a likely category: “dinner” suggests Food & drink. Most expenses need no extra tap, and Change opens the full grid.',
+  sheetNote: '<b>Category picker:</b> one suggested category with a Change link. If nothing matches, the grid opens on its own.',
+  screen: () => head() + card() + split() + feed(E.slice(0, 6)) + moreLink(5),
+  sheet: () => desc() + catField(`<div class="suggest">${ic('food')}<span>Food &amp; drink<small>Suggested from “dinner”</small></span><span class="more">Change</span></div>`) + amount() + payerSplit() + addBtn()
+});
+
+V.push({
+  name: 'Category first',
+  idea: 'Tapping + Expense opens straight onto “What was it for?” with large tiles. Picking one moves on to amount and payer. Icons in the list are a little larger to match.',
+  sheetNote: '<b>Category picker:</b> step 1 of 2, a full grid of large labelled tiles. Tapping a tile continues; there is no extra button.',
+  screen: () => head() + card() + split() + feed(E.slice(0, 5), { icon: x => ic(x.cat, 'lg') }) + moreLink(6),
+  sheet: () => `<p style="font-size:20px;font-weight:700;letter-spacing:-.01em">What was it for?</p>${grid('', 'big', true, 'sm')}`,
+  sheetTitle: 'New expense', sheetRight: 'Step 1 of 2'
+});
+
+V.push({
+  name: 'Icon with payer badge',
+  idea: 'The category tile carries a small badge with the payer’s initial, so you can see what it was and who paid without reading. Here the list is filtered to Theo from the who-paid bars.',
+  sheetNote: '<b>Category picker:</b> a single row of eight icons with no labels; the chosen category’s name appears under the row.',
+  screen: () => head() + card() + split('t') + `<div class="filterbar"><span class="l">${av('t', 1)}Theo’s ${E.filter(x => x.payer === 't').length} expenses</span><span class="more">Show all</span></div>`
+    + feed(E.filter(x => x.payer === 't'), { icon: x => ic(x.cat, '', `<span class="badge">${av(x.payer, 1)}</span>`), detail: x => `${DAYS[x.day]} · your share ${m(x.shares.y, x.cur)}` }),
+  sheet: () => desc() + amount() + catField(`${grid('food', 'icons', false, 'sm')}<span class="mut" style="text-align:center">Food &amp; drink</span>`) + payerSplit() + addBtn()
+});
+
+V.push({
+  name: 'Category totals',
+  idea: 'Under the who-paid bars, a row of small cards shows what the group spent in each category, per currency. No chart, just numbers. Tapping a card filters the list to that category.',
+  sheetNote: '<b>Category picker:</b> the four categories this trip uses most, then a More tile for the other four.',
+  screen: () => head() + card() + split() + `<div class="row-h"><span class="lbl">By category</span><span class="mut">Tap to filter</span></div><div class="catrow">${['stay', 'food', 'sight', 'trans', 'ent', 'groc'].map(k => `<div class="ctot">${ic(k, 'sm')}<b>${CAT[k].short}</b><span class="mut">${sumBy(ofCat(k))}</span></div>`).join('')}</div>` + feed(E.slice(0, 4)) + moreLink(7),
+  sheet: () => desc() + amount() + catField(`<div class="cgrid">${['food', 'stay', 'trans', 'sight'].map(k => `<span class="opt ${k === 'food' ? 'on' : ''}">${ic(k)}<span>${CAT[k].short}</span></span>`).join('')}</div><span class="more" style="text-align:center">More categories</span>`) + payerSplit() + addBtn()
+});
+
+V.push({
+  name: 'Keypad sheet',
+  idea: 'The sheet is built for entering an amount quickly at a till: a big number, the currency right under it, the category icons, then a keypad. Description is optional. The list shows each tile with its currency tag.',
+  sheetNote: '<b>Category picker:</b> a row of icons between the amount and the keypad. Until one is picked, the button says what’s missing.',
+  screen: () => head() + card() + split() + feed(E.slice(0, 6), { detail: x => `${DAYS[x.day]} · ${x.payer === 'y' ? 'You' : who(x.payer).name} paid` }) + moreLink(5),
+  sheet: () => `<div class="bigamt"><b>£92.00</b><span class="cur">GBP £ ▾</span></div>${grid('', 'icons', false, 'sm')}<span class="need" style="text-align:center">Pick a category to add this expense</span>
+    <div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map(k => `<span>${k}</span>`).join('')}</div>${addBtn(true)}`
+});
+
+// ---------- Render ----------
+document.getElementById('key').innerHTML = CATS.map(k => `<span>${ic(k, 'sm')}${CAT[k].name}</span>`).join('');
+document.getElementById('board').innerHTML = V.map((v, k) => `<article class="concept${v.base ? ' base' : ''}">
+  <div class="notes"><span class="num">Version ${k + 1}${v.base ? ', the base' : ''}</span><h2>${v.name}</h2><p>${v.idea}</p><p>${v.sheetNote}</p>
+  ${v.bullets ? `<ul>${v.bullets.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}</div>
+  <div class="phones">${phone(v.screen(), 'Expenses')}${sheet(v.sheet(), '+ Expense', v.sheetTitle, v.sheetRight)}</div></article>`).join('');
+
+const C = [
+  ['Icon in the list', 'Tinted tile', 'Outline, no colour', 'Coloured edge', 'In section headers', 'Tinted tile', 'Tinted tile', 'Larger tile', 'Tile + payer badge', 'Tinted tile', 'Tinted tile'],
+  ['Category picker', '4 × 2 grid', 'Scrolling chips', 'Radio list', '4 × 2 grid', 'Wrapped chips', 'Suggested, then grid', 'Step 1, large grid', 'Icon row, no labels', 'Top 4 + More', 'Icon row + keypad'],
+  ['Filter by category', 'No', 'No', 'No', 'Sections instead', 'Yes, chips', 'No', 'No', 'No', 'Yes, total cards', 'No'],
+  ['Taps to pick', '1', '1–2', '1–2', '1', '1', 'Usually 0', '1', '1', '1–2', '1']
+];
+document.getElementById('cmp').innerHTML = `<thead><tr><th>Version</th>${C.map(r => `<th>${r[0]}</th>`).join('')}</tr></thead><tbody>`
+  + V.map((v, k) => `<tr><td>${k + 1}. ${v.name}</td>${C.map(r => `<td>${r[k + 1]}</td>`).join('')}</tr>`).join('') + '</tbody>';
+</script>
+</body>
+</html>

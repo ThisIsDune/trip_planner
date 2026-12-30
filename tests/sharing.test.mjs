@@ -18,7 +18,8 @@ test('roles map to capabilities, and device trips stay fully editable', () => {
   const device = { id: 'd', stops: [] };
   assert.equal(can(device, 'manage'), true);
   assert.equal(canEditContent(device), true);
-  assert.equal(canEditContent(shared('organizer')), false);
+  assert.equal(canEditContent(shared('organizer')), true);
+  assert.equal(canEditContent(shared('viewer')), false);
 });
 
 test('server rows take the shape the screens use', () => {
@@ -47,12 +48,17 @@ test('reconcile keeps cached content until a fresh snapshot, and reports lost tr
   assert.equal(trips[2].syncedAt, 99);
 });
 
-test('content permissions: plans are shared, bookings and expenses wait for later phases', () => {
+test('content permissions: editors change plans, bookings and the ledger; device trips have no ledger', () => {
   const shared = role => fromServer(row('t', 1, { role }));
   assert.equal(canEditContent(shared('editor'), 'plan'), true);
   assert.equal(canEditContent(shared('viewer'), 'plan'), false);
-  assert.equal(canEditContent(shared('organizer'), 'bookings'), false);
+  assert.equal(canEditContent(shared('editor'), 'bookings'), true);
+  assert.equal(canEditContent(shared('viewer'), 'bookings'), false);
+  assert.equal(canEditContent(shared('organizer'), 'expenses'), true);
+  assert.equal(canEditContent(shared('editor'), 'expenses'), true);
+  assert.equal(canEditContent(shared('viewer'), 'expenses'), false);
   assert.equal(canEditContent({ id: 'd' }, 'bookings'), true);
+  assert.equal(canEditContent({ id: 'd' }, 'expenses'), false);
 });
 
 test('roster lists active members, organizer first, and marks the viewer', () => {
@@ -105,4 +111,13 @@ test('API failures become messages the traveler can act on', () => {
   assert.equal(classify({ code: 'P0001', message: 'too_many_invites' }), 'tooManyInvites');
   assert.equal(classify({ code: '23514', message: 'violates check constraint' }), 'invalidInput');
   assert.equal(classify({ code: 'XX000', message: 'boom' }), 'saveError');
+});
+
+test('copies saved before Phase 4 are refetched, and bookings always have file lists', () => {
+  const old = { ...fromServer(row('t', 3)), complete: true, bookings: [{ id: 'b', title: 'Hotel' }] };
+  const { trips } = reconcile([old], [row('t', 3)], 1);
+  assert.equal(trips[0].complete, undefined);
+  assert.deepEqual(trips[0].bookings[0].files, []);
+  const fresh = { ...old, bookings: [{ id: 'b', title: 'Hotel', files: [] }] };
+  assert.equal(reconcile([fresh], [row('t', 3)], 1).trips[0].complete, true);
 });

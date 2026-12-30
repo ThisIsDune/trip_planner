@@ -15,7 +15,7 @@ const missing = () => ({ html: sheetHead(t('notAvailable')) + `<p class="muted">
 const reservation = booking => [booking.bookingStart, booking.bookingEnd].filter(Boolean).filter((v, i, all) => all.indexOf(v) === i).map(dateText).join(' – ');
 
 // Runs a save with the sheet locked; failures keep the sheet and its input (§4.3).
-async function saving(sheet, task) {
+export async function saving(sheet, task) {
   if (state.busy) return;
   state.busy = true;
   const error = sheet.querySelector('.error');
@@ -36,7 +36,8 @@ function details(trip, stop) {
     row(t('location'), e(isLocated(stop) ? t('mapped') : t('needsPin')),
       canEditContent(trip, 'plan') ? `<a class="quiet-link plan-edit" href="${href('location', { tripId: trip.id, stopId: stop.id }, { date: stop.date })}" data-replace>${t('setLocation')}</a>` : ''),
     ...bookings.map(booking => row(e(booking.title), e([t(booking.status === 'booked' ? 'booked' : 'todo'), reservation(booking)].filter(Boolean).join('  /  ')),
-      mismatched.has(booking.id) ? `<span class="hint">${t('ticketDateDiffers')}</span>` : '')),
+      (mismatched.has(booking.id) ? `<span class="hint">${t('ticketDateDiffers')}</span> ` : '') +
+      `<a class="quiet-link" href="${href('booking', { tripId: trip.id, bookingId: booking.id })}" aria-label="${e(t('bookingDetails') + ' · ' + booking.title)}">›</a>`)),
     stop.notes ? row(t('notes'), e(stop.notes)) : ''
   ].join('');
   return {

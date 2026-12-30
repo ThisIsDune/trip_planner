@@ -1,0 +1,382 @@
+<title>One-screen Expenses</title>
+<meta name="claude:search" content="Ten phone mockups of a one-screen Expenses tab for a group trip planner: a balances card, a who-paid row per traveler that filters the list, and the expense feed. Each version handles a trip paid in several currencies differently, from per-currency lines to converted estimates. Similar to Splitwise or Tricount design explorations.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap">
+<style>
+/* Layout: review board. Intro, the base version as a wide row, then nine variations in a grid, then a short comparison. */
+:root {
+  --bg: #f4f5ef; --surface: #ffffff; --text: #182e25; --soft: #53665c; --line: #d8ded4; --accent: #19533a; --chip: #e5ede2;
+  --display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Phone mocks are literal app screens: they keep the app's light palette in both themes. */
+  --paper: #f9f9f3; --ink: #182e25; --evergreen: #19533a; --deep: #143e30; --lime: #d7f47c;
+  --mist: #e5ede2; --muted: #53665c; --divider: #d8ded4; --rust: #9a4a1f; --danger: #9b2b29;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --bg: #0f1814; --surface: #16221d; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; --accent: #b9dd6a; --chip: #21312a; }
+}
+:root[data-theme="dark"] { color-scheme: dark; --bg: #0f1814; --surface: #16221d; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; --accent: #b9dd6a; --chip: #21312a; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+.wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 44px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.intro { display: grid; gap: 14px; max-width: 72ch; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); font-weight: 600; }
+.intro h1 { font-family: var(--display); font-weight: 500; font-size: clamp(34px, 6vw, 50px); line-height: 1.05; letter-spacing: -.015em; }
+.intro p { color: var(--soft); font-size: 16px; }
+.intro strong { color: var(--text); }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.facts span { background: var(--chip); border-radius: 20px; padding: 5px 12px; font-size: 13px; font-weight: 500; }
+
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 40px 28px; align-items: start; }
+.concept { display: grid; gap: 14px; }
+.concept.base { grid-column: 1 / -1; padding-bottom: 36px; border-bottom: 1px solid var(--line); }
+@media (min-width: 820px) { .concept.base { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 40px; } }
+.notes { display: grid; gap: 8px; align-content: start; }
+.num { font-size: 12px; font-weight: 600; color: var(--soft); letter-spacing: .06em; text-transform: uppercase; }
+.notes h2 { font-family: var(--display); font-weight: 500; font-size: 25px; line-height: 1.12; }
+.base .notes h2 { font-size: 32px; }
+.notes p { color: var(--soft); font-size: 14px; max-width: 60ch; }
+.notes .money { color: var(--text); font-size: 13px; }
+.notes .money b { font-weight: 650; }
+.base ul { margin: 4px 0 0; padding-left: 18px; color: var(--soft); font-size: 14px; display: grid; gap: 4px; max-width: 60ch; }
+
+/* ---------- Phone ---------- */
+.phone { width: 100%; max-width: 360px; background: var(--paper); color: var(--ink); border-radius: 32px; border: 1px solid #c9d3c9;
+  box-shadow: 0 1px 2px #0000000d, 0 18px 40px -24px #143e3055; overflow: hidden; font: 14px/1.4 var(--body); font-variant-numeric: tabular-nums; }
+.ph-top { display: flex; justify-content: space-between; align-items: center; margin: 0 18px; min-height: 50px; border-bottom: 1px solid var(--divider); font-size: 13px; }
+.ph-top b { font-weight: 650; color: var(--evergreen); }
+.ph-top span { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.ph-top span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #2e9a63; }
+.ph-main { padding: 18px 18px 22px; display: grid; gap: 14px; }
+.m-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.m-head h3 { font-size: 27px; letter-spacing: -.02em; line-height: 1.1; }
+.pill { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border-radius: 30px; background: var(--mist); color: var(--deep); font-weight: 650; font-size: 13px; white-space: nowrap; }
+.pill.primary { background: var(--evergreen); color: #fff; }
+.pill.lime { background: var(--lime); color: var(--deep); min-height: 28px; padding: 3px 11px; font-size: 12px; }
+.card { display: grid; gap: 6px; padding: 16px 18px; border-radius: 20px; background: var(--deep); color: #fff; }
+.card .ch { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.card .br { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
+.card .br b { color: var(--lime); }
+.card .br b.owe { color: #ffa395; }
+.card .br .lime { min-height: 24px; font-size: 11px; padding: 2px 9px; }
+.card .sub { color: #c8d8cc; font-size: 12px; }
+.card .big { font-size: 26px; font-weight: 700; color: var(--lime); letter-spacing: -.02em; }
+.card hr { border: 0; border-top: 1px solid #ffffff26; margin: 4px 0; width: 100%; }
+.lbl { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 650; }
+.row-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mut { color: var(--muted); font-size: 12px; }
+.av { flex: 0 0 auto; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; border: 2px solid #fff; }
+.who { display: grid; gap: 4px; }
+.w { display: grid; grid-template-columns: 30px 46px 1fr auto; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 12px; font-size: 13px; }
+.w > span:nth-child(2) { font-weight: 650; }
+.w b { text-align: right; white-space: nowrap; }
+.w.on { background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }
+.w.dim { opacity: .5; }
+.w.text { grid-template-columns: 30px 1fr auto; }
+.bar { position: relative; height: 8px; border-radius: 5px; background: var(--mist); overflow: hidden; display: flex; }
+.bar i { display: block; height: 100%; }
+.bar .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.filterbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--mist); border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+.more { color: var(--evergreen); font-weight: 650; font-size: 13px; }
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+.feed li + li { border-top: 1px solid var(--divider); }
+.feed .t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.feed .t strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.feed .t span { color: var(--muted); font-size: 12px; }
+.feed .a { display: grid; justify-items: end; gap: 1px; font-weight: 700; white-space: nowrap; }
+.feed .a small { font-weight: 500; color: var(--muted); font-size: 11px; }
+.code { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 5px; border-radius: 5px; background: var(--mist); color: var(--deep); vertical-align: 1px; }
+.seg { display: flex; gap: 3px; padding: 3px; border-radius: 30px; background: var(--mist); }
+.seg span { flex: 1; text-align: center; min-height: 32px; display: grid; place-items: center; border-radius: 26px; font-weight: 600; font-size: 13px; color: var(--deep); }
+.seg span.on { background: #fff; box-shadow: 0 1px 3px #0002; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { padding: 5px 11px; border-radius: 20px; background: #fff; border: 1px solid var(--divider); font-size: 12px; font-weight: 600; color: var(--deep); white-space: nowrap; }
+.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.sec { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 0 2px; border-bottom: 1px solid var(--divider); font-size: 13px; }
+.sec b { font-weight: 700; }
+.faces { display: flex; gap: 6px; overflow-x: auto; }
+.face { flex: 0 0 auto; display: grid; justify-items: center; gap: 3px; padding: 8px 6px; min-width: 72px; border-radius: 14px; font-size: 12px; text-align: center; }
+.face.on { background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }
+.face b { font-size: 12px; line-height: 1.25; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { font-size: 11px; color: var(--muted); font-weight: 650; text-align: right; padding: 4px 6px; letter-spacing: .04em; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl td { padding: 7px 6px; border-top: 1px solid var(--divider); text-align: right; white-space: nowrap; }
+.tbl td:first-child { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.tbl td.sel { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); border-radius: 8px; font-weight: 700; }
+.tbl tr.total td { font-weight: 700; color: var(--muted); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+/* ---------- Comparison ---------- */
+.compare { display: grid; gap: 14px; }
+.compare h2, .rec h2 { font-family: var(--display); font-weight: 500; font-size: 30px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.cmp { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 14px; }
+.cmp th, .cmp td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.cmp thead th { font-size: 12px; color: var(--soft); font-weight: 600; letter-spacing: .04em; }
+.cmp tbody tr:last-child td { border-bottom: 0; }
+.cmp td:first-child { font-weight: 600; white-space: nowrap; }
+.cmp td { color: var(--soft); }
+.rec { display: grid; gap: 12px; max-width: 72ch; }
+.rec p, .rec li { color: var(--soft); }
+.rec strong { color: var(--text); }
+.rec ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <span class="eyebrow">Trip planner · Expenses, round 2</span>
+    <h1>One-screen Expenses</h1>
+    <p>All ten build on last round’s version 10: the <strong>Your balances</strong> card, a <strong>who paid</strong> row per traveler that filters the list when tapped, and the <strong>expense list</strong>. No tabs and no charts. Each version tries a different way to handle a trip paid in more than one currency.</p>
+    <p>The sample trip is four travelers in Lisbon and London. The trip currency is euros. The London leg was paid in pounds, and one tour was booked online in US dollars. As in your ledger today, balances are kept separately per currency and nothing is converted; any converted figure is marked ≈ and is only an estimate.</p>
+    <div class="facts"><span>Trip currency EUR</span><span>Also GBP and USD</span><span>Sample rates: £1 ≈ €1.19, US$1 ≈ €0.92</span><span>Sample data</span></div>
+  </header>
+
+  <section class="board" id="board"></section>
+
+  <section class="compare">
+    <h2>How each version treats currencies</h2>
+    <div class="tablewrap"><table class="cmp" id="cmp"></table></div>
+  </section>
+
+  <section class="rec">
+    <h2>Where I would start</h2>
+    <ol>
+      <li><strong>Build version 1.</strong> It matches what the ledger already does: one balance line per currency, and amounts always shown in the currency they were paid in. No exchange rates needed.</li>
+      <li><strong>Add the currency filter from version 9</strong> once a trip has two or more currencies. It hides itself on single-currency trips, which are most of them.</li>
+      <li><strong>Treat converted totals (versions 3 and 6) as a later step.</strong> They need a rate source and a rule for which day’s rate applies. Show them only as ≈ estimates, never as what people settle.</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+// ---------- Sample trip (minor units) ----------
+const P = [
+  { id: 'y', name: 'You', c: '#19533a' }, { id: 'm', name: 'Maya', c: '#b5602a' },
+  { id: 't', name: 'Theo', c: '#3a6ea5' }, { id: 'p', name: 'Priya', c: '#8a4f86' }
+];
+const ALL = P.map(p => p.id);
+const HOME = 'EUR';
+const RATE = { EUR: 1, GBP: 1.19, USD: 0.92 }; // sample, display only
+const CURS = ['EUR', 'GBP', 'USD'];
+const CUR_TINT = { EUR: 1, GBP: .6, USD: .32 };
+const DAYS = ['Sat 14 · Lisbon', 'Sun 15 · Lisbon', 'Mon 16 · Sintra', 'Tue 17 · London', 'Wed 18 · London'];
+const E = [
+  [0, 'Alfama apartment, 3 nights', 'y', 'EUR', 84000],
+  [0, 'Time Out Market dinner', 'm', 'EUR', 9600],
+  [1, 'Tram 28 day passes', 't', 'EUR', 2560],
+  [1, 'Jerónimos Monastery', 'y', 'EUR', 4800],
+  [1, 'Pingo Doce groceries', 'm', 'EUR', 4230],
+  [2, 'Sintra day tour, booked online', 'p', 'USD', 19600],
+  [2, 'Fado at Tasca do Chico', 'm', 'EUR', 7200, ['y', 'm', 'p']],
+  [3, 'Shoreditch flat, 2 nights', 'p', 'GBP', 38000],
+  [3, 'Dishoom dinner', 't', 'GBP', 9200],
+  [4, 'Oyster top-ups', 't', 'GBP', 6000],
+  [4, 'Borough Market lunch', 'y', 'GBP', 3800]
+].map(([day, desc, payer, cur, amount, split = ALL], i) => {
+  const chosen = ALL.filter(id => split.includes(id)), base = Math.floor(amount / chosen.length), extra = amount % chosen.length;
+  return { i, day, desc, payer, cur, amount, shares: Object.fromEntries(chosen.map((id, k) => [id, base + (k < extra ? 1 : 0)])) };
+}).reverse(); // newest first, like the feed
+const SETTLE = [{ from: 't', to: 'y', cur: 'EUR', amount: 5000 }];
+
+const zero = () => Object.fromEntries(CURS.map(c => [c, 0]));
+const paid = Object.fromEntries(ALL.map(id => [id, zero()]));
+const used = Object.fromEntries(ALL.map(id => [id, zero()]));
+for (const x of E) { paid[x.payer][x.cur] += x.amount; for (const [id, s] of Object.entries(x.shares)) used[id][x.cur] += s; }
+const net = Object.fromEntries(ALL.map(id => [id, Object.fromEntries(CURS.map(c => [c, paid[id][c] - used[id][c]]))]));
+for (const s of SETTLE) { net[s.from][s.cur] += s.amount; net[s.to][s.cur] -= s.amount; }
+const tot = c => E.filter(x => x.cur === c).reduce((a, x) => a + x.amount, 0);
+const conv = (v, c) => v * RATE[c];
+const paidHome = id => CURS.reduce((a, c) => a + conv(paid[id][c], c), 0);
+const usedHome = id => CURS.reduce((a, c) => a + conv(used[id][c], c), 0);
+const TOTAL_HOME = ALL.reduce((a, id) => a + paidHome(id), 0);
+
+// ---------- Helpers ----------
+const fmts = Object.fromEntries(CURS.map(c => [c, new Intl.NumberFormat('en-IE', { style: 'currency', currency: c })]));
+const m = (v, c) => fmts[c].format(v / 100);
+const m0 = (v, c) => fmts[c].format(Math.round(v / 100)).replace(/\.00$/, '');
+const approx = v => '≈ ' + m0(v, HOME);
+const who = id => P.find(p => p.id === id);
+const av = id => `<span class="av" style="background:${who(id).c}" aria-hidden="true">${who(id).name[0]}</span>`;
+const list = (id, sep = ' · ') => CURS.filter(c => paid[id][c]).map(c => m0(paid[id][c], c)).join(sep);
+
+const phone = inner => `<div class="phone"><div class="ph-top"><b>‹ Lisbon &amp; London</b><span>Synced</span></div><div class="ph-main">${inner}</div></div>`;
+const head = () => `<div class="m-head"><h3>Expenses</h3><span class="pill primary">+ Expense</span></div>`;
+const balLine = (c, extra = '') => {
+  const v = net.y[c]; if (!v) return '';
+  return `<div class="br"><span>${v > 0 ? 'You’re owed' : 'You owe'}</span><span style="display:flex;gap:8px;align-items:center"><b class="${v < 0 ? 'owe' : ''}">${m(Math.abs(v), c)}</b>${extra}</span></div>`;
+};
+const cardHead = (btn = true) => `<div class="ch"><span>Your balances</span>${btn ? '<span class="pill lime">Settle up →</span>' : ''}</div>`;
+const cardRows = () => `<div class="card">${cardHead()}${CURS.map(c => balLine(c)).join('')}</div>`;
+// One "who paid" row. `right` is the amount text, `bar` the bar markup.
+const wRow = (id, sel, right, bar) => `<div class="w ${sel ? (sel === id ? 'on' : 'dim') : ''}">${av(id)}<span>${who(id).name}</span>${bar}<b>${right}</b></div>`;
+const barHome = (id, max) => `<div class="bar"><i style="width:${(paidHome(id) / max * 100).toFixed(1)}%;background:${who(id).c}"></i></div>`;
+const maxHome = Math.max(...ALL.map(paidHome));
+function row(x, opts = {}) {
+  const share = x.shares.y;
+  const detail = `${x.payer === 'y' ? 'You' : who(x.payer).name} paid · ${share == null ? 'not included' : 'your share ' + m(share, x.cur)}`;
+  const foreign = x.cur !== HOME;
+  const right = opts.home
+    ? `${approx(conv(x.amount, x.cur))}${foreign ? `<small>${m(x.amount, x.cur)}</small>` : ''}`
+    : `${m(x.amount, x.cur)}${foreign && opts.hint ? `<small>${approx(conv(x.amount, x.cur))}</small>` : ''}`;
+  return `<li>${av(x.payer)}<div class="t"><strong>${x.desc}${foreign && opts.code ? ` <span class="code">${x.cur}</span>` : ''}</strong><span>${opts.detail ? opts.detail(x) : detail}</span></div><span class="a">${right}</span></li>`;
+}
+const feed = (items, opts) => `<ul class="feed">${items.map(x => row(x, opts)).join('')}</ul>`;
+const by = id => E.filter(x => x.payer === id);
+
+// ---------- Versions ----------
+const V = [];
+
+V.push({
+  name: 'Per-currency lines', base: true,
+  idea: 'The base version. The card gets one line per currency, exactly what the ledger stores. Each traveler’s row lists what they paid in each currency. The list shows every amount in the currency it was paid in, with a small code tag when it isn’t the trip currency.',
+  money: 'Never converts. The bars are sized by a rough euro estimate only so they can be compared; no converted number is shown.',
+  bullets: ['Tap a traveler to filter the list to their expenses; tap again to clear.', 'Single-currency trips look exactly like today’s card, with one line.', 'No exchange-rate source needed.'],
+  html: () => head() + cardRows()
+    + `<div class="row-h"><span class="lbl">Who paid</span><span class="mut">Tap to filter</span></div>
+       <div class="who">${ALL.map(id => wRow(id, 't', list(id), barHome(id, maxHome))).join('')}</div>
+       <div class="filterbar"><span>Theo’s ${by('t').length} expenses</span><span class="more">Show all</span></div>${feed(by('t'), { code: true })}`
+});
+
+V.push({
+  name: 'Currency switch',
+  idea: 'A switch at the top picks one currency, and the whole screen follows it: the balance, the who-paid rows and the list. Every number on screen is in the same currency, so totals always add up.',
+  money: 'One currency at a time. The switch only appears when the trip has more than one.',
+  html: () => {
+    const c = 'GBP', max = Math.max(...ALL.map(id => paid[id][c]));
+    return head() + `<div class="seg">${CURS.map(k => `<span class="${k === c ? 'on' : ''}">${k}</span>`).join('')}</div>`
+      + `<div class="card">${cardHead()}${balLine(c)}<span class="sub">In pounds · ${m(tot(c), c)} spent by the group</span></div>
+         <div class="who">${ALL.map(id => wRow(id, null, paid[id][c] ? m0(paid[id][c], c) : '—', `<div class="bar"><i style="width:${(paid[id][c] / max * 100).toFixed(1)}%;background:${who(id).c}"></i></div>`)).join('')}</div>
+         ${feed(E.filter(x => x.cur === c))}`;
+  }
+});
+
+V.push({
+  name: 'Trip-currency estimate',
+  idea: 'Everything is shown as an estimate in euros so people can compare at a glance. The real amount sits underneath each converted one. The card leads with one estimated figure, then lists what actually needs settling in each currency.',
+  money: 'Converted for reading, never for settling. Needs a rate source and a note on which day’s rate is used.',
+  html: () => {
+    const est = CURS.reduce((a, c) => a + conv(net.y[c], c), 0);
+    return head() + `<div class="card">${cardHead()}<span class="sub">Overall, you’re owed about</span><span class="big">${approx(est).replace('≈ ', '≈ ')}</span><hr>
+        <span class="sub">Settles as ${CURS.filter(c => net.y[c]).map(c => `${net.y[c] > 0 ? '+' : '−'}${m(Math.abs(net.y[c]), c)}`).join(' · ')}</span></div>
+      <div class="row-h"><span class="lbl">Who paid</span><span class="mut">Rates from 18 Mar</span></div>
+      <div class="who">${ALL.map(id => wRow(id, null, approx(paidHome(id)), barHome(id, maxHome))).join('')}</div>
+      ${feed(E.slice(0, 4), { home: true })}`;
+  }
+});
+
+V.push({
+  name: 'Split bars',
+  idea: 'Each traveler’s bar is split into shades, one per currency, so you can see who paid for which part of the trip. The amounts sit under the name instead of beside the bar.',
+  money: 'Original amounts only. Bar lengths use a rough estimate so the segments compare fairly.',
+  html: () => {
+    const rows = ALL.map(id => `<div class="w text ${id === 'p' ? 'on' : 'dim'}" style="grid-template-columns:30px 1fr">${av(id)}<div style="display:grid;gap:4px">
+        <div class="row-h"><span style="font-weight:650">${who(id).name}</span><span class="mut">${list(id)}</span></div>
+        <div class="bar">${CURS.map(c => `<i style="width:${(conv(paid[id][c], c) / maxHome * 100).toFixed(1)}%;background:${who(id).c};opacity:${CUR_TINT[c]}"></i>`).join('')}</div></div></div>`).join('');
+    return head() + cardRows()
+      + `<div class="row-h"><span class="lbl">Who paid</span><span class="legend">${CURS.map(c => `<span><span class="sw" style="background:#182e25;opacity:${CUR_TINT[c]}"></span>${c}</span>`).join('')}</span></div>
+         <div class="who">${rows}</div><div class="filterbar"><span>Priya’s ${by('p').length} expenses</span><span class="more">Show all</span></div>${feed(by('p'), { code: true })}`;
+  }
+});
+
+V.push({
+  name: 'Grouped by currency',
+  idea: 'The who-paid rows shrink to a strip of faces, which still filter. The list is split into one section per currency, each with its own total, so the euro part and the pound part of the trip read separately.',
+  money: 'Each section totals in its own currency. No conversion.',
+  html: () => {
+    const faces = `<div class="faces"><div class="face on"><span class="av" style="background:#182e25">All</span><b>Everyone</b></div>${ALL.map(id => `<div class="face">${av(id)}<b>${who(id).name}</b><span class="mut">${list(id, '<br>')}</span></div>`).join('')}</div>`;
+    const secs = ['GBP', 'USD', 'EUR'].map(c => `<div class="sec"><span class="lbl">${c === 'EUR' ? 'Euros' : c === 'GBP' ? 'Pounds' : 'US dollars'}</span><b>${m(tot(c), c)}</b></div>${feed(E.filter(x => x.cur === c).slice(0, c === 'EUR' ? 2 : 3))}`).join('');
+    return head() + cardRows() + `<span class="lbl">Who paid</span>${faces}${secs}<span class="more">Show 4 more in euros</span>`;
+  }
+});
+
+V.push({
+  name: 'Fair-share marker',
+  idea: 'Each traveler’s row gets a thin mark showing their fair share of the trip. A bar past the mark means they’ve paid more than their part; short of it, less. One glance tells the group who should pick up the next bill.',
+  money: 'Needs one common scale, so bars and marks use the ≈ euro estimate. The card still settles per currency.',
+  html: () => {
+    const max = Math.max(maxHome, ...ALL.map(usedHome)) * 1.05;
+    const rows = ALL.map(id => {
+      const d = paidHome(id) - usedHome(id);
+      return wRow(id, null, `<span style="font-size:12px;color:${d >= 0 ? '#19533a' : '#9b2b29'}">${d >= 0 ? '+' : '−'}${m0(Math.abs(d), HOME)}</span>`,
+        `<div class="bar" style="overflow:visible"><i style="width:${(paidHome(id) / max * 100).toFixed(1)}%;background:${who(id).c};border-radius:5px"></i><span class="tick" style="left:${(usedHome(id) / max * 100).toFixed(1)}%"></span></div>`);
+    }).join('');
+    return head() + cardRows()
+      + `<div class="row-h"><span class="lbl">Paid vs. fair share</span><span class="mut">≈ in euros</span></div><div class="who">${rows}</div>
+         <span class="legend"><span><span class="sw" style="background:#19533a"></span>Paid</span><span><span class="sw" style="background:#182e25;width:2px"></span>Fair share</span></span>
+         ${feed(E.slice(0, 3), { code: true })}`;
+  }
+});
+
+V.push({
+  name: 'By day',
+  idea: 'The list is grouped by itinerary day, and each day header shows the city and that day’s total. When you add an expense, the currency defaults to the one used where you are that day.',
+  money: 'Days are mostly in one currency, so day totals rarely mix. A mixed day lists both totals.',
+  html: () => {
+    const days = [4, 3, 2].map(d => {
+      const items = E.filter(x => x.day === d);
+      const tots = CURS.map(c => [c, items.filter(x => x.cur === c).reduce((a, x) => a + x.amount, 0)]).filter(([, v]) => v).map(([c, v]) => m(v, c)).join(' + ');
+      return `<div class="sec"><span><b>${DAYS[d].split(' · ')[0]}</b> <span class="mut">· ${DAYS[d].split(' · ')[1]}</span></span><b>${tots}</b></div>${feed(items)}`;
+    }).join('');
+    return head() + cardRows()
+      + `<div class="who">${ALL.map(id => wRow(id, null, list(id), barHome(id, maxHome))).join('')}</div>${days}`;
+  }
+});
+
+V.push({
+  name: 'Settle in each currency',
+  idea: 'The card does more of the work: each currency line has its own Settle button, so you can square up the pounds before flying home and leave the euros for later. The who-paid rows drop the bars and keep just the numbers.',
+  money: 'Settling stays per currency, as the ledger requires. The button only shows on lines with money to move.',
+  html: () => head()
+    + `<div class="card">${cardHead(false)}${CURS.map(c => balLine(c, '<span class="pill lime">Settle</span>')).join('')}<span class="sub">Last payment: Theo paid you €50.00 on Tue 17</span></div>
+       <span class="lbl">Who paid</span><div class="who">${ALL.map(id => `<div class="w text">${av(id)}<span style="font-weight:650">${who(id).name}</span><b>${list(id)}</b></div>`).join('')}</div>
+       ${feed(E.slice(0, 4), { code: true })}`
+});
+
+V.push({
+  name: 'Two filters',
+  idea: 'The who-paid rows filter by person, and a row of currency chips under them filters by currency. Both can be on at once: “Theo, in pounds”. The bar above the list says what is showing and clears in one tap.',
+  money: 'Currency chips appear only on trips with two or more currencies. The rows show the amount for the chosen currency.',
+  html: () => {
+    const c = 'GBP', max = Math.max(...ALL.map(id => paid[id][c]));
+    return head() + cardRows()
+      + `<div class="chips"><span class="chip">All currencies</span>${CURS.map(k => `<span class="chip ${k === c ? 'on' : ''}">${k}</span>`).join('')}</div>
+         <div class="who">${ALL.map(id => wRow(id, 't', paid[id][c] ? m0(paid[id][c], c) : '—', `<div class="bar"><i style="width:${(paid[id][c] / max * 100).toFixed(1)}%;background:${who(id).c}"></i></div>`)).join('')}</div>
+         <div class="filterbar"><span>Theo · pounds · ${m(paid.t[c], c)}</span><span class="more">Clear</span></div>${feed(E.filter(x => x.payer === 't' && x.cur === c))}`;
+  }
+});
+
+V.push({
+  name: 'Plain table',
+  idea: 'The who-paid rows become a small table: travelers down the side, currencies across the top. Tap any cell to filter the list to it. No bars, no estimates, nothing to interpret.',
+  money: 'Each column totals in its own currency at the bottom. Columns appear only for currencies the trip used.',
+  html: () => {
+    const cell = (id, c) => `<td class="${id === 'y' && c === 'GBP' ? 'sel' : ''}">${paid[id][c] ? m0(paid[id][c], c) : '<span class="mut">—</span>'}</td>`;
+    return head() + cardRows()
+      + `<table class="tbl"><thead><tr><th>Paid</th>${CURS.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>
+         ${ALL.map(id => `<tr><td>${av(id)}${who(id).name}</td>${CURS.map(c => cell(id, c)).join('')}</tr>`).join('')}
+         <tr class="total"><td>Group</td>${CURS.map(c => `<td>${m0(tot(c), c)}</td>`).join('')}</tr></tbody></table>
+         <div class="filterbar"><span>You · pounds</span><span class="more">Clear</span></div>${feed(E.filter(x => x.payer === 'y' && x.cur === 'GBP'))}`;
+  }
+});
+
+document.getElementById('board').innerHTML = V.map((v, k) => `<article class="concept${v.base ? ' base' : ''}">
+  <div class="notes"><span class="num">Version ${k + 1}${v.base ? ' · base' : ''}</span><h2>${v.name}</h2><p>${v.idea}</p>
+  <p class="money"><b>Currencies:</b> ${v.money}</p>${v.bullets ? `<ul>${v.bullets.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}</div>${phone(v.html())}</article>`).join('');
+
+const C = [
+  ['Balances card', 'One line per currency', 'One currency at a time', '≈ total, then per currency', 'One line per currency', 'One line per currency', 'One line per currency', 'One line per currency', 'Settle button per currency', 'One line per currency', 'One line per currency'],
+  ['Who paid', 'All currencies as text', 'Chosen currency', '≈ euros', 'Shaded by currency', 'Faces, all currencies', '≈ euros vs. fair share', 'All currencies as text', 'Numbers only', 'Chosen currency', 'Table by currency'],
+  ['List amounts', 'Original + code tag', 'Chosen currency only', '≈ euros, original below', 'Original + code tag', 'Sectioned by currency', 'Original + code tag', 'Grouped by day', 'Original + code tag', 'Filtered by both', 'Filtered by cell'],
+  ['Needs exchange rates', 'No', 'No', 'Yes', 'Only for bar length', 'No', 'Yes', 'Only for bar length', 'No', 'No', 'No'],
+  ['Needs expense date', 'No', 'No', 'For rate day', 'No', 'No', 'No', 'Yes', 'No', 'No', 'No']
+];
+document.getElementById('cmp').innerHTML = `<thead><tr><th>Version</th>${C.map(r => `<th>${r[0]}</th>`).join('')}</tr></thead><tbody>`
+  + V.map((v, k) => `<tr><td>${k + 1}. ${v.name}</td>${C.map(r => `<td>${r[k + 1]}</td>`).join('')}</tr>`).join('') + '</tbody>';
+</script>

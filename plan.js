@@ -5,6 +5,7 @@ import { id } from './model.js';
 import { persist } from './ui.js';
 import { ApiError, insertRow, deleteRow, rpc, updateVersioned } from './api.js';
 import { refreshTrip } from './sync.js';
+import { deleteFile, uploadFile } from './files.js';
 import { flexibleOrder, moveFlexibleStop, stopsOutside } from './itinerary.js';
 
 const stopColumns = 'id, version';
@@ -120,3 +121,103 @@ export async function setTripDates(trip, start, end) {
 }
 
 export const importDraft = (request, draft) => rpc('import_draft', { p_request_id: request, p_draft: draft });
+
+// Booking fields to database columns. The stop link and itinerary date are one choice: under a stop, on a day, or
+// only in Bookings.
+export function bookingRow(item) {
+  const text = (value, max) => (value ?? '').toString().trim().slice(0, max);
+  const party = Number(item.partySize);
+  return {
+    title: text(item.title, 120), category: item.category, status: item.status === 'booked' ? 'booked' : 'todo',
+    stop_id: item.stopId || null, itinerary_date: item.stopId ? null : item.date || null,
+    reservation_start: item.bookingStart || null, reservation_start_time: item.bookingStartTime || null,
+    reservation_end: item.bookingEnd || null, reservation_end_time: item.bookingEndTime || null,
+    city: text(item.city, 150), party_size: Number.isInteger(party) && party >= 1 && party <= 99 ? party : null,
+    confirmation_code: text(item.reference, 120), provider: text(item.provider, 120),
+    booking_url: /^https:\/\//i.test(item.url ?? '') ? item.url.trim().slice(0, 2000) : null, notes: text(item.notes, 4000)
+  };
+}
+
+// item: the booking as the editor built it; `existing` is the record being edited (or the matched to-do).
+// files: { added: [prepared files], removed: [file IDs] }. Device trips keep blobs in this browser; shared trips
+// upload each file after the booking row exists, and remove files only after the row is saved.
+export async function saveBooking(trip, existing, item, { added = [], removed = [] } = {}) {
+  if (!trip.shared) {
+    const local = added.map(file => ({ id: id(), name: file.name, type: file.type, blob: file.blob }));
+    const saved = { ...item, files: [...(item.files ?? []).filter(file => !removed.includes(file.id)), ...local.map(({ id, name, type }) => ({ id, name, type }))] };
+    const bookings = existing ? trip.bookings.map(old => old.id === existing.id ? saved : old) : [...trip.bookings, saved];
+    await persist({ ...trip, bookings }, { files: local, remove: removed });
+    return saved;
+  }
+  const row = bookingRow(item);
+  const saved = existing
+    ? await updateVersioned('booking', existing.id, existing.version, row, stopColumns)
+    : await insertRow('booking', { ...row, id: item.id, trip_id: trip.id }, stopColumns);
+  try {
+    for (const fileId of removed) await deleteFile(trip, fileId);
+    for (const file of added) await uploadFile(trip, { id: saved.id }, file);
+  } finally { await refreshed(trip); }
+  return saved;
+}
+
+// Objects go first: the attachment rows disappear with the booking, and the paths would be lost with them.
+export async function deleteBooking(trip, booking) {
+  if (!trip.shared) {
+    await persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== booking.id) }, { remove: booking.files.map(file => file.id) });
+    return;
+  }
+  for (const file of booking.files) await deleteFile(trip, file.id);
+  await deleteRow('booking', booking.id);
+  await refreshed(trip);
+}
+
+// A ticket is proof of a booking: attaching a file to a to-do marks it booked.
+export const bookedWithFile = booking => (booking.status === 'booked' ? booking : { ...booking, status: 'booked' });
+
+// Attach from the booking or ticket screen. On shared trips the files upload first; only a to-do's status changes on
+// the booking row, retried once against the current version if someone edited the booking meanwhile.
+export async function attachFiles(trip, booking, added) {
+  if (!trip.shared) return saveBooking(trip, booking, bookedWithFile(booking), { added });
+  try {
+    for (const file of added) await uploadFile(trip, booking, file);
+    if (added.length && booking.status !== 'booked') {
+      try { await updateVersioned('booking', booking.id, booking.version, { status: 'booked' }, 'id, version, status'); }
+      catch (error) {
+        if (error.code === 'editConflict' && error.current?.status !== 'booked') {
+          await updateVersioned('booking', booking.id, error.current.version, { status: 'booked' }, 'id, version, status');
+        } else if (error.code !== 'editConflict') throw error;
+      }
+    }
+  } finally { await refreshed(trip); }
+}
+
+// The shared ledger (§6.6). Every write is one RPC; the screen refreshes from the next snapshot.
+// values: { description, category, currency, amount, payerId, split, shares: [{ memberId, share }] }. Null means someone
+// saved this expense first (editConflict).
+export async function saveExpense(trip, expense, values) {
+  const version = await rpc('save_expense', { p_trip: trip.id, p_expense: expense?.id ?? values.id, p_version: expense?.version ?? null,
+    p_description: values.description.trim(), p_currency: values.currency, p_amount: values.amount, p_payer: values.payerId,
+    p_split: values.split, p_shares: values.shares.map(share => ({ member: share.memberId, share: share.share })), p_category: values.category });
+  await refreshed(trip);
+  if (version === null) throw new ApiError('editConflict');
+  return version;
+}
+
+export async function deleteExpense(trip, expense) {
+  await rpc('delete_expense', { p_expense: expense.id });
+  await refreshed(trip);
+}
+
+// `request` is created when the confirm dialog opens, so a retry of the same confirmation records once. The
+// revision is the one the suggestion was computed from; if the ledger changed since, the server refuses.
+export async function recordSettlement(trip, transfer, request) {
+  try {
+    return await rpc('record_settlement', { p_trip: trip.id, p_request: request, p_revision: trip.revision, p_from: transfer.fromId,
+      p_to: transfer.toId, p_currency: transfer.currency, p_amount: transfer.amount });
+  } finally { await refreshed(trip); }
+}
+
+export async function reverseSettlement(trip, payment, request) {
+  try { return await rpc('reverse_settlement', { p_settlement: payment.id, p_request: request }); }
+  finally { await refreshed(trip); }
+}

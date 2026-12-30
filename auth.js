@@ -31,14 +31,18 @@ export async function currentUser() {
   return data.session?.user ?? null;
 }
 
-// Returns to the same route after Google and Supabase finish (IMPLEMENTATION.md §5.1).
+// Returns to the same route after Google and Supabase finish (IMPLEMENTATION.md §5.1). Google always shows its
+// account chooser, so a traveler who signed out can sign in with a different Google account.
 export async function signIn(returnPath = location.pathname + location.search) {
   const supabase = await authClient();
-  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + returnPath } });
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google',
+    options: { redirectTo: location.origin + returnPath, queryParams: { prompt: 'select_account' } } });
   if (error) throw error;
 }
 
+// Signs out on this device only, and never depends on the network: the saved session is removed even offline.
 export async function signOut() {
   const supabase = await authClient();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (error) throw error;
 }

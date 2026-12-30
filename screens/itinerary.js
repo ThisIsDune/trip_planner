@@ -19,6 +19,7 @@ export function selectedDay(trip, requested) {
 
 const fileKind = file => file.type?.startsWith('image/') ? 'qr' : 'pdf';
 const ticketHref = (trip, file) => href('ticket', { tripId: trip.id, fileId: file.id });
+const bookingHref = (trip, booking) => href('booking', { tripId: trip.id, bookingId: booking.id });
 const arrow = '<span class="arrow" aria-hidden="true">→</span>';
 
 function contextLabel(context) {
@@ -51,7 +52,7 @@ function lead(trip, day) {
   }
   const action = {
     ticket: () => `<a class="lead-action" href="${ticketHref(trip, card.file)}">${t('openTicket')}${arrow}</a>`,
-    booking: () => `<button type="button" class="lead-action" data-action="booking" data-id="${e(card.booking.id)}">${t('bookingDetails')}${arrow}</button>`,
+    booking: () => `<a class="lead-action" href="${bookingHref(trip, card.booking)}">${t('bookingDetails')}${arrow}</a>`,
     map: () => `<a class="lead-action" href="${href('map', { tripId: trip.id }, { date: day })}">${t('viewDayMap')}${arrow}</a>`,
     ideas: () => `<a class="lead-action" href="${href('ideas', { tripId: trip.id }, { city: card.context.city })}">${t('browseIdeas')}${arrow}</a>`,
     add: () => `<button type="button" class="lead-action plan-edit" data-action="stop-day" data-id="${e(day)}">+ ${t('addAStop')}${arrow}</button>`
@@ -64,7 +65,6 @@ function lead(trip, day) {
 }
 
 // Where a stop row leads (§5.3): its ticket, its booking, Set location when unresolved, otherwise stop details.
-// Shared bookings become editable in Phase 4, so until then their stops open stop details, which lists them.
 function stopRow(trip, stop) {
   const bookings = stopBookings(trip, stop);
   const file = bookings.flatMap(booking => booking.files ?? [])[0];
@@ -72,7 +72,7 @@ function stopRow(trip, stop) {
   const label = `<span class="row-label">${e(stop.time ? formatTime(stop.time) : t('flexible'))}</span><span class="row-title">${e(stop.title)}${hint}</span>${arrow}`;
   const query = { date: stop.date };
   if (file) return `<li><a class="row" href="${ticketHref(trip, file)}">${label}</a></li>`;
-  if (bookings[0] && canEditContent(trip, 'bookings')) return `<li><button type="button" class="row" data-action="booking" data-id="${e(bookings[0].id)}">${label}</button></li>`;
+  if (bookings[0]) return `<li><a class="row" href="${bookingHref(trip, bookings[0])}">${label}</a></li>`;
   if (!bookings[0] && !isLocated(stop) && canEditContent(trip, 'plan')) return `<li><a class="row" href="${href('location', { tripId: trip.id, stopId: stop.id }, query)}">${label}</a></li>`;
   return `<li><a class="row" href="${href('stop', { tripId: trip.id, stopId: stop.id }, query)}">${label}</a></li>`;
 }
@@ -86,8 +86,8 @@ export function itineraryView(trip, route) {
   const open = !stops.length ? ideasForCity(trip, dayContext(trip, day).city) : [];
   const list = stops.length || loose.length
     ? `<div class="section-head"><h2>${t('dayPlan')}</h2><a class="pill mist" href="${href('map', { tripId: trip.id }, { date: day })}">${t('dayMapButton')}</a></div>
-      <ul class="rows">${stops.map(stop => stopRow(trip, stop)).join('')}${loose.map(booking => `<li><button type="button" class="row" data-action="booking" data-id="${e(booking.id)}">
-        <span class="row-label">${t(booking.category)}</span><span class="row-title">${e(booking.title)}</span>${arrow}</button></li>`).join('')}</ul>`
+      <ul class="rows">${stops.map(stop => stopRow(trip, stop)).join('')}${loose.map(booking => `<li><a class="row" href="${bookingHref(trip, booking)}">
+        <span class="row-label">${t(booking.category)}</span><span class="row-title">${e(booking.title)}</span>${arrow}</a></li>`).join('')}</ul>`
     : open.length
       ? `<div class="section-head"><h2>${t('savedIdeas')}</h2><a class="pill mist" href="${href('ideas', { tripId: trip.id }, { city: dayContext(trip, day).city })}">${t('ideaHub')}</a></div>
         <ul class="rows">${open.map(idea => `<li><a class="row" href="${href('scheduleIdea', { tripId: trip.id, ideaId: idea.id })}"><span class="row-label">${t('idea')}</span><span class="row-title">${e(idea.title)}</span>${arrow}</a></li>`).join('')}</ul>`

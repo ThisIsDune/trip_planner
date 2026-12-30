@@ -243,7 +243,7 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 @media (max-width: 360px) { .field-row { grid-template-columns: minmax(0, 1fr); } .status { font-size: 0; } .status .dot { font-size: 13px; } }
 
 /* Phase 2: accounts and sharing */
-[data-content="locked"] .content-edit, [data-plan="locked"] .plan-edit, [data-edit="no"] [data-action="edit-trip"] { display: none !important; }
+[data-content="locked"] .content-edit, [data-ledger="locked"] .ledger-edit, [data-plan="locked"] .plan-edit, [data-edit="no"] [data-action="edit-trip"] { display: none !important; }
 .top-actions { display: inline-flex; align-items: center; gap: 10px; }
 .account-link { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; border-radius: 50%; }
 .account-link .avatar { width: 34px; height: 34px; }
@@ -275,3 +275,93 @@ details summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
 .day-choice > span:not(.tag) { display: grid; flex: 1; }
 .idea-card .idea-body { display: grid; flex: 1; gap: 2px; justify-items: start; justify-content: start; text-align: start; min-width: 0; background: transparent; padding: 0; color: inherit; min-height: 44px; }
 .place-candidates li { min-height: 44px; }
+
+/* Phase 4: offline status detail, file picker pills, sharing disclosure */
+.status-wrap { position: relative; }
+.status-wrap > summary { list-style: none; cursor: pointer; }
+.status-wrap > summary::-webkit-details-marker { display: none; }
+.status-detail { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: min(280px, 80vw); margin: 0; padding: 12px 14px;
+  border: 1px solid var(--divider); border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); font-size: 14px; color: inherit; }
+.file-pick { position: relative; cursor: pointer; }
+.file-pick input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.file-pick:focus-within { outline: 2px solid var(--evergreen); outline-offset: 2px; }
+.explainer-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--mist, #eef2ee); font-size: 14px; }
+
+/* Shared ledger (Phase 5): Expenses, Balances, Settle up, the expense form */
+.summary-card.ledger { gap: 8px; }
+.balance-cols { display: grid; grid-template-columns: 1fr 1fr; padding-top: 12px; border-top: 1px solid #ffffff22; }
+.balance-cols > div { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.balance-cols > div + div { border-left: 1px solid #ffffff22; padding-left: 16px; }
+.balance-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #ffffffa8; }
+.balance-cols b { color: var(--lime); font-size: 20px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.balance-cols b.owe { color: #ffa395; } /* red that stays readable on the dark card */
+.balance-none { color: #ffffffa8; }
+.balance-done { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.balance-done::before { content: "✓"; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--lime); color: var(--deep); font-size: 12px; font-weight: 800; }
+.amount.owe { color: var(--danger); }
+.amount.total { color: var(--ink); } /* a cost, not money owed or coming back */
+/* Who paid: one row per traveler; the bar has one shade of evergreen per currency (rates.js sizes it roughly). */
+.who-paid { display: grid; gap: 6px; }
+.who-paid .section-head { flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.who-paid h2.label { font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.who-paid .section-head .muted { font-size: 13px; }
+.payers { display: grid; gap: 2px; }
+.payers li + li { border-top: 0; }
+.payer {
+  width: 100%; min-height: 56px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face name amounts" "face bar bar";
+  align-items: center; gap: 4px 10px; padding: 8px 10px; border-radius: 14px; background: transparent; color: var(--ink); font-weight: 400; text-align: left;
+}
+.payer .avatar { grid-area: face; }
+.payer-name { grid-area: name; }
+.payer-bar { grid-area: bar; }
+.payer-amounts { grid-area: amounts; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.payer:hover { background: var(--mist); }
+.payer[aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }
+.payers:has([aria-pressed="true"]) .payer[aria-pressed="false"] { opacity: .55; }
+.payer .avatar { width: 32px; height: 32px; font-size: 13px; }
+.payer-name { display: grid; font-weight: 650; overflow-wrap: anywhere; }
+.payer-name .muted { font-size: 12px; font-weight: 400; }
+.payer-bar { display: flex; height: 8px; border-radius: 5px; background: var(--mist); overflow: hidden; }
+.payer-bar i, .payer-legend i { display: block; background: var(--evergreen); }
+.payer-amounts { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.payer-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 11px; line-height: 1.35; color: var(--muted); padding-inline: 10px; }
+.payer-legend .muted { font-size: inherit; } /* a footnote, not body text */
+.payer-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.payer-legend i { width: 8px; height: 8px; border-radius: 2px; }
+.payer-filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 14px; background: var(--mist); font-size: 14px; font-weight: 600; }
+.payer-filter .quiet { min-height: 36px; }
+.ledger-list li { padding: 12px 0; }
+.ledger-list li > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ledger-list strong { overflow-wrap: anywhere; }
+.ledger-list .quiet { min-height: 32px; padding: 4px 12px; font-size: 14px; }
+.ledger-list li > .avatar, .pay-row .avatar { flex: 0 0 auto; }
+.pay-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 0; background: transparent; color: var(--ink); text-align: left; font-weight: 400; border-radius: 0; }
+.pay-row strong { flex: 1; min-width: 0; }
+.participants li { gap: 10px; padding: 6px 0; flex-wrap: wrap; }
+.participants .check { flex: 1; min-width: 0; }
+.participants .aside { color: var(--muted); font-variant-numeric: tabular-nums; }
+.participants .exact { flex: 0 0 110px; }
+dialog.confirm { width: min(420px, calc(100vw - 24px)); }
+dialog.confirm .stack { display: grid; gap: 8px; margin-top: 16px; }
+
+/* Expense categories (design/expenses-categories.html, version 1): a soft tile per category on each row, and a 4 × 2 picker. */
+.category-tile { flex: 0 0 auto; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--mist); color: var(--muted); }
+.category-tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.category-tile.food { background: #fbe3d3; color: #9a4a1f; }
+.category-tile.groceries { background: #e6efcf; color: #4f6b12; }
+.category-tile.transport { background: #dbe7f3; color: #2d5b8a; }
+.category-tile.stay { background: #ece2f0; color: #6e3f73; }
+.category-tile.sightseeing { background: #d9efe6; color: #1d6b4f; }
+.category-tile.entertainment { background: #f6dde4; color: #9b2b4f; }
+.category-tile.shopping { background: #f3ead0; color: #7a5a12; }
+.category-tile.other { background: #e8eae6; color: #53665c; }
+.category-tile.payment { background: var(--mist); color: var(--deep); }
+.category-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.form-fields .category-option {
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 64px; padding: 8px 2px 6px;
+  border-radius: 14px; font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center; color: var(--deep); cursor: pointer; overflow-wrap: anywhere;
+}
+.category-option input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.category-option:hover { background: var(--mist); }
+.category-option:has(input:checked) { background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }
+.category-option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }

@@ -1,16 +1,24 @@
 import { inTripWindow, readConfirmation } from './import-booking.js';
+import { config } from './config.js';
 
 const scope = 'https://www.googleapis.com/auth/gmail.readonly';
 const baseURL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
-const query = '{from:booking.com from:cars.booking.com from:trip.com} {subject:booking subject:reservation subject:confirmation subject:confirmed subject:"car rental" subject:"car hire" subject:ticket subject:预订 subject:订单 subject:确认 subject:出票}';
+// Any sender: confirmations come from booking sites and from hotels', railways' and museums' own sites. No date
+// limit, since bookings are often made long before the trip; results are kept only when a reservation date
+// overlaps the trip, and More reaches older pages.
+const query = '{subject:booking subject:reservation subject:confirmation subject:confirmed subject:"car rental" subject:"car hire" subject:ticket subject:tickets subject:e-ticket subject:itinerary subject:order subject:预订 subject:订单 subject:确认 subject:出票} -category:promotions -category:social';
 const clientKey = 'trip-gmail-client-id';
 let token;
 let identityLibrary;
 
 export const validClientId = value => /^[\w-]+\.apps\.googleusercontent\.com$/.test(value);
 export const gmailConnected = () => Boolean(token && token.expires > Date.now());
+// The deployment's Google web client (config.js) unless this browser saved its own for local testing.
+export const deploymentClientId = () => (validClientId(config.googleClientId ?? '') ? config.googleClientId : '');
 export function gmailClientId() {
-  try { return localStorage.getItem(clientKey) ?? ''; } catch { return ''; }
+  let saved = '';
+  try { saved = globalThis.localStorage?.getItem(clientKey) ?? ''; } catch {}
+  return saved || deploymentClientId();
 }
 
 export function saveGmailClientId(value) {
@@ -126,8 +134,8 @@ function matchingConfirmation(message, trip) {
       return mime === 'text/html' ? htmlText(decoded) : decoded;
     }).join('\n');
     if (!body.trim()) continue;
-    const draft = readConfirmation(envelope + body, trip.currency);
-    if (draft.provider && inTripWindow(draft, trip)) return draft;
+    const draft = readConfirmation(envelope + body, trip.currency, trip);
+    if ((draft.reference || draft.title) && inTripWindow(draft, trip)) return draft;
   }
   return null;
 }

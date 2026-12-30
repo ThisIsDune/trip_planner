@@ -13,21 +13,22 @@ export function can(trip, capability) {
   return capability === 'read' && Boolean(trip.role);
 }
 
-// What a traveler may change: `plan` covers stops and ideas (shared since Phase 3). Bookings and expenses move to
-// the server in Phases 4 and 5; until then they can be changed only on device trips.
+// What a traveler may change: `plan` (stops and ideas), `bookings` (bookings and files) and `expenses` (the shared
+// ledger). The ledger needs travelers, so it exists only on shared trips; a device trip's old budget entries are
+// read-only until the Phase 7 move.
 export function canEditContent(trip, kind = 'bookings') {
   if (!trip) return false;
-  if (!trip.shared) return true;
-  return kind === 'plan' && can(trip, 'edit');
+  if (!trip.shared) return kind !== 'expenses';
+  return can(trip, 'edit');
 }
 
 // A server trip (list_trips row or trip_snapshot) in the shape the screens already use.
-export function fromServer(row, { members = row.members, invites = [], stops = [], ideas = [], bookings = [], syncedAt = null } = {}) {
+export function fromServer(row, { members = row.members, invites = [], stops = [], ideas = [], bookings = [], expenses = [], settlements = [], syncedAt = null } = {}) {
   return {
     id: row.id, title: row.title, destination: row.destination ?? '', start: row.start, end: row.end,
     currency: row.currency, image: row.image ?? '', revision: row.revision, version: row.version, role: row.role,
     members: members ?? [], invites, syncedAt, shared: true,
-    budget: null, stops, ideas, bookings, expenses: []
+    stops, ideas, bookings: bookings.map(booking => ({ ...booking, files: booking.files ?? [] })), expenses, settlements
   };
 }
 
@@ -43,8 +44,12 @@ export function reconcile(cached, rows, syncedAt) {
   const previous = new Map(cached.map(trip => [trip.id, trip]));
   const trips = rows.map(row => {
     const old = previous.get(row.id);
-    const trip = fromServer(row, old ? { invites: old.invites, stops: old.stops, ideas: old.ideas ?? [], bookings: old.bookings, syncedAt } : { syncedAt });
-    return old?.complete && old.revision === row.revision ? { ...trip, complete: true } : trip;
+    const trip = fromServer(row, old ? { invites: old.invites, stops: old.stops, ideas: old.ideas ?? [], bookings: old.bookings,
+      expenses: old.expenses ?? [], settlements: old.settlements ?? [], syncedAt } : { syncedAt });
+    // Copies saved before Phase 4 have bookings without file lists; refetch them instead of trusting them.
+    const current = old?.complete && old.revision === row.revision && (old.bookings ?? []).every(booking => Array.isArray(booking.files))
+      && Array.isArray(old.settlements);
+    return current ? { ...trip, complete: true } : trip;
   });
   const listed = new Set(rows.map(row => row.id));
   return { trips, removed: cached.filter(trip => !listed.has(trip.id)).map(trip => trip.id) };

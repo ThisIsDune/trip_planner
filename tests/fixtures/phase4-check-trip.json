@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "title": "TEST Phase 4 check",
+  "destination": "Northern Italy",
+  "start": "2027-05-10",
+  "end": "2027-05-14",
+  "currency": "EUR",
+  "stops": [
+    {"ref": "supper", "title": "Last Supper visit", "date": "2027-05-10", "time": "10:15", "city": "Milan", "latitude": 45.4660, "longitude": 9.1710},
+    {"ref": "duomo", "title": "Duomo rooftop", "date": "2027-05-10", "time": "15:00", "city": "Milan", "latitude": 45.4642, "longitude": 9.1916},
+    {"ref": "train", "title": "Train to Venice", "date": "2027-05-12", "time": "09:05", "city": "Venice", "latitude": 45.4410, "longitude": 12.3210},
+    {"ref": "hotel", "title": "Hotel check-in", "date": "2027-05-12", "time": "15:00", "city": "Venice", "latitude": 45.4340, "longitude": 12.3390}
+  ],
+  "bookingTasks": [
+    {"title": "Last Supper tickets", "category": "attraction", "stopRef": "supper", "bookingStart": "2027-05-10"},
+    {"title": "Milan to Venice train", "category": "transport", "stopRef": "train", "bookingStart": "2027-05-12"},
+    {"title": "Venice hotel", "category": "stay", "stopRef": "hotel", "bookingStart": "2027-05-12", "bookingEnd": "2027-05-14"}
+  ]
+}

@@ -1,18 +1,20 @@
 // Editing dialogs carried over from the local app. Later phases replace them with routed screens (IMPLEMENTATION.md §9).
-import { id, minorUnits, currencyDigits, wholeSharePercent, shareBasisPoints } from './model.js';
+import { id, minorUnits, currencyDigits } from './model.js';
 import { deleteTrip } from './storage.js';
 import { labels } from './strings.js';
 import { readConfirmation } from './import-booking.js';
-import { connectGmail, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
-import { bookingCategories as categories, matchingTasks, validCoordinates } from './trip-draft.js';
+import { connectGmail, deploymentClientId, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
+import { bookingCategories as categories, validCoordinates } from './trip-draft.js';
+import { completeTask, matchingTasks } from './matching.js';
 import { findPlaces } from './day-map.js';
-import { state, t, tf, e, dateText, dayText, dates, today, amountValue, button, render, announce, persist, navigate, forgetLocal } from './ui.js';
+import { state, t, tf, e, dateText, dayText, dates, today, amountValue, button, render, closeSheet, announce, persist, navigate, forgetLocal } from './ui.js';
 import { href } from './router.js';
 import { deleteSharedTrip, updateVersioned } from './api.js';
 import { account, refreshTrip, refreshList } from './sync.js';
 import { can, tripPatch, tripValues } from './sharing.js';
 import { stopsOutside, tripDays } from './itinerary.js';
-import { deleteIdea, removeStop, saveIdea, saveStop, setTripDates } from './plan.js';
+import { deleteBooking, deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
+import { prepareFile, removeTripFiles } from './files.js';
 
 const editor = document.querySelector('#editor');
 const importer = document.querySelector('#booking-import');
@@ -32,7 +34,7 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
     <div class="form-fields">${fields}</div><p class="error" role="alert"></p>
     <div class="form-actions">${onDelete ? button(deleteLabel, 'delete-item', '', 'danger') : ''}<div>${button('cancel', 'close-editor')}<button class="primary" type="submit">${t('save')}</button></div></div></form>`;
   const form = editor.querySelector('form');
-  const run = async operation => {
+  const run = async (operation, { deleting = false } = {}) => {
     if (state.busy) return;
     state.busy = true;
     const controls = [...form.elements].filter(control => !control.disabled);
@@ -40,8 +42,9 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
     try {
       await operation();
       editor.close();
-      render();
-      announce(t('saved'));
+      // A deleted item's sheet has nothing left to show: return to the page it was opened from.
+      if (!deleting || !closeSheet()) render();
+      announce(t(deleting ? 'deleted' : 'saved'));
     } catch (error) {
       // Inputs stay in the form; a conflict also shows what the other traveler saved (§4.3).
       editor.querySelector('.error').textContent = (labels[error.message] ? t(error.message) : t('saveError')) + (error.detail ? ' ' + error.detail : '');
@@ -58,7 +61,7 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
     void run(() => onSave(values, files, removed));
   });
   editor.querySelector('[data-action="delete-item"]')?.addEventListener('click', () => {
-    if (!state.busy && confirm(t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete);
+    if (!state.busy && confirm(t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete, { deleting: deleteLabel !== 'deleteTrip' });
   });
   editor.querySelectorAll('[data-action="close-editor"]').forEach(control => control.addEventListener('click', () => editor.close()));
   editor.showModal();
@@ -128,7 +131,7 @@ function editSharedTrip(trip) {
     }
     await refreshTrip(trip.id, { force: true });
   }, can(trip, 'manage') ? async () => {
-    try { await deleteSharedTrip(trip.id); } catch (error) { throw new Error(error.code ?? 'saveError'); }
+    try { await removeTripFiles(trip); await deleteSharedTrip(trip.id); } catch (error) { throw new Error(error.code ?? 'saveError'); }
     await refreshList();
     navigate('/', { replace: true });
   } : null, 'deleteTrip');
@@ -253,7 +256,7 @@ export function importBooking(trip, onImport) {
       <p class="error" data-gmail-error role="alert"></p>
       <ul class="gmail-results"></ul>
       <div data-gmail-more hidden>${button('gmailMore', 'gmail-more')}</div>
-      <details ${configuredId ? '' : 'open'}>
+      <details ${configuredId ? '' : 'open'} ${deploymentClientId() ? 'hidden' : ''}>
         <summary>${t('gmailSetup')}</summary>
         <form data-gmail-setup class="form-fields">
           <label>${t('gmailClientId')}<input name="clientId" required value="${e(configuredId)}" autocomplete="off" spellcheck="false"></label>
@@ -268,8 +271,9 @@ export function importBooking(trip, onImport) {
     <div class="form-actions"><div><button class="primary" type="submit">${t('reviewImport')}</button></div></div></form></details>`;
   const form = importer.querySelector('[data-paste-import]');
   const apply = (draft, error) => {
-    if (!draft.provider) {
-      error.textContent = t('importProviderError');
+    // Any site's confirmation works; it needs at least a confirmation number or a date to be worth reviewing.
+    if (!draft.reference && !draft.date) {
+      error.textContent = t('importNothingFound');
       return;
     }
     if (duplicateReference(trip, draft.reference)) {
@@ -281,7 +285,7 @@ export function importBooking(trip, onImport) {
   };
   form.addEventListener('submit', event => {
     event.preventDefault();
-    apply(readConfirmation(new FormData(form).get('confirmation'), trip.currency), form.querySelector('.error'));
+    apply(readConfirmation(new FormData(form).get('confirmation'), trip.currency, trip), form.querySelector('.error'));
   });
   importer.querySelector('[data-action="close-import"]').addEventListener('click', () => importer.close());
   setupGmailPicker(trip, apply);
@@ -421,10 +425,13 @@ function duplicateReference(trip, reference) {
   return Boolean(normalized) && trip.bookings.some(item => item.reference?.trim().toLowerCase() === normalized);
 }
 
-export function editBooking(trip, bookingId, { startImport = false } = {}) {
+// forTask: the to-do whose Import button started this, preselected in the match review.
+export function editBooking(trip, bookingId, { startImport = false, forTask = '' } = {}) {
   const booking = trip.bookings.find(item => item.id === bookingId);
   const initial = booking;
+  const shared = Boolean(trip.shared);
   let imported = false;
+  let importedProvider = '';
   const linked = initial?.stopId ? 'stop:' + initial.stopId : initial?.date ? 'date' : '';
   const stops = [...trip.stops].sort((a, b) => a.date.localeCompare(b.date));
   const links = [
@@ -440,39 +447,33 @@ export function editBooking(trip, bookingId, { startImport = false } = {}) {
     <div class="field-row">${input('bookingDate', 'bookingStart', initial?.bookingStart, 'date')}${input('bookingEndDate', 'bookingEnd', initial?.bookingEnd, 'date')}</div>
     ${select('showInItinerary', 'link', links, linked, 'itinerary-placement-help')}
     <p class="muted" id="itinerary-placement-help">${t('itineraryPlacementHelp')}</p>
-    ${input('itineraryDate', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}` +
-    `<div class="field-row">${input('cost', 'cost', amountValue(trip, initial?.cost), 'text', 'inputmode="decimal"')}${input('sharePercent', 'share', wholeSharePercent(initial), 'number', 'required min="0" max="100" step="1" inputmode="numeric"')}</div>` +
-    `<p class="muted">${t('shareHelp')}</p>` +
-    input('reference', 'reference', initial?.reference, 'text', 'maxlength="160"') +
+    ${input('itineraryDate', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}
+    <div class="field-row">${input('city', 'city', initial?.city, 'text', 'maxlength="150"')}${input('partySize', 'partySize', initial?.partySize ?? '', 'number', 'min="1" max="99" step="1" inputmode="numeric"')}</div>` +
+    input('reference', 'reference', initial?.reference, 'text', 'maxlength="120"') +
     notes(booking?.notes) +
-    `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple></label>` +
+    `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple></label>
+    <p class="muted">${t(shared ? 'fileLimitsShared' : 'fileLimits')}</p>` +
     files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join(''),
     async (values, attachments, removed) => {
       if (values.bookingStart && values.bookingEnd && values.bookingEnd < values.bookingStart) throw new Error('bookingDateOrder');
-      const added = attachments.map(file => {
-        const type = file.type || ({ pdf: 'application/pdf', png: 'image/png', jpeg: 'image/jpeg', jpg: 'image/jpeg', webp: 'image/webp' })[file.name.split('.').pop().toLowerCase()];
-        if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(type)) throw new Error('fileTypeError');
-        if (file.size > 25 * 1024 * 1024) throw new Error('fileSizeError');
-        return { id: id(), name: file.name, type, blob: new Blob([file], { type }) };
-      });
-      const { link, date, share, taskId, ...data } = values;
+      const added = [];
+      for (const file of attachments) added.push(await prepareFile(file));
+      const { link, date, taskId, ...data } = values;
       const task = imported ? trip.bookings.find(item => item.id === taskId && item.status === 'todo') : null;
       if (task && task.category !== data.category) throw new Error('taskCategoryMismatch');
+      if (imported && duplicateReference(trip, data.reference)) throw new Error('importDuplicate');
       const existing = task ?? booking;
-      let bookingShareValue;
-      try { bookingShareValue = shareBasisPoints(share); } catch { throw new Error('shareError'); }
-      if (imported && duplicateReference(trip, data.reference)) {
-        throw new Error('importDuplicate');
-      }
-      const item = { ...existing, ...data, id: existing?.id ?? id(), title: validateName(data.title), cost: parseAmount(data.cost, trip), share: bookingShareValue,
-        notes: task?.notes ? [task.notes, data.notes].filter(Boolean).join('\n').slice(0, 4000) : data.notes,
-        stopId: task ? task.stopId : link?.startsWith('stop:') ? link.slice(5) : '',
-        date: task ? task.date : link === 'date' ? date : '',
-        files: [...(task?.files ?? files).filter(file => !removed.includes(file.id)), ...added.map(({ id, name, type }) => ({ id, name, type }))] };
-      const records = existing ? trip.bookings.map(old => old.id === item.id ? item : old) : [...trip.bookings, item];
-      await persist({ ...trip, bookings: records }, { files: added, remove: removed });
-    }, booking ? () => persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== booking.id) },
-      { remove: booking.files.map(file => file.id) }) : null);
+      const fields = { ...data, ...(importedProvider ? { provider: importedProvider } : {}), title: validateName(data.title), partySize: data.partySize ? Number(data.partySize) : null,
+        stopId: link?.startsWith('stop:') ? link.slice(5) : '', date: link === 'date' ? date : '' };
+      // A confirmed match completes the to-do in place: same booking ID, stop link and files (§6.4).
+      const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: booking?.id ?? id(), files: booking?.files ?? [] };
+      await saveBooking(trip, existing, item, { added, removed });
+    }, booking ? () => deleteBooking(trip, booking) : null);
+  // Choosing a ticket file suggests the booking is done; the traveler can still change it before saving.
+  editor.querySelector('[name=files]').addEventListener('change', event => {
+    if (event.target.files.length) editor.querySelector('[name=status]').value = 'booked';
+  });
+  if (shared) editor.querySelector('.form-fields').insertAdjacentHTML('afterbegin', `<p class="explainer-note" role="note">${t('sharedWithTravelers')}</p>`);
   const link = editor.querySelector('[name=link]');
   const date = editor.querySelector('[name=date]');
   const category = editor.querySelector('[name=category]');
@@ -496,22 +497,32 @@ export function editBooking(trip, bookingId, { startImport = false } = {}) {
       if (draft.date) bookingStart.value = draft.date;
       if (draft.endDate) bookingEnd.value = draft.endDate;
       updateDateLabels();
-      if (draft.cost != null) fields.namedItem('cost').value = amountValue(trip, draft.cost);
+      if (draft.provider) importedProvider = draft.provider;
       if (draft.reference) {
         fields.namedItem('reference').value = draft.reference;
         fields.namedItem('status').value = 'booked';
       }
       const taskMatch = editor.querySelector('[data-task-match]');
+      const chosen = trip.bookings.find(item => item.id === forTask && item.status === 'todo');
       const candidates = matchingTasks(trip, draft);
+      if (chosen && !candidates.includes(chosen)) candidates.unshift(chosen);
       taskMatch.hidden = !candidates.length;
       taskMatch.innerHTML = candidates.length ? select('completeTask', 'taskId', [['', t('separateBooking')], ...candidates.map(task => {
         const stop = trip.stops.find(item => item.id === task.stopId);
         const day = stop?.date || task.date || task.bookingStart;
         return [task.id, [task.title, day ? dateText(day) : '', stop?.city].filter(Boolean).join(' · ')];
       })]) + `<p class="muted">${t('completeTaskHelp')}</p>` : '';
-      taskMatch.querySelector('select')?.addEventListener('change', event => {
-        if (event.target.value) fields.namedItem('status').value = 'booked';
-      });
+      // A chosen to-do keeps its own placement in the itinerary; show that rather than the confirmation's date.
+      const useTask = taskId => {
+        const task = trip.bookings.find(item => item.id === taskId);
+        if (!task) return;
+        fields.namedItem('status').value = 'booked';
+        link.value = task.stopId ? 'stop:' + task.stopId : task.date ? 'date' : '';
+        if (task.date) date.value = task.date;
+        update();
+      };
+      const matchSelect = taskMatch.querySelector('select');
+      matchSelect?.addEventListener('change', event => useTask(event.target.value));
       const messages = [t('reviewHelp')];
       if (draft.foreignPrice) {
         messages.push(t('importForeignPrice').replace('{price}', draft.foreignPrice).replace('{currency}', trip.currency));
@@ -524,6 +535,7 @@ export function editBooking(trip, bookingId, { startImport = false } = {}) {
         messages.push(t('importOutsideDates').replace('{date}', dateText(draft.date)));
       }
       imported = true;
+      if (chosen && matchSelect) { matchSelect.value = chosen.id; useTask(chosen.id); }
       const summary = editor.querySelector('[data-import-summary]');
       summary.hidden = false;
       summary.textContent = messages.join(' ');
@@ -533,19 +545,3 @@ export function editBooking(trip, bookingId, { startImport = false } = {}) {
   if (startImport) editor.querySelector('[data-action="import"]')?.click();
 }
 
-export function editExpense(trip, expenseId) {
-  const expense = trip.expenses.find(item => item.id === expenseId);
-  openEditor(expense ? 'editExpense' : 'addExpense',
-    input('title', 'title', expense?.title, 'text', 'required maxlength="120"') +
-    input('amount', 'amount', amountValue(trip, expense?.amount), 'text', 'required inputmode="decimal"') +
-    input('date', 'date', expense?.date ?? trip.start, 'date', 'required') +
-    input('category', 'category', expense?.category, 'text', 'maxlength="120"'),
-    async values => {
-      const item = { ...values, id: expense?.id ?? id(), title: validateName(values.title), amount: parseAmount(values.amount, trip) };
-      await persist({ ...trip, expenses: expense ? trip.expenses.map(old => old.id === item.id ? item : old) : [...trip.expenses, item] });
-    }, expense ? () => persist({ ...trip, expenses: trip.expenses.filter(item => item.id !== expense.id) }) : null);
-}
-export function editBudget(trip) {
-  openEditor('setBudget', input('budget', 'budget', amountValue(trip, trip.budget), 'text', 'inputmode="decimal"'),
-    values => persist({ ...trip, budget: parseAmount(values.budget, trip) }));
-}

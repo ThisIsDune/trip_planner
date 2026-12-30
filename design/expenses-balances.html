@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Balances card</title>
+<meta name="claude:search" content="Four redesigns of the Your balances card on a group trip planner's Expenses tab, cutting the repeated you/your wording: get back and pay columns, a net headline with per-currency chips, balances by traveler, and currency tiles. Multi-currency trip in euros, pounds and US dollars.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600&display=swap">
+<style>
+/* Review board: intro, the base version full width, nine variations, then a comparison. Each version shows the Expenses screen and its + Expense sheet. */
+:root {
+  --bg: #f4f5ef; --surface: #ffffff; --text: #182e25; --soft: #53665c; --line: #d8ded4; --chip: #e5ede2;
+  --display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Phone mocks are literal app screens: they keep the app's light palette in both themes. */
+  --paper: #f9f9f3; --ink: #182e25; --evergreen: #19533a; --deep: #143e30; --lime: #d7f47c;
+  --mist: #e5ede2; --muted: #53665c; --divider: #d8ded4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --bg: #0f1814; --surface: #16221d; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; --chip: #21312a; }
+}
+:root[data-theme="dark"] { color-scheme: dark; --bg: #0f1814; --surface: #16221d; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; --chip: #21312a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+.wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.intro { display: grid; gap: 14px; max-width: 72ch; }
+.round { font-size: 14px; color: var(--soft); font-weight: 600; }
+.intro h1 { font-family: var(--display); font-weight: 500; font-size: clamp(34px, 6vw, 50px); line-height: 1.05; letter-spacing: -.015em; }
+.intro p { color: var(--soft); font-size: 16px; }
+.intro strong { color: var(--text); }
+.keyrow { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 14px 16px; border-radius: 16px; background: var(--paper); color: var(--ink); max-width: 100%; }
+.keyrow span { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+
+.board { display: grid; gap: 56px; }
+.concept { display: grid; gap: 20px; padding-bottom: 48px; border-bottom: 1px solid var(--line); }
+@media (min-width: 900px) { .concept { grid-template-columns: minmax(0, 1fr) auto; gap: 40px; } }
+.notes { display: grid; gap: 10px; align-content: start; max-width: 60ch; }
+.num { font-size: 14px; font-weight: 600; color: var(--soft); }
+.notes h2 { font-family: var(--display); font-weight: 500; font-size: 28px; line-height: 1.12; }
+.concept.base .notes h2 { font-size: 34px; }
+.notes p { color: var(--soft); font-size: 14px; }
+.notes p b { color: var(--text); font-weight: 650; }
+.notes ul { margin: 2px 0 0; padding-left: 18px; color: var(--soft); font-size: 14px; display: grid; gap: 4px; }
+.phones { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.cap { font-size: 13px; color: var(--soft); margin: 0 0 8px 4px; font-weight: 500; }
+
+/* ---------- Phone ---------- */
+.phone { width: 320px; max-width: 100%; background: var(--paper); color: var(--ink); border-radius: 32px; border: 1px solid #c9d3c9;
+  box-shadow: 0 1px 2px #0000000d, 0 18px 40px -24px #143e3055; overflow: hidden; font: 14px/1.4 var(--body); font-variant-numeric: tabular-nums; }
+.ph-top { display: flex; justify-content: space-between; align-items: center; margin: 0 18px; min-height: 50px; border-bottom: 1px solid var(--divider); font-size: 13px; }
+.ph-top b { font-weight: 650; color: var(--evergreen); }
+.ph-top span { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.ph-top span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #2e9a63; }
+.ph-main { padding: 18px 16px 22px; display: grid; gap: 14px; }
+.m-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.m-head h3 { font-size: 27px; letter-spacing: -.02em; line-height: 1.1; }
+.pill { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border-radius: 30px; background: var(--mist); color: var(--deep); font-weight: 650; font-size: 13px; white-space: nowrap; }
+.pill.primary { background: var(--evergreen); color: #fff; }
+.pill.lime { background: var(--lime); color: var(--deep); min-height: 28px; padding: 3px 11px; font-size: 12px; }
+.card { display: grid; gap: 6px; padding: 16px 18px; border-radius: 20px; background: var(--deep); color: #fff; }
+.card .ch { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.card .br { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
+.card .br b { color: var(--lime); }
+.card .br b.owe { color: #ffa395; }
+.lbl { font-size: 13px; color: var(--muted); font-weight: 650; }
+.row-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mut { color: var(--muted); font-size: 12px; }
+.av { flex: 0 0 auto; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; border: 2px solid #fff; }
+.av.sm { width: 22px; height: 22px; font-size: 10px; border-width: 1.5px; }
+.who { display: grid; gap: 2px; }
+.w { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 12px; font-size: 13px; }
+.w.on { background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }
+.w.dim { opacity: .5; }
+.w .nm { font-weight: 650; }
+.bar { height: 8px; border-radius: 5px; background: var(--mist); overflow: hidden; display: flex; margin-top: 4px; }
+.bar i { display: block; height: 100%; }
+.legend { display: flex; gap: 10px; font-size: 12px; color: var(--muted); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; background: var(--ink); }
+.filterbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--mist); border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+.filterbar .l { display: inline-flex; align-items: center; gap: 8px; }
+.more { color: var(--evergreen); font-weight: 650; font-size: 13px; }
+.code { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 5px; border-radius: 5px; background: var(--mist); color: var(--deep); vertical-align: 1px; }
+
+/* Category icon */
+.ic { flex: 0 0 auto; position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; }
+.ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ic.sm { width: 24px; height: 24px; border-radius: 7px; }
+.ic.sm svg { width: 15px; height: 15px; }
+.ic.lg { width: 44px; height: 44px; border-radius: 14px; }
+.ic.lg svg { width: 24px; height: 24px; }
+.ic.quiet { background: transparent !important; color: var(--ink) !important; border: 1.5px solid var(--divider); border-radius: 50%; }
+.ic.bare { background: transparent !important; width: 24px; }
+.ic .badge { position: absolute; right: -5px; bottom: -5px; }
+
+/* Feed */
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.feed li + li { border-top: 1px solid var(--divider); }
+.feed li.stripe { padding-left: 10px; border-left: 4px solid; border-radius: 2px; }
+.feed .t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.feed .t strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.feed .t span { color: var(--muted); font-size: 12px; }
+.feed .a { display: grid; justify-items: end; gap: 1px; font-weight: 700; white-space: nowrap; }
+.sec { display: flex; align-items: center; gap: 10px; padding: 12px 0 6px; border-bottom: 1px solid var(--divider); font-size: 13px; }
+.sec b { font-weight: 700; }
+.sec .tot { margin-left: auto; font-weight: 700; }
+.catrow { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.cchip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 4px; border-radius: 20px; background: #fff; border: 1px solid var(--divider); font-size: 12px; font-weight: 600; color: var(--deep); white-space: nowrap; }
+.cchip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.cchip.on .ic { background: #ffffff22 !important; color: #fff !important; }
+.ctot { flex: 0 0 auto; display: grid; justify-items: start; gap: 4px; padding: 8px 10px; border-radius: 14px; background: #fff; border: 1px solid var(--divider); font-size: 12px; min-width: 96px; }
+.ctot b { font-weight: 650; font-size: 12px; }
+
+
+/* ---------- Balance card variants ---------- */
+.card { gap: 10px; }
+.card .ch .t { font-weight: 650; letter-spacing: .01em; }
+.card .sub { color: #ffffffa8; font-size: 12px; }
+.pos { color: var(--lime); } .neg { color: #ffa395; }
+.card .k { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #ffffffa8; }
+/* 1 columns */
+.cols { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #ffffff22; padding-top: 10px; }
+.cols > div { display: grid; gap: 3px; align-content: start; }
+.cols > div + div { border-left: 1px solid #ffffff22; padding-left: 14px; }
+.cols b { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+/* 2 headline */
+.big { font-size: 32px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+.big small { font-size: 15px; font-weight: 600; letter-spacing: 0; color: #ffffffcc; margin-left: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips span { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 20px; background: #ffffff14; }
+/* 3 people */
+.pp { display: grid; gap: 2px; border-top: 1px solid #ffffff22; padding-top: 8px; }
+.pp .r { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; }
+.pp .r .av { border-color: var(--deep); }
+.pp .r .n { font-weight: 600; }
+.pp .r .v { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; font-weight: 700; }
+.pp .r .v span { white-space: nowrap; }
+.pp .r { align-items: start; } .pp .r .n, .pp .r .av { margin-top: 1px; }
+.wide { display: grid; place-items: center; min-height: 36px; border-radius: 12px; background: var(--lime); color: var(--deep); font-weight: 700; font-size: 13px; }
+/* 4 tiles */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tl { display: grid; gap: 2px; padding: 9px 10px; border-radius: 14px; background: #ffffff12; }
+.tl .c { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: #ffffffa8; }
+.tl b { font-size: 14px; white-space: nowrap; font-weight: 700; letter-spacing: -.01em; }
+.tl .d { font-size: 11px; font-weight: 600; }
+.tl.in { background: #d7f47c1f; } .tl.out { background: #ffa39519; }
+.done { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.done::before { content: "✓"; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--lime); color: var(--deep); font-size: 12px; font-weight: 800; }
+.cards { display: grid; gap: 8px; width: 320px; max-width: 100%; }
+.cards .card { border-radius: 20px; }
+.youcount { display: inline-block; background: #ffa39545; color: #fff; border-radius: 6px; padding: 0 5px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro">
+    <span class="round">Trip planner, Expenses round 4</span>
+    <h1>Balances card</h1>
+    <p>Today the card says “you” four times in three lines: <strong>Your</strong> balances, <strong>You’re</strong> owed, <strong>You</strong> owe, <strong>You</strong> owe. The card is already on your own screen, so the pronoun adds nothing. All four versions drop it and use two plain verbs instead: <strong>Get back</strong> (lime) and <strong>Pay</strong> (coral). The card’s title becomes just <strong>Balances</strong>.</p>
+    <p>Same sample trip: four travelers in Lisbon and London, paying in euros, pounds and one US dollar booking. Amounts stay in their own currency; only version 2 adds a rough total, marked with ≈.</p>
+  </header>
+  <section class="board" id="board"></section>
+  <section class="compare">
+    <h2>How the versions compare</h2>
+    <div class="tablewrap"><table class="cmp" id="cmp"></table></div>
+  </section>
+  <section class="rec">
+    <h2>Where I would start</h2>
+    <ol>
+      <li><strong>Build version 1, Get back / Pay.</strong> It is the smallest change from today’s card, has no pronouns at all, and the two columns answer the main question at a glance: is money coming in or going out.</li>
+      <li><strong>Consider version 3 if people ask “who owes me?”</strong> It is the most informative, but it repeats part of the Settle up screen, and it gets tall on trips with many travelers.</li>
+      <li><strong>Avoid leading with the rough total (version 2)</strong> unless you want a single number. It mixes currencies using estimated rates, and people may try to settle that amount.</li>
+      <li><strong>Strings to change:</strong> yourBalances → “Balances / 余额”, youreOwed → “Get back / 应收”, youOwe → “Pay / 应付”. The “your share” line on each expense row can follow the same rule later (“share €12.00”), but that is outside this card.</li>
+    </ol>
+  </section>
+</div>
+<script>
+
+// ---------- Categories ----------
+const CAT = {
+  food:  { name: 'Food & drink',  short: 'Food',     bg: '#fbe3d3', fg: '#9a4a1f', d: '<path d="M6 3v6a2 2 0 0 0 4 0V3M8 11v10M17 21V3c-2 1.4-3 4-3 8h3"/>' },
+  groc:  { name: 'Groceries',     short: 'Groceries', bg: '#e6efcf', fg: '#4f6b12', d: '<path d="M3.5 9h17l-1.8 10.2a1 1 0 0 1-1 .8H6.3a1 1 0 0 1-1-.8z"/><path d="M8.5 9 11 4M15.5 9 13 4M9 13v3M12 13v3M15 13v3"/>' },
+  trans: { name: 'Transport',     short: 'Transport', bg: '#dbe7f3', fg: '#2d5b8a', d: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M9 17l-2 4M15 17l2 4M9 13.5h0M15 13.5h0"/>' },
+  stay:  { name: 'Stay',          short: 'Stay',     bg: '#ece2f0', fg: '#6e3f73', d: '<path d="M3 19V6M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11.5" r="1.6"/>' },
+  sight: { name: 'Sightseeing',   short: 'Sights',   bg: '#d9efe6', fg: '#1d6b4f', d: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7 10 4.5h4L15.5 7"/><circle cx="12" cy="13.5" r="3.3"/>' },
+  ent:   { name: 'Entertainment', short: 'Fun',      bg: '#f6dde4', fg: '#9b2b4f', d: '<path d="M3.5 8a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v2.2a2 2 0 0 0 0 3.6V16a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-2.2a2 2 0 0 0 0-3.6z"/><path d="M14.5 7.5v9" stroke-dasharray="1.5 2.2"/>' },
+  shop:  { name: 'Shopping',      short: 'Shopping', bg: '#f3ead0', fg: '#7a5a12', d: '<path d="M5.5 8h13l-1 12.2H6.5z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>' },
+  other: { name: 'Other',         short: 'Other',    bg: '#e8eae6', fg: '#53665c', d: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>' }
+};
+const CATS = Object.keys(CAT);
+
+// ---------- Sample trip (minor units) ----------
+const P = [
+  { id: 'y', name: 'You', c: '#19533a' }, { id: 'm', name: 'Maya', c: '#b5602a' },
+  { id: 't', name: 'Theo', c: '#3a6ea5' }, { id: 'p', name: 'Priya', c: '#8a4f86' }
+];
+const ALL = P.map(p => p.id);
+const RATE = { EUR: 1, GBP: 1.19, USD: 0.92 }; // sample, bar length only
+const CURS = ['EUR', 'GBP', 'USD'];
+const CUR_TINT = { EUR: 1, GBP: .6, USD: .32 };
+const DAYS = ['Sat 14', 'Sun 15', 'Mon 16', 'Tue 17', 'Wed 18'];
+const E = [
+  [0, 'Alfama apartment, 3 nights', 'stay', 'y', 'EUR', 84000],
+  [0, 'Time Out Market dinner', 'food', 'm', 'EUR', 9600],
+  [1, 'Tram 28 day passes', 'trans', 't', 'EUR', 2560],
+  [1, 'Jerónimos Monastery', 'sight', 'y', 'EUR', 4800],
+  [1, 'Pingo Doce groceries', 'groc', 'm', 'EUR', 4230],
+  [2, 'Sintra day tour, booked online', 'sight', 'p', 'USD', 19600],
+  [2, 'Fado at Tasca do Chico', 'ent', 'm', 'EUR', 7200, ['y', 'm', 'p']],
+  [3, 'Shoreditch flat, 2 nights', 'stay', 'p', 'GBP', 38000],
+  [3, 'Dishoom dinner', 'food', 't', 'GBP', 9200],
+  [4, 'Oyster top-ups', 'trans', 't', 'GBP', 6000],
+  [4, 'Borough Market lunch', 'food', 'y', 'GBP', 3800]
+].map(([day, desc, cat, payer, cur, amount, split = ALL], i) => {
+  const chosen = ALL.filter(id => split.includes(id)), base = Math.floor(amount / chosen.length), extra = amount % chosen.length;
+  return { i, day, desc, cat, payer, cur, amount, shares: Object.fromEntries(chosen.map((id, k) => [id, base + (k < extra ? 1 : 0)])) };
+}).reverse();
+const SETTLE = [{ from: 't', to: 'y', cur: 'EUR', amount: 5000 }];
+
+const zero = () => Object.fromEntries(CURS.map(c => [c, 0]));
+const paid = Object.fromEntries(ALL.map(id => [id, zero()]));
+const used = Object.fromEntries(ALL.map(id => [id, zero()]));
+for (const x of E) { paid[x.payer][x.cur] += x.amount; for (const [id, s] of Object.entries(x.shares)) used[id][x.cur] += s; }
+const net = Object.fromEntries(ALL.map(id => [id, Object.fromEntries(CURS.map(c => [c, paid[id][c] - used[id][c]]))]));
+for (const s of SETTLE) { net[s.from][s.cur] += s.amount; net[s.to][s.cur] -= s.amount; }
+const paidHome = id => CURS.reduce((a, c) => a + paid[id][c] * RATE[c], 0);
+const maxHome = Math.max(...ALL.map(paidHome));
+
+// ---------- Helpers ----------
+const fmts = Object.fromEntries(CURS.map(c => [c, new Intl.NumberFormat('en-IE', { style: 'currency', currency: c })]));
+const m = (v, c) => fmts[c].format(v / 100);
+const m0 = (v, c) => fmts[c].format(Math.round(v / 100)).replace(/\.00$/, '');
+const who = id => P.find(p => p.id === id);
+const av = (id, sm) => `<span class="av${sm ? ' sm' : ''}" style="background:${who(id).c}" aria-hidden="true">${who(id).name[0]}</span>`;
+const list = id => CURS.filter(c => paid[id][c]).map(c => m0(paid[id][c], c)).join(' · ');
+const sumBy = items => CURS.map(c => [c, items.filter(x => x.cur === c).reduce((a, x) => a + x.amount, 0)]).filter(([, v]) => v).map(([c, v]) => m0(v, c)).join(' + ');
+const ofCat = (k, items = E) => items.filter(x => x.cat === k);
+
+const ic = (k, cls = '', extra = '') => `<span class="ic ${cls}" style="background:${CAT[k].bg};color:${CAT[k].fg}" role="img" aria-label="${CAT[k].name}"><svg viewBox="0 0 24 24">${CAT[k].d}</svg>${extra}</span>`;
+
+const phone = (inner, cap) => `<div><p class="cap">${cap}</p><div class="phone"><div class="ph-top"><b>‹ Lisbon &amp; London</b><span>Synced</span></div><div class="ph-main">${inner}</div></div></div>`;
+const head = () => `<div class="m-head"><h3>Expenses</h3><span class="pill primary">+ Expense</span></div>`;
+const balLine = c => { const v = net.y[c]; if (!v) return ''; return `<div class="br"><span>${v > 0 ? 'You’re owed' : 'You owe'}</span><b class="${v < 0 ? 'owe' : ''}">${m(Math.abs(v), c)}</b></div>`; };
+const card = () => `<div class="card"><div class="ch"><span>Your balances</span><span class="pill lime">Settle up</span></div>${CURS.map(balLine).join('')}</div>`;
+
+// Split bars: one row per traveler, bar shaded by currency. `sel` highlights one traveler.
+const split = sel => `<div class="row-h"><span class="lbl">Who paid</span><span class="legend">${CURS.map(c => `<span><span class="sw" style="opacity:${CUR_TINT[c]}"></span>${c}</span>`).join('')}</span></div>
+  <div class="who">${ALL.map(id => `<div class="w ${sel ? (sel === id ? 'on' : 'dim') : ''}">${av(id)}<div>
+    <div class="row-h"><span class="nm">${who(id).name}</span><span class="mut">${list(id)}</span></div>
+    <div class="bar">${CURS.map(c => `<i style="width:${(paid[id][c] * RATE[c] / maxHome * 100).toFixed(1)}%;background:${who(id).c};opacity:${CUR_TINT[c]}"></i>`).join('')}</div></div></div>`).join('')}</div>`;
+
+
+// Suggested transfers per currency (largest debtor pays largest creditor), to show who each balance is with.
+const T = [];
+for (const c of CURS) {
+  const pos = ALL.filter(id => net[id][c] > 0).map(id => ({ id, v: net[id][c] })), neg = ALL.filter(id => net[id][c] < 0).map(id => ({ id, v: -net[id][c] }));
+  while (pos.length && neg.length) {
+    pos.sort((a, b) => b.v - a.v); neg.sort((a, b) => b.v - a.v);
+    const a = Math.min(pos[0].v, neg[0].v); T.push({ from: neg[0].id, to: pos[0].id, cur: c, amount: a });
+    pos[0].v -= a; neg[0].v -= a; if (!pos[0].v) pos.shift(); if (!neg[0].v) neg.shift();
+  }
+}
+const mine = net.y;
+const ins = CURS.filter(c => mine[c] > 0), outs = CURS.filter(c => mine[c] < 0);
+const nPay = T.length;
+const headline = Math.round(CURS.reduce((a, c) => a + mine[c] * RATE[c], 0));
+const settle = `<span class="pill lime">Settle up</span>`;
+const title = (right = settle, t = 'Balances') => `<div class="ch"><span class="t">${t}</span>${right}</div>`;
+const sign = c => (mine[c] > 0 ? '+' : '−') + m(Math.abs(mine[c]), c);
+const settledCard = inner => `<div class="card">${inner}</div>`;
+
+const V = [];
+V.push({
+  name: 'Today', current: true,
+  idea: 'For reference. One line per currency, each starting with “You’re owed” or “You owe”. Three lines that differ only in the amount, and the reader has to scan the words to find the direction.',
+  card: () => `<div class="card"><div class="ch"><span><span class="youcount">Your</span> balances</span>${settle}</div>${CURS.map(c => `<div class="br"><span><span class="youcount">${mine[c] > 0 ? 'You’re' : 'You'}</span> ${mine[c] > 0 ? 'owed' : 'owe'}</span><b class="${mine[c] < 0 ? 'owe' : ''}">${m(Math.abs(mine[c]), c)}</b></div>`).join('')}</div>`,
+  settled: () => settledCard(`<div class="ch"><span>Your balances</span></div><p>No shared expenses yet</p>`)
+});
+V.push({
+  name: 'Get back / Pay', base: true,
+  idea: 'Two columns: <b>Get back</b> on the left in lime, <b>Pay</b> on the right in coral, each listing its currencies. The direction is the column, so each amount needs no label of its own.',
+  bullets: ['No pronouns anywhere on the card.', 'A column with nothing in it shows “Nothing” in grey, so the layout never jumps.', 'Settle up stays in the corner, where it is today.'],
+  card: () => `<div class="card">${title()}<div class="cols">
+    <div><span class="k">Get back</span>${ins.map(c => `<b class="pos">${m(mine[c], c)}</b>`).join('') || '<span class="sub">Nothing</span>'}</div>
+    <div><span class="k">Pay</span>${outs.map(c => `<b class="neg">${m(-mine[c], c)}</b>`).join('') || '<span class="sub">Nothing</span>'}</div></div></div>`,
+  settled: () => settledCard(`${title('')}<div class="done">All settled</div>`)
+});
+V.push({
+  name: 'Net headline',
+  idea: 'One big number on top: the rough overall balance in the trip’s currency, marked with ≈. Underneath, the exact amount in each currency as a signed chip. Gives a single answer to “am I up or down?” before the detail.',
+  bullets: ['The total uses the same rough rates as the who-paid bars, and says so.', 'Chips carry + and − so the sign, not a word, gives the direction.', 'Risk: people may try to settle the ≈ total. Settle up still pays each currency separately.'],
+  card: () => `<div class="card">${title()}<div class="big ${headline > 0 ? 'pos' : 'neg'}">≈ €${Math.abs(Math.round(headline / 100))}<small>${headline > 0 ? 'to get back' : 'to pay'}</small></div>
+    <div class="chips">${CURS.map(c => `<span class="${mine[c] > 0 ? 'pos' : 'neg'}">${sign(c)}</span>`).join('')}</div>
+    <span class="sub">Total uses rough rates from 30 Dec</span></div>`,
+  settled: () => settledCard(`${title('')}<div class="done">All settled</div><span class="sub">Group spent €1,124 + £570 + $196</span>`)
+});
+V.push({
+  name: 'By traveler',
+  idea: 'One row per traveler you have a balance with, showing what moves between the two of you in each currency. + is money coming back, − is money to pay. Answers “who do I need to pay?” without opening Settle up.',
+  bullets: ['Rows come from the suggested payments, so they match the Settle up screen exactly.', 'A traveler can appear with both signs, like Priya here: €286.97 back but £95.00 and $49.00 to pay.', 'Settle up becomes a full-width button with the number of payments.'],
+  card: () => {
+    const rows = ALL.filter(id => id !== 'y').map(id => {
+      const v = CURS.map(c => T.filter(t => t.cur === c && ((t.from === id && t.to === 'y') || (t.from === 'y' && t.to === id))).reduce((a, t) => a + (t.to === 'y' ? t.amount : -t.amount), 0)).map((v, k) => [CURS[k], v]).filter(([, v]) => v);
+      return v.length ? `<div class="r">${av(id, 1)}<span class="n">${who(id).name}</span><span class="v">${v.map(([c, x]) => `<span class="${x > 0 ? 'pos' : 'neg'}">${x > 0 ? '+' : '−'}${m(Math.abs(x), c)}</span>`).join('')}</span></div>` : '';
+    }).join('');
+    const yours = T.filter(t => t.from === 'y' || t.to === 'y').length;
+    return `<div class="card">${title('<span class="sub">+ get back · − pay</span>')}<div class="pp">${rows}</div><span class="wide">Settle up · ${yours} payments</span></div>`;
+  },
+  settled: () => settledCard(`${title('')}<div class="done">All settled with everyone</div>`)
+});
+V.push({
+  name: 'Currency tiles',
+  idea: 'A small tile per currency, side by side: the currency code, the amount, and one word underneath, “get back” or “pay”. The tile is tinted to match. The card is short, and a new currency just adds a tile.',
+  bullets: ['Fits three currencies in one row; a fourth wraps to a second row.', 'Reads like a dashboard: each tile is the same shape, so they’re easy to compare.', 'The word under each amount keeps direction readable without relying on colour.'],
+  card: () => `<div class="card">${title()}<div class="tiles">${CURS.map(c => `<div class="tl ${mine[c] > 0 ? 'in' : 'out'}"><span class="c">${c}</span><b class="${mine[c] > 0 ? 'pos' : 'neg'}">${m(Math.abs(mine[c]), c)}</b><span class="d ${mine[c] > 0 ? 'pos' : 'neg'}">${mine[c] > 0 ? 'get back' : 'pay'}</span></div>`).join('')}</div></div>`,
+  settled: () => settledCard(`${title('')}<div class="tiles">${CURS.map(c => `<div class="tl"><span class="c">${c}</span><b>${m0(0, c)}</b><span class="d sub">settled</span></div>`).join('')}</div>`)
+});
+
+document.getElementById('board').innerHTML = V.map((v, k) => `<article class="concept${v.base ? ' base' : ''}">
+  <div class="notes"><span class="num">${v.current ? 'Current card' : `Version ${k}${v.base ? ', recommended' : ''}`}</span><h2>${v.name}</h2><p>${v.idea}</p>
+  ${v.bullets ? `<ul>${v.bullets.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}</div>
+  <div class="phones">${phone(head() + v.card() + split(), 'Expenses')}<div><p class="cap">When settled</p><div class="cards">${v.settled()}</div></div></div></article>`).join('');
+
+const C = [
+  ['Uses of “you”', '4', '0', '0', '0', '0'],
+  ['How direction shows', 'Words per line', 'Column', '+ / − sign', '+ / − sign', 'Word + tint'],
+  ['Shows who with', 'No', 'No', 'No', 'Yes', 'No'],
+  ['Single total', 'No', 'No', 'Yes, rough', 'No', 'No'],
+  ['Height (3 currencies)', '4 lines', '4 lines', '4 lines', '5 lines', '3 lines']
+];
+document.getElementById('cmp').innerHTML = `<thead><tr><th></th>${V.map(v => `<th>${v.name}</th>`).join('')}</tr></thead><tbody>${C.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody>`;
+</script>
+</body>
+</html>
