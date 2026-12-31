@@ -2,7 +2,7 @@
 import { id, minorUnits, DEFAULT_CURRENCY } from './model.js';
 import { deleteTrip } from './storage.js';
 import { labels } from './strings.js';
-import { readConfirmation } from './import-booking.js';
+import { readEmail } from './email-import.js';
 import { connectGmail, deploymentClientId, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
 import { validCoordinates } from './trip-draft.js';
 import { BOOKING_KINDS, ONE_DAY_KINDS, bookingIcon, columnsFor, kindOf, placeOn, placeText, toneOf, townOf } from './booking-kinds.js';
@@ -286,7 +286,8 @@ export function importBooking(trip, onImport) {
   };
   form.addEventListener('submit', event => {
     event.preventDefault();
-    apply(readConfirmation(new FormData(form).get('confirmation'), trip.currency, trip), form.querySelector('.error'));
+    const text = new FormData(form).get('confirmation');
+    apply(readEmail({ text }, trip.currency, trip) ?? {}, form.querySelector('.error'));
   });
   importer.querySelector('[data-action="close-import"]').addEventListener('click', () => importer.close());
   setupGmailPicker(trip, apply);

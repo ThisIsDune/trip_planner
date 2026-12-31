@@ -7,9 +7,10 @@ const monthNames = 'January February March April May June July August September 
 // A label, then its value after a colon (on the same line or the next), a gap or a line break. A list bullet before
 // the label is fine ("● Flight out: FR2618"). With `strict`, a single space is not enough, so a common word that
 // starts a sentence ("hotel directly with…") is not read as a label.
-function fields(text, names, { strict = false } = {}) {
+function fields(text, names, { strict = false, blankLines = false } = {}) {
   const gap = strict ? '\\t[ \\t]*| {2,}' : '[ \\t]+';
-  const pattern = new RegExp('^[ \\t]*(?:[•●·▪][ \\t]*)?(?:' + names + ')(?:[ \\t]*[:：][ \\t]*(?:\\n[ \\t]*)?|' + gap + '|(?:[ \\t]*\\n)+[ \\t]*)([^\\s][^\\n]*)', 'gim');
+  const afterColon = blankLines ? '(?:\\n[ \\t]*)*' : '(?:\\n[ \\t]*)?';
+  const pattern = new RegExp('^[ \\t]*(?:[•●·▪][ \\t]*)?(?:' + names + ')(?:[ \\t]*[:：][ \\t]*' + afterColon + '|' + gap + '|(?:[ \\t]*\\n)+[ \\t]*)([^\\s][^\\n]*)', 'gim');
   return [...text.matchAll(pattern)].map(match => match[1].trim());
 }
 const field = (text, names, options) => fields(text, names, options)[0] ?? '';
@@ -291,7 +292,7 @@ function read(text, currency) {
   const to = !journey ? '' : kind === 'flight' ? route?.[2] ?? airport(place(details, ['arrival airport|destination', 'to']))
     : place(details, ['arrival station|destination|到达站', 'to']);
   const number = journey ? numbers[kind] : '';
-  const price = field(details, 'total(?: price| cost| paid| amount)?|grand total|总价|总金额');
+  const price = field(details, 'total(?: price| cost| paid| amount)?|grand total|总价|总金额', { blankLines: true });
   const { cost, foreignPrice } = priceFields(price, currency);
 
   // A same-day journey with a landing time ends on its start day, so the band shows when it lands.
