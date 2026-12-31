@@ -5,7 +5,7 @@ import { id } from './model.js';
 import { persist } from './ui.js';
 import { ApiError, insertRow, deleteRow, rpc, updateVersioned, insertOrUpdate } from './api.js';
 import { refreshTrip } from './sync.js';
-import { deleteFile, uploadFile } from './files.js';
+import { deleteFile, removeBookingFiles, uploadFile } from './files.js';
 import { isJourney, replacedFiles, travelersOf, writableCodes } from './travelers.js';
 import { flexibleOrder, moveFlexibleStop, stopsOutside } from './itinerary.js';
 
@@ -198,15 +198,14 @@ export async function leaveBooking(trip, booking, myId) {
 }
 
 // Objects go first: the attachment rows disappear with the booking, and the paths would be lost with them. The server
-// is asked first whether this caller may delete the booking (a journey only by its sole traveler), so a refused
-// delete never costs the files.
+// lists the files only to a caller who may delete the booking (a journey: anyone on it, or the organizer), so a
+// refused delete never costs the files. The list includes other travelers' personal tickets.
 export async function deleteBooking(trip, booking) {
   if (!trip.shared) {
     await persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== booking.id) }, { remove: booking.files.map(file => file.id) });
     return;
   }
-  if (!await rpc('can_delete_booking', { p_booking: booking.id })) throw new ApiError('forbidden');
-  for (const file of booking.files) await deleteFile(trip, file.id);
+  await removeBookingFiles(trip, await rpc('booking_file_ids', { p_booking: booking.id }));
   await deleteRow('booking', booking.id);
   await refreshed(trip);
 }

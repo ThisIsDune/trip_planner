@@ -79,7 +79,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
 - **Who's on it:** changing who's on a booking is a shared edit, for editors and organizers.
 - **Shared fields:** shared booking fields keep today's role rules, editors and organizers only.
 - **Edit:** changes shared fields (flight number, title, times, airports) for everyone.
-- **Delete:** a journey is deleted only by its sole traveler, and the server enforces this too (`can_delete_booking`). Other bookings keep the editor rule.
+- **Delete:** a journey is deleted by anyone on it or by the organizer, and the server enforces this too (`can_delete_booking`). Deleting it removes the other travelers' tickets too. Other bookings keep the editor rule (revised 2026-12-31, decision 28).
 - **Remove me:** an editor or organizer on a flight with more than one traveler sees Remove me. It deletes their `booking_traveler` row and their personal attachment. If the booking has no traveler rows, which means everyone, it first creates rows for everyone else. When the last traveler is removed, the booking is deleted.
 - **Not on the flight:** an editor who isn't on a flight sees Edit, but no Delete or Remove.
 - **Viewers:** they see no Edit, Delete or Remove, as today.

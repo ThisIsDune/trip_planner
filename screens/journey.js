@@ -116,9 +116,11 @@ export function journeySheet(trip, booking) {
   // Files sit under the details as cards you tap to open; my own pass comes first.
   const files = [...(on && journey && mine ? [fileCard(trip, mine, t(passLabel))] : []), ...sharedFiles(trip, booking).map(file => fileCard(trip, file))];
 
-  const second = buttons.secondary === 'removeMe' ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-leave>${t('removeMe')}</button>`
-    : buttons.secondary === 'delete' ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-delete>${t('remove')}</button>` : '';
+  const leave = buttons.removeMe ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-leave>${t('removeMe')}</button>` : '';
+  const remove = buttons.delete ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-delete>${t('remove')}</button>` : '';
   const edit = buttons.edit ? `<button type="button" class="pill primary wide content-edit" data-booking-edit>${t('edit')}</button>` : '';
+  // Three actions: Edit gets its own row, and Remove me and Delete share the one below.
+  const actions = leave && remove ? `${edit}<div class="duo">${leave}${remove}</div>` : `<div class="duo">${edit}${leave}${remove}</div>`;
   // A to-do can still be completed from its confirmation email (§6.4).
   const importButton = booking.status !== 'booked' && buttons.edit ? `<button type="button" class="pill mist wide content-edit" data-booking-import>${t('importConfirmation')}</button>` : '';
   const { icon, tone } = tileOf(booking);
@@ -130,7 +132,7 @@ export function journeySheet(trip, booking) {
         e([booking.provider, t('kindTile_' + kindOf(booking)), booking.status !== 'booked' ? t('todo') : ''].filter(Boolean).join(' · ')))
       + journeyBlock(trip, booking)
       + `<ul class="field-rows">${rows.join('')}</ul>${files.length ? `<div class="file-cards">${files.join('')}</div>` : ''}${note}<p class="error" role="alert"></p>
-      <div class="stack">${importButton}<div class="duo">${edit}${second}</div></div>`,
+      <div class="stack">${importButton}${actions}</div>`,
     mount(sheet) {
       loadPinned(trip);
       const editable = () => canEditContent(trip, 'bookings');
@@ -148,7 +150,8 @@ export function journeySheet(trip, booking) {
         if (!closeSheet()) render();
       });
       sheet.querySelector('[data-booking-delete]')?.addEventListener('click', async () => {
-        if (!editable() || !confirm(tf('deleteBookingPrompt', { booking: booking.title }))) return;
+        const others = journey && trip.shared && travelersOf(trip, booking).some(id => id !== myId);
+        if (!editable() || !confirm(tf(others ? 'deleteForEveryonePrompt' : 'deleteBookingPrompt', { booking: booking.title }))) return;
         let done = false;
         await saving(sheet, async () => { await deleteBooking(trip, booking); done = true; });
         if (!done) return;

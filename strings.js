@@ -127,6 +127,7 @@ export const labels = {
   save: ['Save changes','保存更改'], cancel: ['Cancel','取消'], close: ['Close','关闭'], edit: ['Edit','编辑'], remove: ['Delete','删除'],
   deleteTrip: ['Delete trip','删除旅行'], deleteTripPrompt: ['Delete this trip and its saved tickets?','删除这次旅行及已保存的票券？'],
   deleteBookingPrompt: ['Delete “{booking}” and its saved tickets?','删除「{booking}」及已保存的票券？'],
+  deleteForEveryonePrompt: ['Delete “{booking}” for everyone on it? Their tickets are deleted too. To take only yourself off, use Remove me.','为所有同行者删除「{booking}」？他们的票券也会一并删除。若只想把自己移出，请用“把我移出”。'],
   bookingDeleted: ['Booking deleted','预订已删除'], readyToSave: ['Ready to save','待保存'], unstage: ['Remove','移除'], saveFiles: ['Save','保存'], attachAnother: ['Attach another file','再添加一个文件'], deleted: ['Deleted','已删除'],
   bookingDate: ['Booking date','预订使用日期'],
   bookingEndDate: ['End date (optional)','结束日期（可选）'],

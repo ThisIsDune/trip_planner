@@ -120,36 +120,38 @@ test('myMemberId returns blank for a missing user', () => {
   assert.equal(myMemberId({ shared: true, members: [{ id: 'x', userId: undefined, state: 'active' }] }, undefined), '');
 });
 
-test('sheetButtons: editor on shared flight gets removeMe, and no attach on the sheet (files go in Edit)', () => {
+test('sheetButtons: a traveler on a shared flight gets Edit, Remove me and Delete', () => {
   const flight = { kind: 'flight', travelers: ['a', 'b'], files: [] };
-  assert.deepEqual(sheetButtons(shared(), flight, 'b'), { secondary: 'removeMe', edit: true });
-  const withPass = { ...flight, files: [{ id: 'f', memberId: 'b' }] };
-  assert.deepEqual(sheetButtons(shared(), withPass, 'b'), { secondary: 'removeMe', edit: true }, 'the pass opens from its row');
+  assert.deepEqual(sheetButtons(shared(), flight, 'b'), { edit: true, removeMe: true, delete: true });
+  assert.deepEqual(sheetButtons(shared(), { kind: 'train', travelers: [], files: [] }, 'b'), { edit: true, removeMe: true, delete: true }, 'no rows means everyone');
 });
 
-test('sheetButtons: viewer on flight gets no buttons, never removeMe', () => {
-  const flight = { kind: 'flight', travelers: ['a', 'v'], files: [] };
-  assert.deepEqual(sheetButtons(shared('viewer'), flight, 'v'), { secondary: null, edit: false });
-  const withPass = { ...flight, files: [{ id: 'f', memberId: 'v' }] };
-  assert.deepEqual(sheetButtons(shared('viewer'), withPass, 'v'), { secondary: null, edit: false });
+test('sheetButtons: the sole traveler gets Delete and no Remove me', () => {
+  assert.deepEqual(sheetButtons(shared(), { kind: 'flight', travelers: ['b'], files: [] }, 'b'), { edit: true, removeMe: false, delete: true });
+  assert.deepEqual(sheetButtons(local, { kind: 'flight', travelers: [], files: [] }, ''), { edit: true, removeMe: false, delete: true }, 'device trip');
 });
 
-test('sheetButtons: only the sole traveler deletes a shared journey (the Edit form follows this)', () => {
-  assert.equal(sheetButtons(shared(), { kind: 'flight', travelers: ['b'], files: [] }, 'b').secondary, 'delete');
-  assert.equal(sheetButtons(shared(), { kind: 'train', travelers: [], files: [] }, 'b').secondary, 'removeMe', 'no rows means everyone');
-  assert.equal(sheetButtons(shared(), { kind: 'ferry', travelers: ['a'], files: [] }, 'b').secondary, null);
+test('sheetButtons: viewer on flight gets no buttons', () => {
+  const flight = { kind: 'flight', travelers: ['a', 'v'], files: [{ id: 'f', memberId: 'v' }] };
+  assert.deepEqual(sheetButtons(shared('viewer'), flight, 'v'), { edit: false, removeMe: false, delete: false });
 });
 
-test('sheetButtons: editor off the flight gets edit and no delete', () => {
-  const flight = { kind: 'flight', travelers: ['a'], files: [{ id: 'f', memberId: 'a' }] };
-  assert.deepEqual(sheetButtons(shared(), flight, 'b'), { secondary: null, edit: true });
+test('sheetButtons: an editor off the flight edits but cannot delete; the organizer deletes any journey', () => {
+  const flight = { kind: 'ferry', travelers: ['b'], files: [{ id: 'f', memberId: 'b' }] };
+  assert.deepEqual(sheetButtons(shared(), { ...flight, travelers: ['a'] }, 'b'), { edit: true, removeMe: false, delete: false });
+  assert.deepEqual(sheetButtons(shared('organizer'), flight, 'a'), { edit: true, removeMe: false, delete: true });
+});
+
+test('sheetButtons: any editor deletes a booking that is not a journey', () => {
+  assert.deepEqual(sheetButtons(shared(), { kind: 'stay', travelers: ['a'], files: [] }, 'b'), { edit: true, removeMe: false, delete: true });
+  assert.deepEqual(sheetButtons(shared('viewer'), { kind: 'stay', travelers: [], files: [] }, 'v'), { edit: false, removeMe: false, delete: false });
 });
 
 test('sheetButtons: local trip flight and a stay with a file get Edit and Delete only', () => {
   const flight = { kind: 'flight', files: [{ id: 'f', memberId: '' }] };
-  assert.deepEqual(sheetButtons(local, flight, ''), { secondary: 'delete', edit: true });
+  assert.deepEqual(sheetButtons(local, flight, ''), { edit: true, removeMe: false, delete: true });
   const stay = { category: 'stay', files: [{ id: 'f', memberId: '' }] };
-  assert.deepEqual(sheetButtons(shared(), stay, 'b'), { secondary: 'delete', edit: true });
+  assert.deepEqual(sheetButtons(shared(), stay, 'b'), { edit: true, removeMe: false, delete: true });
 });
 
 test('a journey\'s reference is the saver\'s own code only', () => {

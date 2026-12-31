@@ -87,6 +87,17 @@ export async function deleteFile(trip, fileId) {
   await accountFiles()?.removeFiles([fileId]).catch(() => {});
 }
 
+// Before a shared booking is deleted: its attachment rows go with it, so remove the stored files first. ids comes from
+// the server and includes other travelers' personal tickets, which this caller can't list. A failed removal throws,
+// so the booking is kept rather than leaving files behind.
+export async function removeBookingFiles(trip, ids) {
+  if (ids.length) {
+    const { error } = await (await bucket()).remove(ids.map(fileId => storageKey(trip.id, fileId))).catch(cause => ({ error: cause }));
+    if (error) throw error;
+  }
+  await accountFiles()?.removeFiles(ids).catch(() => {});
+}
+
 // Before a shared trip is deleted: its attachment rows go with the trip, so remove the stored files first.
 export async function removeTripFiles(trip) {
   const keys = trip.bookings.flatMap(booking => booking.files.map(file => storageKey(trip.id, file.id)));
