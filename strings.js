@@ -342,7 +342,7 @@ export const labels = {
   who_car: ['Who’s in the car','谁在车上'], who_stay: ['Who’s staying','谁入住'], who_ticket: ['Who needs a ticket','谁需要门票'],
   who_restaurant: ['Table for','用餐人员'], who_other: ['Who is it for','为谁预订'],
   whoHelpJourney: ['Each person adds their own code and pass.','每个人添加自己的确认码和票券。'], whoToggleHelp: ['Tap a face to add or remove someone.','点击头像添加或移除同行者。'],
-  inviteShort: ['Invite','邀请'], inviteHelpBooking: ['People who join the trip appear here.','加入旅行的人会显示在这里。'],
+  inviteHelpBooking: ['People who join the trip appear here.','加入旅行的人会显示在这里。'],
   personalNote_flight: ['Only you see your confirmation code and boarding pass.','只有你能看到自己的确认码和登机牌。'],
   personalNote_rail: ['Only you see your confirmation code and ticket.','只有你能看到自己的确认码和票券。'],
   yourConfirmationCode: ['Your confirmation code','你的确认码'], confirmationNumber: ['Confirmation number','确认号'],

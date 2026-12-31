@@ -457,7 +457,8 @@ const field = (label, name, value, type = 'text', attributes = '', help = '') =>
   `<label>${t(label)}<input name="${name}" type="${type}" value="${e(value)}" ${attributes}>${help ? `<small class="muted">${help}</small>` : ''}</label>`;
 const pair = (a, b) => `<div class="field-row">${a}${b}</div>`;
 
-// The face toggles for who's on a booking (decisions 7 and 10). A trip nobody has joined shows just you and Invite.
+// The face toggles for who's on a booking (decisions 7 and 10). Only people who have joined the trip are listed;
+// inviting happens from the People page, not from a booking.
 function whoField(trip, kind, initial, myId, label) {
   const active = trip.shared ? (trip.members ?? []).filter(member => member.state === 'active') : [];
   const chosen = initial?.id ? travelersOf(trip, initial) : active.map(member => member.id);
@@ -468,9 +469,8 @@ function whoField(trip, kind, initial, myId, label) {
         ${active.length === 1 ? 'disabled' : ''}>${face(member)}<span>${e(nameOf(member))}</span></label>`).join('')
     : `<span class="face-toggle on">${avatar({ userId: account.user?.id, name: account.user?.user_metadata?.full_name || t('you') })}<span>${t('you')}</span></span>`;
   const alone = !trip.shared || active.length < 2;
-  const invite = alone ? `<button type="button" class="face-toggle invite" data-invite><span class="plus" aria-hidden="true">+</span><span>${t('inviteShort')}</span></button>` : '';
   const help = alone ? t('inviteHelpBooking') : isJourney(columnsFor(kind)) ? t('whoHelpJourney') : t('whoToggleHelp');
-  return `<fieldset class="who-field"><legend data-who-label>${t(label)}</legend><div class="face-toggles">${toggles}${invite}</div><small class="muted">${help}</small></fieldset>`;
+  return `<fieldset class="who-field"><legend data-who-label>${t(label)}</legend><div class="face-toggles">${toggles}</div><small class="muted">${help}</small></fieldset>`;
 }
 
 // One form per kind (design/bookings-tab.html, "One form per kind"). booking: the booking being edited; draft: an
@@ -598,7 +598,6 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
   };
   form.querySelectorAll('[name=status]').forEach(radio => radio.addEventListener('change', showBooked));
   showBooked();
-  form.querySelector('[data-invite]')?.addEventListener('click', () => { editor.close(); navigate(href('people', { tripId: trip.id })); });
 
   if (kind === 'flight') {
     const preview = form.querySelector('[data-shows-as]');
