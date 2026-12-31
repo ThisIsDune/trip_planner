@@ -1,5 +1,7 @@
 # Gmail import: decisions
 
+**Status: built** on branch feature/smart-email-import.
+
 What's been decided for making From email smarter. Newest decisions last. The sample emails are in sample_booking_emails/.
 
 ## Samples and how today's importer does

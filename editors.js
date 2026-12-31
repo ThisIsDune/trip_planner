@@ -3,7 +3,7 @@ import { id, minorUnits, DEFAULT_CURRENCY } from './model.js';
 import { deleteTrip } from './storage.js';
 import { labels } from './strings.js';
 import { readEmail } from './email-import.js';
-import { connectGmail, deploymentClientId, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
+import { connectGmail, deploymentClientId, fetchAttachment, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
 import { validCoordinates } from './trip-draft.js';
 import { BOOKING_KINDS, ONE_DAY_KINDS, bookingIcon, columnsFor, kindOf, placeOn, placeText, toneOf, townOf } from './booking-kinds.js';
 import { completeTask, matchingTasks } from './matching.js';
@@ -507,6 +507,7 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
   const start = initial.bookingStart || (oneDay ? initial.date || trip.stops.find(stop => stop.id === initial.stopId)?.date || '' : bandStart(initial));
   const code = shared && journey ? codeFor(trip, initial, myId) : initial.reference ?? '';
   const files = booking?.files ?? [];
+  const emailAttachments = draft?.attachments ?? [];
   const status = initial.status === 'todo' ? 'todo' : 'booked';
   let imported = Boolean(draft);
   let pickedCity = '';
@@ -557,7 +558,9 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
     + field(referenceLabel, 'reference', code, 'text', `maxlength="120" placeholder="${e(t('optional'))}"`)
     + `<label>${t('file_' + fileKind)}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple>
       <small class="muted">${t(shared ? (journey ? 'fileLimitsPersonal' : 'fileLimitsShared') : 'fileLimits')}</small></label>`
-    + files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join('');
+    + files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join('')
+    + (emailAttachments.length ? `<fieldset><legend>${t('emailFiles')}</legend>${emailAttachments.map(({ name, offer }, index) =>
+      `<label class="check"><input type="checkbox" name="email-file" value="${index}" ${offer ? 'checked' : ''}> ${e(name)}</label>`).join('')}</fieldset>` : '');
 
   const fields = (booking ? '' : '<p class="muted" data-import-summary role="status" hidden></p><div data-task-match hidden></div>')
     + statusField + (oneDay ? parts.oneDay() : parts[kind]())
@@ -571,6 +574,7 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
     const added = [];
     for (const file of attachments) added.push(await prepareFile(file));
     const { taskId, traveler, place, ...data } = values;
+    delete data['email-file'];
     Object.assign(data, columnsFor(kind, values.kind));
     // Fields this kind's form doesn't ask for keep what the booking or the confirmation had.
     if (!('provider' in values)) data.provider = initial.provider ?? '';
@@ -597,6 +601,18 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
     const fields = { ...data, title: validateName(data.title) };
     // A confirmed match completes the to-do in place: same booking ID, stop link and files (§6.4).
     const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: newId, files: booking?.files ?? [] };
+    if (values.status === 'booked') {
+      for (const control of editor.querySelectorAll('[name="email-file"]:checked')) {
+        const { messageId, attachmentId, name } = emailAttachments[control.value];
+        try {
+          const blob = await fetchAttachment(messageId, attachmentId);
+          const file = new File([blob], name, { type: 'application/pdf' });
+          added.push(await prepareFile(file));
+        } catch {
+          throw new Error('gmailAttachmentFailed');
+        }
+      }
+    }
     const saveOptions = { added, removed };
     if (shared) {
       saveOptions.travelers = travelers;

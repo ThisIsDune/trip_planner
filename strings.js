@@ -94,6 +94,8 @@ export const labels = {
   gmailPopupFailed: ['Google sign-in did not complete. Allow pop-ups for this site and retry.','Google 登录未完成。请允许此网站打开弹出窗口后重试。'],
   gmailAccessFailed: ['Gmail denied access. Check that the Gmail API is enabled and that you granted Gmail read access.','Gmail 拒绝访问。请确认已启用 Gmail API 并授予读取权限。'],
   gmailRequestFailed: ['Could not load Gmail confirmations. Try again.','无法加载 Gmail 确认邮件，请重试。'],
+  emailFiles: ['Files from the email','邮件中的文件'],
+  gmailAttachmentFailed: ['Couldn’t get the file from Gmail. Untick it or try again.','无法从 Gmail 获取文件。请取消勾选或重试。'],
   importForeignPrice: ['The confirmation lists {price}. Enter the converted amount in {currency}.','确认邮件显示的价格为 {price}。请输入换算成 {currency} 的金额。'],
   importOutsideDates: ['The booking date ({date}) is outside this trip’s dates.','预订日期（{date}）不在这次旅行的日期范围内。'],
   importEmail: ['Confirmation email text','确认邮件内容'],
