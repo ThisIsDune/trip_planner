@@ -2,7 +2,7 @@
 // No browser APIs, so everything here runs in Node tests.
 import { canEditContent } from './sharing.js';
 
-export const JOURNEYS = ['flight', 'train', 'ferry'];
+export const JOURNEYS = ['flight', 'train', 'ferry', 'bus'];
 
 export const isJourney = booking => JOURNEYS.includes(booking?.kind);
 export const isBandBooking = booking => isJourney(booking) || booking?.kind === 'car_rental' || booking?.category === 'stay';

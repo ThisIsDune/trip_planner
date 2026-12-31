@@ -18,6 +18,13 @@ import { bandStart, codeFor, duplicateImport, isJourney, journeyCodes, journeyTi
 import { deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
 import { prepareFile, removeTripFiles } from './files.js';
 
+// The words each Train/ferry/bus option puts on the form's labels.
+const RAIL_WORDS = {
+  train: { number: 'trainNumber', from: 'fromStation', to: 'toStation', who: 'who_train' },
+  ferry: { number: 'ferryNumber', from: 'fromPort', to: 'toPort', who: 'who_ferry' },
+  bus: { number: 'busNumber', from: 'fromStop', to: 'toStop', who: 'who_bus' }
+};
+
 const editor = document.querySelector('#editor');
 const importer = document.querySelector('#booking-import');
 
@@ -494,7 +501,7 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
   const newId = booking?.id ?? id();
   const initial = booking ?? (draft ? fromDraft(draft) : { ...columnsFor(kind), status: 'booked', files: [] });
   const journey = kind === 'flight' || kind === 'rail';
-  const rail = kind === 'rail' ? (initial.kind === 'ferry' ? 'ferry' : 'train') : '';
+  const rail = kind === 'rail' ? (['ferry', 'bus'].includes(initial.kind) ? initial.kind : 'train') : '';
   const oneDay = ONE_DAY_KINDS.includes(kind);
   const start = initial.bookingStart || (oneDay ? initial.date || trip.stops.find(stop => stop.id === initial.stopId)?.date || '' : bandStart(initial));
   const code = shared && journey ? codeFor(trip, initial, myId) : initial.reference ?? '';
@@ -506,8 +513,8 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
 
   const statusField = `<fieldset class="segmented"><legend class="sr">${t('status')}</legend>${['todo', 'booked'].map(value =>
     `<label><input type="radio" name="status" value="${value}" ${status === value ? 'checked' : ''}><span>${t(value)}</span></label>`).join('')}</fieldset>`;
-  const railSwitch = kind === 'rail' ? `<fieldset class="segmented"><legend class="sr">${t('bookingKind')}</legend>${['train', 'ferry'].map(value =>
-    `<label><input type="radio" name="kind" value="${value}" ${rail === value ? 'checked' : ''}><span>${t(value === 'train' ? 'kindTrain' : 'kindFerry')}</span></label>`).join('')}</fieldset>` : '';
+  const railSwitch = kind === 'rail' ? `<fieldset class="segmented"><legend class="sr">${t('bookingKind')}</legend>${['train', 'ferry', 'bus'].map(value =>
+    `<label><input type="radio" name="kind" value="${value}" ${rail === value ? 'checked' : ''}><span>${t({ train: 'kindTrain', ferry: 'kindFerry', bus: 'kindBus' }[value])}</span></label>`).join('')}</fieldset>` : '';
   const times = (dateLabel, timeLabel, dateName, timeName, dateValue, timeValue, required = '') =>
     pair(field(dateLabel, dateName, dateValue, 'date', required), field(timeLabel, timeName, timeValue, 'time'));
   const placeList = id => `<datalist id="${id}"></datalist>`;
@@ -519,9 +526,9 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
       + times('departureDate', 'departureTime', 'bookingStart', 'bookingStartTime', start, initial.bookingStartTime)
       + times('landingDate', 'landingTime', 'bookingEnd', 'bookingEndTime', initial.bookingEnd, initial.bookingEndTime)
       + `<p class="muted shows-as" data-shows-as></p>`,
-    rail: () => railSwitch + field(rail === 'ferry' ? 'ferryNumber' : 'trainNumber', 'number', initial.number, 'text', 'required maxlength="40"')
-      + pair(field(rail === 'ferry' ? 'fromPort' : 'fromStation', 'from', initial.from, 'text', 'maxlength="80"'),
-        field(rail === 'ferry' ? 'toPort' : 'toStation', 'to', initial.to, 'text', 'maxlength="80"'))
+    rail: () => railSwitch + field(RAIL_WORDS[rail].number, 'number', initial.number, 'text', 'required maxlength="40"')
+      + pair(field(RAIL_WORDS[rail].from, 'from', initial.from, 'text', 'maxlength="80"'),
+        field(RAIL_WORDS[rail].to, 'to', initial.to, 'text', 'maxlength="80"'))
       + times('departureDate', 'departureTime', 'bookingStart', 'bookingStartTime', start, initial.bookingStartTime)
       + times('arrivalDate', 'arrivalTime', 'bookingEnd', 'bookingEndTime', initial.bookingEnd, initial.bookingEndTime),
     car: () => field('rentalCompany', 'provider', initial.provider, 'text', 'maxlength="120" placeholder="Budget"')
@@ -643,12 +650,12 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
   if (kind === 'rail') {
     // The switch changes the words and the who label; the fields stay.
     const relabel = () => {
-      const ferry = control('kind').value === 'ferry';
+      const words = RAIL_WORDS[control('kind').value];
       const set = (name, key) => { control(name).parentElement.firstChild.textContent = t(key); };
-      set('number', ferry ? 'ferryNumber' : 'trainNumber');
-      set('from', ferry ? 'fromPort' : 'fromStation');
-      set('to', ferry ? 'toPort' : 'toStation');
-      form.querySelector('[data-who-label]').textContent = t(ferry ? 'who_ferry' : 'who_train');
+      set('number', words.number);
+      set('from', words.from);
+      set('to', words.to);
+      form.querySelector('[data-who-label]').textContent = t(words.who);
     };
     form.querySelectorAll('[name=kind]').forEach(radio => radio.addEventListener('change', relabel));
   }

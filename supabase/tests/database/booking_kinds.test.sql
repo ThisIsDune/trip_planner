@@ -28,5 +28,12 @@ select throws_ok(format($q$insert into public.booking (trip_id, title, category,
 select is((select b ->> 'address' from jsonb_array_elements(public.bookings_json(current_setting('test.trip')::uuid)) b
   where b ->> 'title' = 'Ristorante Fink'), 'Via Portici Minori 4, 39042 Bressanone', 'the trip snapshot carries the address');
 
+select lives_ok(format($q$insert into public.booking (trip_id, title, category, kind, service_number) values (%L, 'Airport bus', 'transport', 'bus', 'UK066')$q$,
+  current_setting('test.trip')), 'an editor saves a bus');
+select throws_ok(format($q$insert into public.booking (trip_id, title, category, kind) values (%L, 'Tram', 'transport', 'tram')$q$,
+  current_setting('test.trip')), '23514', null, 'an unknown journey kind is refused');
+select ok(public.can_delete_booking((select id from public.booking where title = 'Airport bus' and trip_id = current_setting('test.trip')::uuid)),
+  'the organizer may delete a bus they are not on');
+
 select * from finish();
 rollback;

@@ -10,7 +10,7 @@ export const ONE_DAY_KINDS = ['ticket', 'restaurant', 'other'];
 
 export function kindOf(booking) {
   if (booking?.kind === 'flight') return 'flight';
-  if (booking?.kind === 'train' || booking?.kind === 'ferry') return 'rail';
+  if (booking?.kind === 'train' || booking?.kind === 'ferry' || booking?.kind === 'bus') return 'rail';
   if (booking?.kind === 'car_rental') return 'car';
   if (booking?.category === 'stay') return 'stay';
   if (booking?.category === 'attraction') return 'ticket';
@@ -19,11 +19,11 @@ export function kindOf(booking) {
   return 'other';
 }
 
-// The category and kind columns for a form kind. Train/ferry takes its kind from the form's switch.
+// The category and kind columns for a form kind. Train/ferry/bus takes its kind from the form's switch.
 export function columnsFor(kind, rail = 'train') {
   return {
     flight: { category: 'transport', kind: 'flight' },
-    rail: { category: 'transport', kind: rail === 'ferry' ? 'ferry' : 'train' },
+    rail: { category: 'transport', kind: ['ferry', 'bus'].includes(rail) ? rail : 'train' },
     car: { category: 'transport', kind: 'car_rental' },
     stay: { category: 'stay', kind: '' },
     ticket: { category: 'attraction', kind: '' },
@@ -36,7 +36,7 @@ export function columnsFor(kind, rail = 'train') {
 const TONES = { flight: 'transport', rail: 'transport', car: 'transport', stay: 'stay', ticket: 'sightseeing', restaurant: 'food', other: 'other' };
 export function tileOf(booking) {
   const kind = kindOf(booking);
-  return { icon: kind === 'rail' ? (booking.kind === 'ferry' ? 'ferry' : 'train') : kind, tone: TONES[kind] };
+  return { icon: kind === 'rail' ? (['ferry', 'bus'].includes(booking.kind) ? booking.kind : 'train') : kind, tone: TONES[kind] };
 }
 export const toneOf = kind => TONES[kind] ?? 'other';
 
@@ -45,6 +45,7 @@ const PATHS = {
   flight: '<path d="M12 3a1.5 1.5 0 0 1 1.5 1.5v5l7 4.5v2l-7-2.2v4.2l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.2l-7 2.2v-2l7-4.5v-5A1.5 1.5 0 0 1 12 3z"/>',
   train: '<rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12M9 16l-2 4M15 16l2 4M9.5 13h0M14.5 13h0"/>',
   ferry: '<path d="M3 14h18l-2.5 5h-13zM7 14v-4h10v4M12 10V5"/>',
+  bus: '<rect x="5" y="3" width="14" height="15" rx="2.5"/><path d="M5 11h14M5 7h14M8 18v2M16 18v2"/><circle cx="8.5" cy="14.5" r="0.8"/><circle cx="15.5" cy="14.5" r="0.8"/>',
   car: '<path d="M4 16v-3.5L6 7h12l2 5.5V16zM4 12.5h16"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
   stay: '<path d="M3 19V6M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11.5" r="1.6"/>',
   ticket: '<path d="M3.5 8a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v2.2a2 2 0 0 0 0 3.6V16a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-2.2a2 2 0 0 0 0-3.6z"/><path d="M14.5 7.5v9" stroke-dasharray="1.5 2.2"/>',

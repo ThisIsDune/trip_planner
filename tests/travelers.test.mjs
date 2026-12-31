@@ -169,3 +169,7 @@ test('band bookings pinned to a day keep it as their start date', () => {
   assert.equal(bandStart({ category: 'attraction', date: '2027-05-24' }), '');
   assert.equal(bandStart({ category: 'attraction', date: '2027-05-24' }, true), '2027-05-24');
 });
+
+test('isJourney counts buses', () => {
+  assert.equal(isJourney({ kind: 'bus' }), true);
+});
