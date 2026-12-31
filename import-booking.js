@@ -128,7 +128,7 @@ function itineraryFlights(text) {
 let tripWindow = null;
 const inWindow = iso => Boolean(tripWindow && iso >= tripWindow.start && iso <= tripWindow.end);
 
-function parseDate(value) {
+export function parseDate(value) {
   let iso = value.match(/^\d{4}-\d{2}-\d{2}(?=T\d|\b)/)?.[0];
   // 12.05.2027 is day-first wherever it is used. 12/05/2027 is read only when one part can't be a month.
   const numeric = !iso && value.replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?,?\s+/i, '').match(/^(\d{1,2})([./])(\d{1,2})\2(\d{4})\b/);
@@ -192,6 +192,31 @@ function firstDate(text, names) {
 
 const symbols = { '€': 'EUR', '£': 'GBP' };
 const dollarCurrencies = new Set(['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD']);
+
+export function priceFields(price, currency) {
+  // "EUR 420", "420 EUR", "€420.00", "420,00 €". A $ amount counts only when the trip itself uses dollars.
+  const symbolic = price.replace(/^([€£$])\s*(.+)$|^(.+?)\s*([€£$])$/, (_, before, amountA, amountB, after) => {
+    const symbol = before ?? after;
+    const code = symbols[symbol] ?? (symbol === '$' && dollarCurrencies.has(currency) ? currency : '');
+    return code ? code + ' ' + (amountA ?? amountB) : _;
+  });
+  const decimal = value => /^\d{1,3}(?:\.\d{3})*,\d{2}$/.test(value) ? value.replaceAll('.', '').replace(',', '.') : value;
+  // The amount alone, or (upper-case code only) at the end of a sentence: "… card ending in: 0000  203.46 GBP".
+  const codeFirst = symbolic.match(/^([A-Z]{3})\s*([\d.,]+)$/i);
+  const codeLast = symbolic.match(/^([\d.,]+)\s*([A-Z]{3})$/i) ?? symbolic.match(/(?:^|\s)(\d[\d.,]*\.\d{2})\s*([A-Z]{3})$/);
+  const priceCurrency = (codeFirst?.[1] ?? codeLast?.[2])?.toUpperCase();
+  const priceAmount = decimal(codeFirst?.[2] ?? codeLast?.[1] ?? '');
+  let cost = null;
+  let foreignPrice = '';
+  if (priceCurrency && /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(priceAmount)) {
+    if (priceCurrency === currency) {
+      try { cost = minorUnits(priceAmount.replaceAll(',', ''), currency); } catch {}
+    } else {
+      foreignPrice = priceCurrency + ' ' + priceAmount;
+    }
+  }
+  return { cost, foreignPrice };
+}
 
 // Works for confirmations from booking sites and from official sites (hotels, railways, museums, airlines). The
 // provider is a hint only; everything is reviewed before saving. `trip` ({ start, end }) settles ambiguous dates.
@@ -267,27 +292,7 @@ function read(text, currency) {
     : place(details, ['arrival station|destination|到达站', 'to']);
   const number = journey ? numbers[kind] : '';
   const price = field(details, 'total(?: price| cost| paid| amount)?|grand total|总价|总金额');
-  // "EUR 420", "420 EUR", "€420.00", "420,00 €". A $ amount counts only when the trip itself uses dollars.
-  const symbolic = price.replace(/^([€£$])\s*(.+)$|^(.+?)\s*([€£$])$/, (_, before, amountA, amountB, after) => {
-    const symbol = before ?? after;
-    const code = symbols[symbol] ?? (symbol === '$' && dollarCurrencies.has(currency) ? currency : '');
-    return code ? code + ' ' + (amountA ?? amountB) : _;
-  });
-  const decimal = value => /^\d{1,3}(?:\.\d{3})*,\d{2}$/.test(value) ? value.replaceAll('.', '').replace(',', '.') : value;
-  // The amount alone, or (upper-case code only) at the end of a sentence: "… card ending in: 0000  203.46 GBP".
-  const codeFirst = symbolic.match(/^([A-Z]{3})\s*([\d.,]+)$/i);
-  const codeLast = symbolic.match(/^([\d.,]+)\s*([A-Z]{3})$/i) ?? symbolic.match(/(?:^|\s)(\d[\d.,]*\.\d{2})\s*([A-Z]{3})$/);
-  const priceCurrency = (codeFirst?.[1] ?? codeLast?.[2])?.toUpperCase();
-  const priceAmount = decimal(codeFirst?.[2] ?? codeLast?.[1] ?? '');
-  let cost = null;
-  let foreignPrice = '';
-  if (priceCurrency && /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(priceAmount)) {
-    if (priceCurrency === currency) {
-      try { cost = minorUnits(priceAmount.replaceAll(',', ''), currency); } catch {}
-    } else {
-      foreignPrice = priceCurrency + ' ' + priceAmount;
-    }
-  }
+  const { cost, foreignPrice } = priceFields(price, currency);
 
   // A same-day journey with a landing time ends on its start day, so the band shows when it lands.
   const journeyEnd = arrives || (endTime ? date : '');

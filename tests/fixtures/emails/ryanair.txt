@@ -1,0 +1,13 @@
+From: Ryanair <confirmation@ryanair.com>
+Subject: Your Ryanair itinerary
+Reservation:
+Q1KJ7Z
+London Stansted (STN)
+Copenhagen (CPH)
+Fri, 17 Jul 26
+Flight: FR2618
+Departure: 06:20
+Arrival: 09:05
+TEST TRAVELER
+Total price of your trip
+203.46 GBP

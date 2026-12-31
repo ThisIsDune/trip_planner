@@ -1,0 +1,24 @@
+From: Trip.com <confirmation@example.trip.com>
+Subject: Your flight booking is confirmed
+Airline Booking Reference
+MHBZMZ
+Airline Booking Reference
+MHBZMZ
+Flight Info
+Sep 29, 2023
+13:15
+Taiwan Taoyuan International Airport
+Hainan Airlines
+HU7988
+3 hr 20 mins
+16:35
+Beijing Capital International Airport
+Transfer:
+19:55
+Beijing Capital International Airport
+Hainan Airlines
+HU7347
+3 hr 15 mins
+23:10
+Chengdu Tianfu International Airport
+Baggage Allowance
