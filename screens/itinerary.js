@@ -2,11 +2,15 @@
 import { dateBookings, dayContext, dayStops, ideasForCity, leadCard, moveFlexibleStop, stopBookings, ticketDateMismatch, tripDays } from '../itinerary.js';
 import { isLocated, mountDayMap } from '../day-map.js';
 import { href } from '../router.js';
-import { state, t, tf, e, dates, dayText, weekday, dayOfMonth, formatTime, today, announce, render } from '../ui.js';
+import { state, t, tf, e, dates, dayText, weekday, dayOfMonth, formatTime, today, announce, render, avatar } from '../ui.js';
 import { editBooking, editStop, editTrip } from '../editors.js';
 import { canEditContent } from '../sharing.js';
 import { reorderStop } from '../plan.js';
 import { sheet as stopSheet } from './stop.js';
+import { account } from '../sync.js';
+import { bandItems, waitNote, waitWording } from '../band.js';
+import { durationText } from '../times.js';
+import { isJourney, journeyTitle, myMemberId } from '../travelers.js';
 
 // Picks the selected day: the URL, then the day last viewed in this trip, then today if within the trip, else the start.
 export function selectedDay(trip, requested) {
@@ -77,6 +81,56 @@ function stopRow(trip, stop) {
   return `<li><a class="row" href="${href('stop', { tripId: trip.id, stopId: stop.id }, query)}">${label}</a></li>`;
 }
 
+// The day's band: flights, trains, ferries, check-ins and car rentals in time order, each opening its booking sheet.
+const withoutTrailingComma = text => text.replace(/[,，]\s*$/, '');
+function bandFaces(trip, ids, myId) {
+  if (!ids.length) return '';
+  const faces = ids.map(id => {
+    const member = trip.members.find(item => item.id === id);
+    const mine = id === myId;
+    const face = avatar(mine ? account.user?.user_metadata?.full_name || t('you') : member?.name);
+    return mine ? `<span class="face-me">${face}</span>` : face;
+  }).join('');
+  return ` <span class="avatars">${faces}</span>`;
+}
+
+function bandTitle(trip, item, myId) {
+  const { booking, moment } = item;
+  if (!isJourney(booking)) return `${booking.kind === 'car_rental' ? '🚗' : '🛏'} ${e(booking.title)}`;
+  const label = moment === 'depart' ? `🛫 ${t('bandDeparts')}`
+    : booking.kind === 'flight' ? `🛬 ${t('bandLands')}` : `${booking.kind === 'ferry' ? '⛴' : '🚆'} ${t('bandArrives')}`;
+  return `${label}${bandFaces(trip, item.who, myId)}`;
+}
+
+function bandDetail(item) {
+  const { booking, moment } = item;
+  if (isJourney(booking)) return journeyTitle(booking);
+  if (booking.kind === 'car_rental') return withoutTrailingComma(tf(moment === 'pickup' ? 'pickUp' : 'returnCar', { city: booking.city ?? '' }));
+  return t(moment === 'checkin' ? 'checkIn' : 'checkOut');
+}
+
+// "2h 35m until Leo lands", "1h 25m before your train with Maya": the gap to the next journey heading the same way.
+function waitText(wait, myId, nameOf) {
+  const { key, names } = waitWording(wait, myId);
+  const list = new Intl.ListFormat(state.locale, { type: 'conjunction' }).format(names.map(id => id === myId ? t('youInList') : nameOf(id)));
+  return tf(key, { time: durationText(wait.minutes, state.locale), names: list, kind: t((wait.kind || 'flight') + 'Word') });
+}
+
+export function bandHtml(trip, day) {
+  const myId = myMemberId(trip, account.user?.id);
+  const items = bandItems(trip, day, myId);
+  if (!items.length) return '';
+  const nameOf = id => trip.members.find(member => member.id === id)?.name || t('traveler');
+  const rows = items.map((item, index) => {
+    const wait = waitNote(items, index);
+    const note = wait ? e(waitText(wait, myId, nameOf)) : '';
+    return `<a class="band-row" href="${bookingHref(trip, item.booking)}"><span class="band-time">${item.time ? e(formatTime(item.time)) : ''}</span>
+      <span class="band-dot${item.mine ? ' mine' : ''}" aria-hidden="true"></span>
+      <span class="band-text"><b>${bandTitle(trip, item, myId)}</b><span>${e(bandDetail(item))}</span></span>${note ? `<span class="band-gap">${note}</span>` : ''}</a>`;
+  }).join('');
+  return `<nav class="band" aria-label="${e(dayText(day))}">${rows}</nav>`;
+}
+
 export function itineraryView(trip, route) {
   const day = selectedDay(trip, route.query.date);
   const stops = dayStops(trip, day);
@@ -95,7 +149,7 @@ export function itineraryView(trip, route) {
   return {
     html: `<div class="trip-head"><div><h1 class="display">${e(trip.title)}</h1><p class="muted">${e(dates(trip))}</p></div>${`<button type="button" class="pill mist small" data-action="edit-trip">${t('editTrip')}</button>`}</div>
       <nav class="date-strip" aria-label="${t('itineraryDate')}">${strip}</nav>
-      ${lead(trip, day)}${list}
+      ${bandHtml(trip, day)}${lead(trip, day)}${list}
       <a class="pill mist" href="${href('ideas', { tripId: trip.id })}">${t('browseSavedIdeas')}</a>`,
     mount(root) {
       root.querySelector('.date-strip [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });

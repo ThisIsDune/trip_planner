@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Multi-day bookings</title>
+<meta name="claude:search" content="Phone mockups of a trip planner itinerary showing multi-day bookings (a hotel stay and a car rental) with check-in, check-out, pick-up and return times, three ways to show the days in between, and the Edit booking sheet with times and an 'On its dates' itinerary option.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600&display=swap">
+<style>
+/* Review board around literal phone screens. The phones keep the app's light palette in both themes. */
+:root {
+  --bg: #f4f5ef; --surface: #ffffff; --text: #182e25; --soft: #53665c; --line: #d8ded4;
+  --display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --paper: #f9f9f3; --ink: #182e25; --evergreen: #19533a; --deep: #143e30; --lime: #d7f47c;
+  --mist: #e5ede2; --muted: #53665c; --divider: #d8ded4; --field: #bdcfc5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --bg: #0f1814; --surface: #16221d; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; }
+}
+:root[data-theme="dark"] { color-scheme: dark; --bg: #0f1814; --surface: #16221d; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+.wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 48px; }
+h1, h2, h3, p { margin: 0; text-wrap: balance; }
+.intro { display: grid; gap: 14px; max-width: 70ch; }
+.intro h1 { font-family: var(--display); font-weight: 500; font-size: clamp(34px, 6vw, 50px); line-height: 1.05; letter-spacing: -.015em; }
+.intro p { color: var(--soft); font-size: 16px; }
+.intro strong { color: var(--text); }
+
+.concept { display: grid; gap: 22px; padding-bottom: 48px; border-bottom: 1px solid var(--line); }
+.notes { display: grid; gap: 10px; max-width: 68ch; }
+.notes h2 { font-family: var(--display); font-weight: 500; font-size: 30px; line-height: 1.12; }
+.notes p, .notes li { color: var(--soft); font-size: 14px; }
+.notes b { color: var(--text); font-weight: 650; }
+.notes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.pick { display: inline-block; justify-self: start; padding: 3px 10px; border-radius: 20px; background: var(--lime); color: var(--deep); font-size: 13px; font-weight: 700; }
+.phones { display: flex; align-items: flex-start; gap: 22px; overflow-x: auto; padding: 4px 2px 12px; scroll-snap-type: x proximity; }
+.shot { flex: 0 0 auto; display: grid; align-content: start; gap: 10px; scroll-snap-align: start; }
+.caption { font-size: 13px; color: var(--soft); font-weight: 600; }
+
+/* Phone: a literal app screen at 360 px */
+.phone { width: 340px; border-radius: 34px; background: var(--paper); color: var(--ink); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--divider), 0 18px 40px -24px #143e3066; font: 15px/1.45 var(--body); display: flex; flex-direction: column; }
+.phone .top { display: flex; align-items: center; justify-content: space-between; margin: 0 18px; min-height: 56px; border-bottom: 1px solid var(--divider); }
+.phone .brand { font-weight: 700; font-size: 17px; display: inline-flex; gap: 8px; align-items: center; }
+.phone .mark { font: italic 800 19px/1 var(--body); letter-spacing: -.12em; }
+.phone .sync { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.phone .sync::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #2e9a63; }
+.phone main { padding: 18px 18px 22px; display: grid; gap: 14px; flex: 1; align-content: start; }
+.trip-title { font-family: var(--display); font-weight: 500; font-size: 30px; line-height: 1.1; letter-spacing: -.01em; }
+.phone .muted { color: var(--muted); font-size: 13px; }
+.strip { display: flex; justify-content: space-between; gap: 2px; margin-inline: -4px; }
+.chip { flex: 0 0 auto; display: grid; justify-items: center; gap: 1px; min-width: 0; flex: 1 1 0; padding: 7px 2px; border-radius: 14px; font-size: 12px; position: relative; }
+.chip strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.chip.on { background: var(--evergreen); color: #fff; }
+.lead { border-radius: 20px; background: var(--deep); color: #fff; overflow: hidden; }
+.lead-body { padding: 18px 18px 16px; display: grid; gap: 4px; }
+.lead-label { color: var(--lime); font-size: 13px; font-weight: 600; }
+.lead-big { font-size: 42px; font-weight: 750; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.lead-title { font-size: 17px; font-weight: 650; }
+.lead-note { font-size: 13px; opacity: .9; }
+.lead-action { display: flex; justify-content: space-between; align-items: center; min-height: 50px; padding: 0 18px; background: var(--lime); color: var(--deep); font-weight: 700; font-size: 15px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; }
+.section-head h3 { font-size: 18px; letter-spacing: -.01em; }
+.pill { display: inline-flex; align-items: center; min-height: 34px; padding: 6px 14px; border-radius: 30px; background: var(--mist); color: var(--deep); font-weight: 650; font-size: 13px; }
+.rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
+.rows li + li { border-top: 1px solid var(--divider); }
+.row { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 9px 2px; }
+.row-label { flex: 0 0 64px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.row-title { flex: 1; min-width: 0; font-weight: 650; font-size: 14.5px; }
+.row-title small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.arrow { color: var(--evergreen); font-size: 16px; }
+/* The new parts are tinted so they stand out on the board; the real app would use the plain row style. */
+.new { background: #eef6d6; border-radius: 10px; margin-inline: -6px; padding-inline: 8px; }
+.rows li.stay .row-label, .rows li.stay .row-title small { color: var(--evergreen); }
+.tabs { display: flex; background: #fff; border-top: 1px solid var(--divider); padding: 6px 3px 10px; }
+.tabs span { flex: 1; text-align: center; font-size: 11.5px; color: var(--muted); padding: 8px 0; border-radius: 14px; }
+.tabs span.on { background: var(--mist); color: var(--evergreen); font-weight: 600; }
+
+/* Option B: quiet "Staying" rows */
+.rows li.quiet .row-title { font-weight: 500; color: var(--muted); }
+.rows li.quiet .row-label { color: var(--muted); }
+
+/* Option C: tonight band under the date strip */
+.band { display: grid; gap: 0; border-radius: 16px; background: var(--mist); overflow: hidden; }
+.band div { display: flex; align-items: center; gap: 10px; padding: 9px 14px; font-size: 13.5px; }
+.band div + div { border-top: 1px solid #d3dfd0; }
+.band b { font-weight: 650; flex: 1; min-width: 0; }
+.band span { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.band i { font-style: normal; width: 22px; text-align: center; }
+
+/* Ribbon on the date strip: the days a booking covers */
+.chip.cover::after { content: ""; position: absolute; left: 0; right: 0; bottom: 1px; height: 3px; background: var(--lime); }
+.chip.cover.first::after { left: 50%; border-radius: 3px 0 0 3px; }
+.chip.cover.last::after { right: 50%; border-radius: 0 3px 3px 0; }
+.chip.on.cover::after { background: var(--lime); }
+
+/* Sheet */
+.phone.sheet-host { background: #8a9a90; }
+.sheet { margin-top: auto; background: #fff; border-radius: 24px 24px 0 0; padding: 12px 20px 22px; display: grid; gap: 13px; }
+.sheet::before { content: ""; width: 44px; height: 4px; border-radius: 4px; background: var(--divider); justify-self: center; }
+.sheet h4 { margin: 0; font-size: 23px; letter-spacing: -.01em; display: flex; justify-content: space-between; }
+.sheet h4 span { font-weight: 400; }
+.field { display: grid; gap: 5px; font-size: 13.5px; font-weight: 600; }
+.input { min-height: 42px; display: flex; align-items: center; justify-content: space-between; padding: 0 11px; border: 1px solid var(--field); border-radius: 11px; font-weight: 400; font-size: 14.5px; background: #fff; }
+.input.sel::after { content: "⌄"; color: var(--muted); }
+.input.focus { border-color: var(--evergreen); box-shadow: 0 0 0 2px #84ba3c55; }
+.pair { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.help { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.menu { border: 1px solid var(--divider); border-radius: 12px; overflow: hidden; font-size: 13.5px; font-weight: 400; box-shadow: 0 8px 20px -12px #143e3055; }
+.menu div { padding: 9px 12px; }
+.menu div + div { border-top: 1px solid var(--divider); }
+.menu .chosen { background: var(--mist); font-weight: 650; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; }
+.btn { min-height: 40px; padding: 0 18px; border-radius: 30px; display: inline-flex; align-items: center; font-weight: 650; font-size: 14px; background: var(--mist); color: var(--deep); }
+.btn.primary { background: var(--evergreen); color: #fff; }
+
+.compare { display: grid; gap: 14px; max-width: 80ch; }
+.compare h2 { font-family: var(--display); font-weight: 500; font-size: 30px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 600; }
+td:first-child { font-weight: 650; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+@media (max-width: 420px) { .phone { width: 312px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="intro">
+    <h1>Hotels and car rentals across their days</h1>
+    <p>One example trip, <strong>Dolomites Ski Trip, Jan 23 – 29</strong>, with a 6-night stay at <strong>Chalet Lagazuoi</strong> (check in 15:00, check out 11:00) and a <strong>rental car</strong> (pick up 10:30 at Venice Airport, return 14:00). Each option shows the first day, a day in the middle, and the last day.</p>
+    <p>In all three, the key moments become timed rows that sort in with your stops, and they can fill the dark card at the top when they're next. The options differ only in what the in-between days show. Green tint marks what's new.</p>
+  </section>
+
+  <div id="board"></div>
+
+  <section class="concept">
+    <div class="notes">
+      <h2>Edit booking: times and “On its dates”</h2>
+      <p>Each date gets a time beside it. The labels follow the category: <b>Check-in / Check-out</b> for a stay, <b>Pick-up / Return</b> for a car rental, and <b>Start / End</b> for everything else. <b>Show in itinerary</b> gains <b>On its dates</b>. It becomes the default for stays and rentals that have both dates, and the old options stay. Importing a confirmation fills the times when the email has them.</p>
+    </div>
+    <div class="phones" id="sheets"></div>
+  </section>
+
+  <section class="compare">
+    <h2>Side by side</h2>
+    <div class="scroll"><table>
+      <thead><tr><th></th><th>Middle days</th><th>Good at</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td>A. Key days only</td><td>Nothing extra</td><td>Quietest. The day plan stays about what you do.</td><td>No reminder where you sleep, or that you have the car.</td></tr>
+        <tr><td>B. Quiet rows</td><td>A muted “Staying” row and a “Car” row at the end of the day plan</td><td>Same row style as everything else, so nothing new to learn.</td><td>Adds rows to every day. With two stays or a rental, the list gets longer.</td></tr>
+        <tr><td>C. Tonight band</td><td>A small band under the dates: tonight’s stay, the car, and its return day</td><td>Answers “where am I sleeping?” before you scroll. Keeps the day plan clean.</td><td>One new element. The ribbon on the date strip is optional.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+const days = [['Sat',23],['Sun',24],['Mon',25],['Tue',26],['Wed',27],['Thu',28],['Fri',29]];
+const strip = (on, ribbon) => `<div class="strip">${days.map(([w, d], i) =>
+  `<span class="chip${d === on ? ' on' : ''}${ribbon ? ' cover' + (i === 0 ? ' first' : '') + (i === days.length - 1 ? ' last' : '') : ''}"><span>${w}</span><strong>${d}</strong></span>`).join('')}</div>`;
+const row = (label, title, cls = '', sub = '') => `<li class="${cls}"><div class="row"><span class="row-label">${label}</span><span class="row-title">${title}${sub ? `<small>${sub}</small>` : ''}</span><span class="arrow">→</span></div></li>`;
+const lead = (label, big, title, note, action) => `<section class="lead"><div class="lead-body"><p class="lead-label">${label}</p><p class="lead-big">${big}</p><p class="lead-title">${title}</p>${note ? `<p class="lead-note">${note}</p>` : ''}</div><div class="lead-action">${action}<span>→</span></div></section>`;
+const phone = inner => `<div class="phone"><div class="top"><span class="brand"><span class="mark">tp</span>Trips</span><span class="sync">Synced</span></div>
+  <main><div><p class="trip-title">Dolomites Ski Trip</p><p class="muted">Jan 23 – Jan 29, 2027</p></div>${inner}</main>
+  <div class="tabs"><span class="on">Itinerary</span><span>Bookings</span><span>Ideas</span><span>Expenses</span></div></div>`;
+const plan = rows => `<div class="section-head"><h3>Day plan</h3><span class="pill">Day map</span></div><ul class="rows">${rows}</ul>`;
+
+// Shared key days, the same in every option.
+const first = (ribbon, extra = '') => phone(strip(23, ribbon) + extra +
+  lead('Venice → Cortina / Next', '10:30', 'Pick up car', 'Venice Airport  /  confirmation saved', 'Booking details') +
+  plan(row('09:05', 'Land at Venice Airport') + row('10:30', 'Pick up car', 'new', 'Venice Airport, until Fri 14:00') + row('15:00', 'Check in', 'new stay', 'Chalet Lagazuoi, 6 nights') + row('Flexible', 'Dinner in Cortina')));
+const last = (ribbon, extra = '') => phone(strip(29, ribbon) + extra +
+  lead('Cortina → Venice / Next', '11:00', 'Check out', 'Chalet Lagazuoi', 'Booking details') +
+  plan(row('11:00', 'Check out', 'new stay', 'Chalet Lagazuoi') + row('14:00', 'Return car', 'new', 'Venice Airport') + row('16:40', 'Flight to London')));
+const middle = rows => plan(row('08:30', 'Ski school, Socrepes') + row('Flexible', 'Lunch at Rifugio Averau') + rows);
+const midLead = lead('Cortina / Timed stop', '08:30', 'Ski school, Socrepes', 'Next: Lunch at Rifugio Averau', 'View day map');
+
+const options = [
+  { name: 'A. Key days only', blurb: 'Check-in, check-out, pick-up and return show as timed rows on their own days. The days in between look the same as today.',
+    shots: [['Sat 23: arrive', first(false)], ['Mon 25: a middle day', phone(strip(25, false) + midLead + middle(''))], ['Fri 29: leave', last(false)]] },
+  { name: 'B. Key days, plus quiet rows in between', blurb: 'Same key days. Every middle day ends with muted rows for where you’re staying and the car. They use the normal row style, so tapping one opens the booking.', pick: true,
+    shots: [['Sat 23: arrive', first(false)], ['Mon 25: a middle day', phone(strip(25, false) + midLead + middle(row('Staying', 'Chalet Lagazuoi', 'new quiet', 'Night 3 of 6') + row('Car', 'Rental car', 'new quiet', 'Return Fri 14:00')))], ['Fri 29: leave', last(false)]] },
+  { name: 'C. Key days, plus a tonight band', blurb: 'Same key days. Under the date strip, a small band shows tonight’s stay and the car. A thin lime ribbon on the date strip marks the nights the stay covers.',
+    shots: [['Sat 23: arrive', first(true)], ['Mon 25: a middle day', phone(strip(25, true) +
+      `<div class="band new" style="margin:0"><div><i>🛏</i><b>Chalet Lagazuoi</b><span>Night 3 of 6</span></div><div><i>🚗</i><b>Rental car</b><span>Return Fri 14:00</span></div></div>` + midLead + middle(''))], ['Fri 29: leave', last(true)]] }
+];
+document.getElementById('board').innerHTML = `<div style="display:grid;gap:56px">${options.map(option => `<section class="concept">
+  <div class="notes">${option.pick ? '<span class="pick">My pick</span>' : ''}<h2>${option.name}</h2><p>${option.blurb}</p></div>
+  <div class="phones">${option.shots.map(([caption, html]) => `<div class="shot"><p class="caption">${caption}</p>${html}</div>`).join('')}</div></section>`).join('')}</div>`;
+
+// Edit booking sheets.
+const sheet = (title, body) => `<div class="phone sheet-host" style="min-height:690px"><div class="sheet"><h4>${title}<span>×</span></h4>${body}
+  <div class="actions"><span class="btn">Cancel</span><span class="btn primary">Save</span></div></div></div>`;
+const field = (label, value, cls = '') => `<label class="field">${label}<span class="input ${cls}">${value}</span></label>`;
+const when = (a, b) => `<div class="pair">${field(a[0], a[1])}${field(a[2], a[3])}</div><div class="pair">${field(b[0], b[1])}${field(b[2], b[3])}</div>`;
+document.getElementById('sheets').innerHTML = [
+  ['Hotel', sheet('Edit booking', field('Title', 'Chalet Lagazuoi') + `<div class="duo">${field('Category', 'Accommodation', 'sel')}${field('Status', 'Booked', 'sel')}</div>` +
+    when(['Check-in date', 'Jan 23, 2027', 'Time', '15:00'], ['Check-out date', 'Jan 29, 2027', 'Time', '11:00']) +
+    field('Show in itinerary', 'On its dates', 'sel') + `<p class="help">Check-in and check-out show on their days, with a reminder on the nights in between.</p>`)],
+  ['Car rental', sheet('Edit booking', field('Title', 'Rental car') + `<div class="duo">${field('Category', 'Transport', 'sel')}${field('Status', 'Booked', 'sel')}</div>` +
+    when(['Pick-up date', 'Jan 23, 2027', 'Time', '10:30'], ['Return date', 'Jan 29, 2027', 'Time', '14:00']) +
+    field('City', 'Venice Airport') + field('Show in itinerary', 'On its dates', 'sel'))],
+  ['Show in itinerary, open', sheet('Edit booking', field('Title', 'Chalet Lagazuoi') +
+    when(['Check-in date', 'Jan 23, 2027', 'Time', '15:00'], ['Check-out date', 'Jan 29, 2027', 'Time', '11:00']) +
+    `<div class="field">Show in itinerary<span class="input sel focus">On its dates</span><div class="menu">
+      <div class="chosen">On its dates (Jan 23 – Jan 29)</div><div>Keep in Bookings only</div><div>Show on a specific day</div><div>Under “Ski school, Socrepes” (Jan 25)</div></div></div>`)]
+].map(([caption, html]) => `<div class="shot"><p class="caption">${caption}</p>${html}</div>`).join('');
+</script>
+</body>
+</html>

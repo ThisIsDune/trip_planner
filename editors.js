@@ -13,7 +13,8 @@ import { deleteSharedTrip, updateVersioned } from './api.js';
 import { account, refreshTrip, refreshList } from './sync.js';
 import { can, tripPatch, tripValues } from './sharing.js';
 import { stopsOutside, tripDays } from './itinerary.js';
-import { deleteBooking, deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
+import { bandStart, codeFor, duplicateImport, isBandBooking, isJourney, journeyCodes, journeyTitle, myMemberId, normalizeJourney, sheetButtons, travelersOf } from './travelers.js';
+import { deleteBooking, leaveBooking, deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
 import { prepareFile, removeTripFiles } from './files.js';
 
 const editor = document.querySelector('#editor');
@@ -29,7 +30,8 @@ const currencyOptions = () => {
   return Intl.supportedValuesOf('currency').map(code => [code, code + ' · ' + names.of(code)]);
 };
 
-export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove') {
+// deletion: { prompt, done } override the delete confirmation and the announcement after it.
+export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove', deletion = {}) {
   editor.innerHTML = `<form><div class="section-head"><div class="item-actions"><h2 id="editor-title">${t(title)}</h2>${title === 'addBooking' ? button('importBooking', 'import') : ''}</div>${button('close', 'close-editor', '', 'quiet')}</div>
     <div class="form-fields">${fields}</div><p class="error" role="alert"></p>
     <div class="form-actions">${onDelete ? button(deleteLabel, 'delete-item', '', 'danger') : ''}<div>${button('cancel', 'close-editor')}<button class="primary" type="submit">${t('save')}</button></div></div></form>`;
@@ -44,7 +46,7 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
       editor.close();
       // A deleted item's sheet has nothing left to show: return to the page it was opened from.
       if (!deleting || !closeSheet()) render();
-      announce(t(deleting ? 'deleted' : 'saved'));
+      announce(t(deleting ? deletion.done ?? 'deleted' : 'saved'));
     } catch (error) {
       // Inputs stay in the form; a conflict also shows what the other traveler saved (§4.3).
       editor.querySelector('.error').textContent = (labels[error.message] ? t(error.message) : t('saveError')) + (error.detail ? ' ' + error.detail : '');
@@ -61,7 +63,7 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
     void run(() => onSave(values, files, removed));
   });
   editor.querySelector('[data-action="delete-item"]')?.addEventListener('click', () => {
-    if (!state.busy && confirm(t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete, { deleting: deleteLabel !== 'deleteTrip' });
+    if (!state.busy && confirm(deletion.prompt ?? t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete, { deleting: deleteLabel !== 'deleteTrip' });
   });
   editor.querySelectorAll('[data-action="close-editor"]').forEach(control => control.addEventListener('click', () => editor.close()));
   editor.showModal();
@@ -276,7 +278,7 @@ export function importBooking(trip, onImport) {
       error.textContent = t('importNothingFound');
       return;
     }
-    if (duplicateReference(trip, draft.reference)) {
+    if (duplicateImport(trip.bookings, draft)) {
       error.textContent = t('importDuplicate');
       return;
     }
@@ -420,9 +422,15 @@ function setupGmailPicker(trip, apply) {
   void prepare();
 }
 
-function duplicateReference(trip, reference) {
-  const normalized = reference.trim().toLowerCase();
-  return Boolean(normalized) && trip.bookings.some(item => item.reference?.trim().toLowerCase() === normalized);
+// The Edit form's delete button follows the booking sheet: Delete, Remove me, or nothing for an editor off a journey
+// or on a journey others share (itinerary band design, "Remove me").
+function deleteAction(trip, booking, myId) {
+  const action = booking ? sheetButtons(trip, booking, myId).secondary : null;
+  if (action === 'removeMe') {
+    return [() => leaveBooking(trip, booking, myId), 'removeMe', { prompt: tf('leaveBookingPrompt', { booking: booking.title }), done: 'removedFromBooking' }];
+  }
+  if (action === 'delete') return [() => deleteBooking(trip, booking), 'remove', { prompt: tf('deleteBookingPrompt', { booking: booking.title }) }];
+  return [null];
 }
 
 // forTask: the to-do whose Import button started this, preselected in the match review.
@@ -434,61 +442,121 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
   let importedProvider = '';
   const linked = initial?.stopId ? 'stop:' + initial.stopId : initial?.date ? 'date' : '';
   const stops = [...trip.stops].sort((a, b) => a.date.localeCompare(b.date));
-  const links = [
-    ['', t('bookingsOnly')],
-    ['date', t('showOnDay')],
-    ...stops.map(stop => ['stop:' + stop.id, t('showUnderStop').replace('{stop}', () => stop.title) + ' (' + (stop.date ? dateText(stop.date) : t('unscheduled')) + ')'])
-  ];
+  const stopLinks = stops.map(stop => ['stop:' + stop.id, stop.title + ' (' + (stop.date ? dateText(stop.date) : t('unscheduled')) + ')']);
+  // Band bookings (journeys, stays, car rentals) always show on their own dates; the other choice is a stop.
+  const placements = band => band
+    ? [['', t('onItsDates')], ...stopLinks.map(([key, text]) => [key, t('underStop').replace('{stop}', () => text)])]
+    : [['', t('bookingsOnly')], ['date', t('showOnDay')], ...stopLinks.map(([key, text]) => [key, t('showUnderStop').replace('{stop}', () => text)])];
+  const optionList = (entries, selected) => entries.map(([key, text]) => `<option value="${e(key)}" ${key === selected ? 'selected' : ''}>${e(text)}</option>`).join('');
+  const myId = myMemberId(trip, account.user?.id);
+  const activeMembers = shared ? (trip.members ?? []).filter(member => member.state === 'active') : [];
+  const onBooking = booking ? travelersOf(trip, booking) : activeMembers.map(member => member.id);
+  const kinds = [['', t('kindOther')], ['flight', t('kindFlight')], ['train', t('kindTrain')], ['ferry', t('kindFerry')], ['car_rental', t('kindCarRental')]];
+  const prefill = shared && isJourney(initial) ? codeFor(trip, initial, myId) : initial?.reference;
   const files = booking?.files ?? [];
   openEditor(booking ? 'editBooking' : 'addBooking',
     (booking ? '' : '<p class="muted" data-import-summary role="status" hidden></p><div data-task-match hidden></div>') +
     input('title', 'title', initial?.title, 'text', 'required maxlength="120"') +
     `<div class="field-row">${select('category', 'category', options(categories), initial?.category)}${select('status', 'status', options(['todo', 'booked']), booking?.status ?? (imported?.reference ? 'booked' : undefined))}</div>
-    <div class="field-row">${input('bookingDate', 'bookingStart', initial?.bookingStart, 'date')}${input('bookingEndDate', 'bookingEnd', initial?.bookingEnd, 'date')}</div>
-    ${select('showInItinerary', 'link', links, linked, 'itinerary-placement-help')}
+    <div data-kind-field hidden>${select('bookingKind', 'kind', kinds, initial?.kind ?? '')}</div>
+    <div data-journey-fields hidden>${input('serviceNumber', 'number', initial?.number, 'text', 'maxlength="40"')}
+    <div class="field-row">${input('departFrom', 'from', initial?.from, 'text', 'maxlength="80" autocapitalize="characters"')}${input('arriveAt', 'to', initial?.to, 'text', 'maxlength="80" autocapitalize="characters"')}</div></div>
+    <div class="field-row">${input('bookingDate', 'bookingStart', initial ? bandStart(initial) : '', 'date')}${input('bookingTime', 'bookingStartTime', initial?.bookingStartTime, 'time')}</div>
+    <div class="field-row">${input('bookingEndDate', 'bookingEnd', initial?.bookingEnd, 'date')}${input('bookingTime', 'bookingEndTime', initial?.bookingEndTime, 'time')}</div>
+    ${select('showInItinerary', 'link', placements(isBandBooking(initial)), linked, 'itinerary-placement-help')}
     <p class="muted" id="itinerary-placement-help">${t('itineraryPlacementHelp')}</p>
     ${input('itineraryDate', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}
     <div class="field-row">${input('city', 'city', initial?.city, 'text', 'maxlength="150"')}${input('partySize', 'partySize', initial?.partySize ?? '', 'number', 'min="1" max="99" step="1" inputmode="numeric"')}</div>` +
-    input('reference', 'reference', initial?.reference, 'text', 'maxlength="120"') +
+    input('reference', 'reference', prefill, 'text', 'maxlength="120"') +
+    (shared ? `<fieldset class="traveler-checklist"><legend>${t('whoOnBooking')}</legend>${activeMembers.map(member =>
+      `<label class="check"><input type="checkbox" name="traveler" value="${e(member.id)}" ${onBooking.includes(member.id) ? 'checked' : ''}> ${e(member.id === myId ? t('you') : member.name || t('traveler'))}</label>`).join('')}</fieldset>` : '') +
     notes(booking?.notes) +
     `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple></label>
-    <p class="muted">${t(shared ? 'fileLimitsShared' : 'fileLimits')}</p>` +
+    <p class="muted" data-file-limits>${t(shared ? 'fileLimitsShared' : 'fileLimits')}</p>` +
     files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join(''),
     async (values, attachments, removed) => {
       if (values.bookingStart && values.bookingEnd && values.bookingEnd < values.bookingStart) throw new Error('bookingDateOrder');
       const added = [];
       for (const file of attachments) added.push(await prepareFile(file));
-      const { link, date, taskId, ...data } = values;
+      const { link, date, taskId, traveler, ...data } = values;
+      const travelers = shared ? [...editor.querySelectorAll('[name=traveler]:checked')].map(control => control.value) : undefined;
+      if (shared && !travelers.length) throw new Error('travelerRequired');
+      // Kind belongs to transport only; journey fields only to flights, trains and ferries.
+      data.kind = data.category === 'transport' ? data.kind ?? '' : '';
+      Object.assign(data, normalizeJourney(data));
+      const journey = isJourney(data);
+      if (journey && !data.title.trim()) data.title = journeyTitle(data);
       const task = imported ? trip.bookings.find(item => item.id === taskId && item.status === 'todo') : null;
       if (task && task.category !== data.category) throw new Error('taskCategoryMismatch');
-      if (imported && duplicateReference(trip, data.reference)) throw new Error('importDuplicate');
+      if (imported && duplicateImport(trip.bookings, data, task?.id)) throw new Error('importDuplicate');
       const existing = task ?? booking;
       const fields = { ...data, ...(importedProvider ? { provider: importedProvider } : {}), title: validateName(data.title), partySize: data.partySize ? Number(data.partySize) : null,
         stopId: link?.startsWith('stop:') ? link.slice(5) : '', date: link === 'date' ? date : '' };
       // A confirmed match completes the to-do in place: same booking ID, stop link and files (§6.4).
       const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: booking?.id ?? id(), files: booking?.files ?? [] };
-      await saveBooking(trip, existing, item, { added, removed });
-    }, booking ? () => deleteBooking(trip, booking) : null);
+      const saveOptions = { added, removed };
+      if (shared) {
+        saveOptions.travelers = travelers;
+        saveOptions.myId = myId;
+        if (isJourney(item)) {
+          // The reference field is the saver's own code; each traveler sees and edits only their own code and ticket.
+          saveOptions.codes = journeyCodes(item, travelers, myId, added.length);
+          saveOptions.fileMember = myId;
+        }
+      }
+      await saveBooking(trip, existing, item, saveOptions);
+    }, ...deleteAction(trip, booking, myId));
   // Choosing a ticket file suggests the booking is done; the traveler can still change it before saving.
   editor.querySelector('[name=files]').addEventListener('change', event => {
     if (event.target.files.length) editor.querySelector('[name=status]').value = 'booked';
   });
-  if (shared) editor.querySelector('.form-fields').insertAdjacentHTML('afterbegin', `<p class="explainer-note" role="note">${t('sharedWithTravelers')}</p>`);
+  if (shared) editor.querySelector('.form-fields').insertAdjacentHTML('afterbegin', `<p class="explainer-note" role="note" data-share-note>${t('sharedWithTravelers')}</p>`);
   const link = editor.querySelector('[name=link]');
   const date = editor.querySelector('[name=date]');
   const category = editor.querySelector('[name=category]');
   const bookingStart = editor.querySelector('[name=bookingStart]');
   const bookingEnd = editor.querySelector('[name=bookingEnd]');
+  const kind = editor.querySelector('[name=kind]');
+  const titleInput = editor.querySelector('[name=title]');
+  const current = () => ({ category: category.value, kind: category.value === 'transport' ? kind.value : '' });
   const updateDateLabels = () => {
-    const stay = category.value === 'stay';
-    bookingStart.parentElement.firstChild.textContent = t(stay ? 'checkInDate' : 'bookingDate');
-    bookingEnd.parentElement.firstChild.textContent = t(stay ? 'checkOutDate' : 'bookingEndDate');
+    const now = current();
+    const labels = now.category === 'stay' ? ['checkInDate', 'checkOutDate'] : now.kind === 'car_rental' ? ['pickUpDate', 'returnDate']
+      : isJourney(now) ? ['departsDate', now.kind === 'flight' ? 'landsDate' : 'arrivesDate'] : ['bookingDate', 'bookingEndDate'];
+    bookingStart.parentElement.firstChild.textContent = t(labels[0]);
+    bookingEnd.parentElement.firstChild.textContent = t(labels[1]);
   };
-  category.addEventListener('change', updateDateLabels);
-  updateDateLabels();
+  // Kind, journey fields, date labels and the placement choices all follow category and kind.
+  const updateKind = () => {
+    if (category.value !== 'transport') kind.value = '';
+    const now = current();
+    editor.querySelector('[data-kind-field]').hidden = category.value !== 'transport';
+    editor.querySelector('[data-journey-fields]').hidden = !isJourney(now);
+    // On a shared trip a journey's code and files are the saver's own; everything else is shared with the trip.
+    if (shared) {
+      editor.querySelector('[data-share-note]').textContent = t(isJourney(now) ? 'sharedWithTravelersJourney' : 'sharedWithTravelers');
+      editor.querySelector('[data-file-limits]').textContent = t(isJourney(now) ? 'fileLimitsPersonal' : 'fileLimitsShared');
+    }
+    titleInput.required = !isJourney(now);
+    for (const name of ['from', 'to']) {
+      const place = editor.querySelector(`[name=${name}]`);
+      place.maxLength = now.kind === 'flight' ? 3 : 80;
+      place.style.textTransform = now.kind === 'flight' ? 'uppercase' : '';
+    }
+    const band = isBandBooking(now);
+    // A booking pinned to a day keeps that day as its start when it becomes a band booking.
+    if (band && link.value === 'date' && !bookingStart.value) bookingStart.value = bandStart({ bookingStart: '', date: date.value }, true);
+    const kept = link.value;
+    const entries = placements(band);
+    link.innerHTML = optionList(entries, entries.some(([key]) => key === kept) ? kept : '');
+    update();
+    updateDateLabels();
+  };
+  category.addEventListener('change', updateKind);
+  kind.addEventListener('change', updateKind);
   const update = () => { date.disabled = link.value !== 'date'; date.required = !date.disabled; date.parentElement.hidden = date.disabled; };
   link.addEventListener('change', update);
-  update();
+  updateKind();
   editor.querySelector('[data-action="import"]')?.addEventListener('click', () => {
     importBooking(trip, draft => {
       const fields = editor.querySelector('form').elements;
@@ -496,12 +564,15 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
       if (draft.category) fields.namedItem('category').value = draft.category;
       if (draft.date) bookingStart.value = draft.date;
       if (draft.endDate) bookingEnd.value = draft.endDate;
-      updateDateLabels();
-      if (draft.provider) importedProvider = draft.provider;
-      if (draft.reference) {
-        fields.namedItem('reference').value = draft.reference;
-        fields.namedItem('status').value = 'booked';
+      if (draft.kind) kind.value = draft.kind;
+      for (const [field, value] of [['number', draft.number], ['from', draft.from], ['to', draft.to], ['bookingStartTime', draft.startTime], ['bookingEndTime', draft.endTime]]) {
+        if (value) fields.namedItem(field).value = value;
       }
+      updateKind();
+      if (draft.provider) importedProvider = draft.provider;
+      if (draft.reference) fields.namedItem('reference').value = draft.reference;
+      // A confirmation email means the booking is made, with or without a readable reference.
+      fields.namedItem('status').value = 'booked';
       const taskMatch = editor.querySelector('[data-task-match]');
       const chosen = trip.bookings.find(item => item.id === forTask && item.status === 'todo');
       const candidates = matchingTasks(trip, draft);
@@ -528,7 +599,7 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
         messages.push(t('importForeignPrice').replace('{price}', draft.foreignPrice).replace('{currency}', trip.currency));
       }
       if (draft.date >= trip.start && draft.date <= trip.end) {
-        link.value = 'date';
+        link.value = isBandBooking(current()) ? '' : 'date';
         date.value = draft.date;
         update();
       } else if (draft.date) {

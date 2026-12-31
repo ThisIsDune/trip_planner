@@ -109,3 +109,10 @@ export async function deleteRow(table, id) {
     if (still.length) throw new ApiError('forbidden');
   }
 }
+
+// Insert or replace by key columns, for rows with no client ID (personal codes).
+export async function upsertRow(table, values, conflict) {
+  if (offline()) throw new ApiError('offlineSave');
+  const db = await authClient();
+  await run(db.from(table).upsert(values, { onConflict: conflict }).select(conflict));
+}

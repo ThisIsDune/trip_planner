@@ -2,6 +2,7 @@
 import { labels } from './strings.js';
 import { saveTrip } from './storage.js';
 import { currencyDigits } from './model.js';
+import { clockText } from './times.js';
 import { localToday } from './countdown.js';
 import { account } from './sync.js';
 
@@ -29,7 +30,7 @@ export const dayText = value => new Intl.DateTimeFormat(state.locale, { weekday:
 export const weekday = value => new Intl.DateTimeFormat(state.locale, { weekday: 'short', timeZone: 'UTC' }).format(utc(value));
 export const dayOfMonth = value => String(Number(value.slice(8, 10)));
 export const dates = trip => trip.start === trip.end ? dateText(trip.start) : dateText(trip.start) + ' – ' + dateText(trip.end);
-export const formatTime = value => new Intl.DateTimeFormat(state.locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' }).format(new Date('2000-01-01T' + value + ':00Z'));
+export const formatTime = value => clockText(value, state.locale);
 export const money = (trip, value) => new Intl.NumberFormat(state.locale, { style: 'currency', currency: trip.currency }).format(value / 10 ** currencyDigits(trip.currency));
 export const amountValue = (trip, value) => value == null ? '' : (value / 10 ** currencyDigits(trip.currency)).toFixed(currencyDigits(trip.currency));
 

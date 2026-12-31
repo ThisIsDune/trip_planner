@@ -28,7 +28,11 @@ export function fromServer(row, { members = row.members, invites = [], stops = [
     id: row.id, title: row.title, destination: row.destination ?? '', start: row.start, end: row.end,
     currency: row.currency, image: row.image ?? '', revision: row.revision, version: row.version, role: row.role,
     members: members ?? [], invites, syncedAt, shared: true,
-    stops, ideas, bookings: bookings.map(booking => ({ ...booking, files: booking.files ?? [] })), expenses, settlements
+    stops, ideas, bookings: bookings.map(booking => ({
+      ...booking, kind: booking.kind ?? null, number: booking.number ?? '', from: booking.from ?? '', to: booking.to ?? '',
+      travelers: booking.travelers ?? [], codes: booking.codes ?? {},
+      files: (booking.files ?? []).map(file => ({ ...file, memberId: file.memberId ?? '' }))
+    })), expenses, settlements
   };
 }
 

@@ -117,6 +117,9 @@ erDiagram
     Idea |o--o| Stop : "scheduled as"
     Stop |o--o{ Booking : "linked to"
     Booking ||--o{ Attachment : holds
+    Booking ||--o{ BookingTraveler : "carries"
+    Booking ||--o{ TravelerCode : "personal code"
+    TripMember ||--o{ BookingTraveler : "is on"
     Booking ||--o{ BookingReminder : "private reminder"
     Expense ||--|{ ExpenseShare : "split into"
     Settlement |o--o| Settlement : reverses
@@ -133,8 +136,10 @@ Every child table carries `trip_id`. Foreign keys are composite, for example `(t
 | `Invite` | ID, trip, role (`viewer` or `editor`), token digest, issuer, expiry, redeemed by and at, revoked at | Single-use. The organizer creates it. Expires after 7 days. A repeat redemption by the same account returns the existing membership. |
 | `Stop` | ID, trip, date, optional wall-clock time, title, city, address, optional latitude and longitude, notes, position, optional source idea, version | Date is within the trip range. Coordinates are both present or both absent and are stored only after a confirmed candidate or manual entry. Undated items are ideas, not stops. |
 | `Idea` | ID, trip, title, optional city, notes, optional suggested date, address, coordinates, version | Scheduled state is derived from an active stop with this source idea. A partial unique index on `stop(source_idea_id)` allows at most one. |
-| `Booking` | ID, trip, title, category (`transport`, `stay`, `attraction`), status (`todo`, `booked`), sold-out reported at, optional stop link or itinerary date, reservation start and end (date and optional time), city, party size, confirmation code, provider, booking URL, optional opening wall time and IANA zone, notes, version | A sold-out report sits alongside `todo` status. The reservation date is independent of the linked stop's date. The URL is `https` only. |
-| `Attachment` | ID, trip, booking, storage key, original name, verified media type, byte size, state (`uploading`, `ready`), version | Access follows trip membership. Metadata becomes `ready` only after the storage object exists. |
+| `Booking` | ID, trip, title, category (`transport`, `stay`, `attraction`), status (`todo`, `booked`), sold-out reported at, optional stop link or itinerary date, reservation start and end (date and optional time), city, party size, confirmation code, provider, booking URL, optional opening wall time and IANA zone, notes, version, optional kind (`flight`, `train`, `ferry`, `car_rental`), service number, departure place, arrival place | A sold-out report sits alongside `todo` status. The reservation date is independent of the linked stop's date. The URL is `https` only. Flight places are three-letter IATA codes. Train stations and ferry ports are names. For journeys the reservation start and end are the departure and arrival, with their times. |
+| `Attachment` | ID, trip, booking, optional member (a personal file), storage key, original name, verified media type, byte size, state (`uploading`, `ready`), version | Access follows trip membership, except that a file with a member is personal: only that member, while on the booking, can read or delete it. Metadata becomes `ready` only after the storage object exists. |
+| `BookingTraveler` | Booking, member | Membership of a booking. One row per member and booking. No rows means everyone on the trip (legacy bookings). Saving from the booking form on a shared trip always writes explicit rows. Readable by all trip members. |
+| `TravelerCode` | Booking, member, code | A traveler's personal confirmation code, in a separate table so RLS can hide it. Readable only by its own traveler (`my_member`) while on the booking. Written only by that traveler, and only as an editor or organizer. |
 | `Expense` | ID, trip, author, payer member, description (≤ 48 characters), category (`food`, `groceries`, `transport`, `stay`, `sightseeing`, `entertainment`, `shopping`, `other`; expenses from before categories are `other`), currency, amount (minor units), split method (`equal`, `exact`), version, timestamps | Amount is at least 1 minor unit and below 1,000,000 major units. The shares sum to the amount. |
 | `ExpenseShare` | Expense, member, share (minor units) | One row per selected participant. Each share is nonnegative. |
 | `Settlement` | ID, trip, author, sender, recipient, currency, amount, recorded time, request ID, optional `reverses` | Its own ledger entry type. Sender and recipient differ. The request ID is unique per trip. |
@@ -151,7 +156,7 @@ The design adds two fields: party size ("2 guests") and reservation city, which 
 
 | Capability | Viewer | Editor | Organizer |
 | --- | :---: | :---: | :---: |
-| Read shared data, confirmations and tickets | ✅ | ✅ | ✅ |
+| Read shared data, shared confirmations and tickets, and your own journey code and tickets | ✅ | ✅ | ✅ |
 | Manage own calendar reminders | ✅ | ✅ | ✅ |
 | Change shared content, ledger and booking outcomes | ❌ | ✅ | ✅ |
 | Use Gmail import | ❌ | ✅ | ✅ |
@@ -183,7 +188,9 @@ flowchart TD
 
 | Shared with joined travelers | Never in shared responses |
 | --- | --- |
-| Trip records, saved confirmation fields, attachment metadata and files, roster | Google access tokens (memory only), mailbox search results, raw source emails, other travelers' reminders, legacy financial archives |
+| Trip records, saved confirmation fields, attachment metadata and files, roster, booking travelers | Personal journey codes and tickets of other travelers, Google access tokens (memory only), mailbox search results, raw source emails, other travelers' reminders, legacy financial archives |
+
+Personal data for flights, trains and ferries is the exception to "shared with joined travelers". Codes live in `traveler_code` and personal files carry `attachment.member_id`. RLS (`my_member` and `on_booking`, migration `20270104120000_traveler_privacy.sql`) lets each traveler read and write only their own code and files, while on the booking. Travelers on the same journey don't see each other's. The journey details (number, places, times, travelers) are shared. A booking with no `booking_traveler` rows counts as everyone. Viewers can't write anything, their own code and files included. Only an editor or organizer on the booking writes their own personal code and files. A journey is deleted only by its sole traveler (`can_delete_booking` in the `booking_delete` policy). `set_booking_travelers` changes who is on a booking (deleting the codes and personal file rows of travelers taken off) and `leave_booking` removes only the caller, deleting the booking when nobody is left. A trigger on removing a member takes them off every booking, deletes their codes and passes, and deletes a journey left with nobody. `bookings_json` returns `kind`, `number`, `from`, `to`, `travelers`, `codes` and `files` (with `memberId`) and only the rows the caller may read. Editors who aren't on a journey can edit it but can't delete it or remove themselves.
 
 ### 3.4 Security requirements
 
@@ -323,8 +330,11 @@ The workspace header holds **‹ My trips** and the offline status. On phone wid
 | No stops, ideas for this city exist | `{city} / Open day` | "A day in {city}", idea count | **Browse ideas** (Idea Hub, city filter) |
 | No stops, no ideas | `{city} / Day N` | "Your day is open" | **+ Add a stop** |
 
+- **Booking band** (`band.js`, `screens/journey.js`): under the date strip, a short timeline in time order with the time on the left. Journeys are flights, trains and ferries. Band bookings are journeys plus car rentals and category `stay`. Attractions stay in the day plan. A journey shows "Departs" and "Arrives" ("Lands" for flights) with faces of its travelers, titled `{number} {arrival}`, such as `BA 2584 VCE`. Your own journey's dot is lime. A note between lines gives the wait after the first arrival. Stays show only on check-in and check-out days, cars only on pick-up and return days, and date-only bookings follow the timed ones. A day with no band booking has no band. Tapping an item opens its sheet.
 - Below the card: **Day plan** with a **Day map** button. Rows show time or "Flexible" and the title. An open day shows **Saved ideas** instead, with an **Idea Hub** button, and rows link to **Choose a day**. A **Browse saved ideas** chip ends the list.
 - Row targets: a stop with a ticket opens the ticket. A stop with a booking opens the booking. An unresolved stop opens **Set location**. Any other stop opens stop details.
+
+**Journey sheet** (`screens/journey.js`): header with title and kind, then the two ends side by side (airports or stations, with times) and, for flights between airports in `airports.js`, the flight time on the line between them. Stays show nights and cars show rental days. Below are who is on it, your own confirmation code and ticket (open, attach, or change the code), an **Others on this flight/train/ferry** row with the other travelers' names and faces only, and the actions. A viewer sees their own code and ticket read-only. Someone not on the journey sees no personal rows and a link to their own. **Remove me** removes only you, and the booking is deleted when nobody is left. Editors not on the journey get **Edit** but not **Delete** or **Remove me**, and the Edit form's delete button follows the same rule. Edit changes number, times and places for everyone, while codes and tickets stay personal. Stays and cars keep one shared code and file. On a device trip there are no faces, no Others row and no Remove me, the code is the booking's reference and the files are its own.
 
 **Stop details, move, remove** (move and remove are in the design; stop details is a design gap, see 5.5)
 - **Move** shows the current day and time, a new-day choice, and a **Ticket date** check when a linked booking has a reservation date. The card reads "Check your ticket" and offers **Keep original day**.
@@ -392,6 +402,7 @@ Semantic tokens from the preview:
 - Radii: 32 px pills, 21 to 24 px cards and sheets, 12 px fields.
 - Tabular figures, visible focus, 44 px minimum targets, 16 px input text (prevents iOS zoom).
 - Layouts must fit long names and amounts. Amounts wrap with `overflow-wrap: anywhere`.
+- Times are 12-hour everywhere, such as `3pm` and `10:30am`, dropping minutes on the hour in English. `clockText` in `times.js` formats them, `formatTime` in `ui.js` delegates to it, and Chinese uses `Intl` with `hour12: true`. Journey times are local to each airport.
 - Store the locale per device. Format dates and numbers through `Intl`. Keep using `strings.js`.
 
 ### 5.5 Deviations from the preview and design gaps
@@ -511,13 +522,14 @@ flowchart TD
 ```
 
 - **Drafts:** the `import_draft` RPC creates the trip, the organizer membership, dated stops, ideas, and to-dos in one transaction. It maps refs to stable IDs once per request ID. Undated stops become ideas. A to-do whose `stopRef` points to an undated stop keeps its date, or stays unlinked.
+- **Confirmation fields:** the importer reads times (check-in, departure and landing), the kind (a route needs two airports from `airports.js`, while "flight", "train" and "ferry" alone only label it), the service number, the from and to places, and builds the journey title `{number} {arrival}`. The confirmation code becomes the importer's own code (the importer must be a checked traveler, or clear it), and the status is Booked.
 - **Confirmations:** a confirmed match updates the to-do in place: status `booked`, confirmation fields, stop link kept. **Add separately** creates a new booking.
-- **Gmail:** before saving, show the selected fields or files and say that joined travelers will see them. Import-only material stays out of the trip.
+- **Gmail:** before saving, show the selected fields or files and say that joined travelers will see them, except a flight, train or ferry's code and ticket, which only the importer sees. Import-only material stays out of the trip.
 - Paste and manual entry stay available when Gmail permission is declined, expired, or unavailable.
 
 ### 6.5 Attachments
 
-Supported files: PDF, PNG, JPEG, and WebP, up to 10 MB (proposed, see question 3). Tell the uploader that confirmations and files are shared with all joined travelers.
+Supported files: PDF, PNG, JPEG, and WebP, up to 10 MB (proposed, see question 3). Tell the uploader that confirmations and files are shared with all joined travelers, or, for a flight, train or ferry, that the code and ticket are their own and visible only to them.
 
 ```mermaid
 flowchart TD
@@ -666,7 +678,7 @@ flowchart TD
 | Safety | The export is read-only. Leave the original browser data intact until the copy is verified. |
 | Old finances | Budget limit, booking cost and share fields, and old expense entries go to an owner-only archive in original currency and minor units. |
 | New ledger | Starts empty. A traveler may re-enter a reviewed item as a shared expense, choosing payer and participants. |
-| Disclosure | Warn at migration and sharing that joined travelers will see confirmation details and tickets. |
+| Disclosure | Warn at migration and sharing that joined travelers will see confirmation details and tickets, except flight, train and ferry codes and tickets, which each traveler sees only for themselves. |
 
 Test repeated import and partial failure before rolling this out to existing users.
 
@@ -802,6 +814,7 @@ flowchart LR
 | **Deliverables** | `matching.js` with tests, `files.js` (upload, finish, cache, evict), Gmail wired to the deployment client ID |
 | **Exit** | Viewer and editor in separate browsers can both open a shared PDF and a QR image. A stop with a saved ticket shows the `Timed entry` or `Train` lead card with **Open ticket** (moved from Phase 3). Tickets open offline after a browser restart on iPhone Safari. A matched confirmation keeps its booking ID, stop link, and files. Tickets offline and the *Offline and revocation* checks pass. |
 | **Status (2026-12-30)** | Done: migration `20261231120000_bookings_attachments.sql` (booking insert, update and delete for editors; `attachment` table; private `tickets` bucket with read, upload and delete policies; `finish_attachment`; files and stale uploads in the snapshot), `supabase/tests/database/phase4_files.test.sql` (27 checks), `files.js`, `matching.js`, the booking details sheet (`/trips/:tripId/bookings/:bookingId`), the shared ticket viewer, and header readiness. Migration applied to the pilot, and all 124 policy checks pass (`sh scripts/test-db.sh`). Scope notes: the featured booking-window card moves to Phase 6 with the opening-time entry. Booking entry and confirmation import stay dialogs over the sheet. Imported confirmations are staged in memory until saved, not in IndexedDB. Cost and share stay device-only until Phase 5. Confirmation import reads any site's confirmation, not only Booking.com and Trip.com, and attaching a ticket marks a to-do booked. The two-browser exit check passed on the preview (2026-12-30). **Phase 4 complete.** |
+| **Status (2026-12-30), itinerary band** | Done: migration `20270103120000_booking_travelers.sql` (additive: `booking_traveler`, `traveler_code`, `attachment.member_id`, journey fields, `set_booking_travelers`, `leave_booking`, the removed-member trigger and `bookings_json`), `supabase/tests/database/band_travelers.test.sql`, `travelers.js`, `times.js`, `airports.js`, `band.js`, `screens/journey.js`, the booking form's kind, times and travelers, the importer's times and journey fields, and 12-hour times app-wide (commits `616d8dc..ec5223d`). Final-review fixes: migration `20270104120000_traveler_privacy.sql` (each traveler's code and pass are their own; a journey is deleted only by its sole traveler), not yet applied to the pilot. Design: [design/itinerary-band-decisions.md](design/itinerary-band-decisions.md). |
 
 ### 9.7 Phase 5: Expenses and settlement
 
@@ -851,6 +864,7 @@ flowchart LR
 - [ ] Lead-card rules for timed, flexible, transfer, open, departure, and empty days.
 - [ ] Moving a ticketed stop shows the ticket-date check. The booking date is unchanged.
 - [ ] Removing a scheduled idea's stop returns the idea to Idea Hub.
+- [ ] The band lists flights, trains, ferries, stays and cars in time order. Each traveler sees and edits only their own confirmation code and ticket; only the booking details are shared. **Remove me** removes only them.
 
 **Calendar**
 - [ ] Two travelers create separate events for one booking, and changes affect only the owner's event.

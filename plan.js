@@ -3,9 +3,10 @@
 // client IDs and record versions, and the screen is refreshed from the next snapshot (§4.3).
 import { id } from './model.js';
 import { persist } from './ui.js';
-import { ApiError, insertRow, deleteRow, rpc, updateVersioned } from './api.js';
+import { ApiError, insertRow, deleteRow, rpc, updateVersioned, upsertRow } from './api.js';
 import { refreshTrip } from './sync.js';
 import { deleteFile, uploadFile } from './files.js';
+import { isJourney, replacedFiles, travelersOf, writableCodes } from './travelers.js';
 import { flexibleOrder, moveFlexibleStop, stopsOutside } from './itinerary.js';
 
 const stopColumns = 'id, version';
@@ -127,13 +128,17 @@ export const importDraft = (request, draft) => rpc('import_draft', { p_request_i
 export function bookingRow(item) {
   const text = (value, max) => (value ?? '').toString().trim().slice(0, max);
   const party = Number(item.partySize);
+  const kind = item.kind || null;
+  const placeText = value => (kind === 'flight' ? text(value, 80).toUpperCase() : text(value, 80));
+  const number = kind === 'flight' || kind === 'train' ? text(item.number, 40).replace(/\s+/g, ' ').toUpperCase() : text(item.number, 40);
   return {
     title: text(item.title, 120), category: item.category, status: item.status === 'booked' ? 'booked' : 'todo',
     stop_id: item.stopId || null, itinerary_date: item.stopId ? null : item.date || null,
     reservation_start: item.bookingStart || null, reservation_start_time: item.bookingStartTime || null,
     reservation_end: item.bookingEnd || null, reservation_end_time: item.bookingEndTime || null,
     city: text(item.city, 150), party_size: Number.isInteger(party) && party >= 1 && party <= 99 ? party : null,
-    confirmation_code: text(item.reference, 120), provider: text(item.provider, 120),
+    kind, service_number: number, depart_place: placeText(item.from), arrive_place: placeText(item.to),
+    confirmation_code: isJourney(item) ? '' : text(item.reference, 120), provider: text(item.provider, 120),
     booking_url: /^https:\/\//i.test(item.url ?? '') ? item.url.trim().slice(0, 2000) : null, notes: text(item.notes, 4000)
   };
 }
@@ -141,7 +146,11 @@ export function bookingRow(item) {
 // item: the booking as the editor built it; `existing` is the record being edited (or the matched to-do).
 // files: { added: [prepared files], removed: [file IDs] }. Device trips keep blobs in this browser; shared trips
 // upload each file after the booking row exists, and remove files only after the row is saved.
-export async function saveBooking(trip, existing, item, { added = [], removed = [] } = {}) {
+// fileMember tags added files as that member's personal files (journeys); none means shared files. New personal files
+// replace that member's earlier ones once they are uploaded.
+// travelers (member IDs) and codes ({ memberId: code }) apply to shared trips only; omit travelers to leave them as they are.
+// Each traveler sees and edits only their own code, so only myId's code is ever written.
+export async function saveBooking(trip, existing, item, { added = [], removed = [], travelers, codes = {}, myId = '', fileMember = null } = {}) {
   if (!trip.shared) {
     const local = added.map(file => ({ id: id(), name: file.name, type: file.type, blob: file.blob }));
     const saved = { ...item, files: [...(item.files ?? []).filter(file => !removed.includes(file.id)), ...local.map(({ id, name, type }) => ({ id, name, type }))] };
@@ -155,17 +164,47 @@ export async function saveBooking(trip, existing, item, { added = [], removed = 
     : await insertRow('booking', { ...row, id: item.id, trip_id: trip.id }, stopColumns);
   try {
     for (const fileId of removed) await deleteFile(trip, fileId);
-    for (const file of added) await uploadFile(trip, { id: saved.id }, file);
+    if (travelers) {
+      // Dropped travelers lose their personal files first; the RPC removes their codes.
+      for (const file of existing?.files ?? []) {
+        if (file.memberId && !travelers.includes(file.memberId) && !removed.includes(file.id)) await deleteFile(trip, file.id);
+      }
+      await rpc('set_booking_travelers', { p_booking: saved.id, p_members: travelers });
+    }
+    // Only the caller's own code, and only when the caller is on the booking after this save.
+    const resulting = travelers ?? travelersOf(trip, existing ?? {});
+    for (const [memberId, code] of Object.entries(writableCodes(codes, resulting, myId))) {
+      await writeCode(trip, saved.id, memberId, code);
+    }
+    for (const file of added) await uploadFile(trip, { id: saved.id }, file, { memberId: fileMember });
+    for (const fileId of replacedFiles(existing?.files, fileMember, added.length, removed)) await deleteFile(trip, fileId);
   } finally { await refreshed(trip); }
   return saved;
 }
 
-// Objects go first: the attachment rows disappear with the booking, and the paths would be lost with them.
+const writeCode = (trip, bookingId, memberId, code) => upsertRow('traveler_code',
+  { trip_id: trip.id, booking_id: bookingId, member_id: memberId, code: (code ?? '').toString().trim().slice(0, 120) }, 'booking_id,member_id');
+
+// Remove me from a booking: my personal file goes, then the server drops me. When I'm the only traveler the whole
+// booking goes instead (deleteBooking removes the stored files, which a server-side delete would orphan).
+export async function leaveBooking(trip, booking, myId) {
+  if (!trip.shared || travelersOf(trip, booking).join() === myId) return deleteBooking(trip, booking);
+  try {
+    const mine = (booking.files ?? []).find(file => file.memberId === myId);
+    if (mine) await deleteFile(trip, mine.id);
+    await rpc('leave_booking', { p_booking: booking.id });
+  } finally { await refreshed(trip); }
+}
+
+// Objects go first: the attachment rows disappear with the booking, and the paths would be lost with them. The server
+// is asked first whether this caller may delete the booking (a journey only by its sole traveler), so a refused
+// delete never costs the files.
 export async function deleteBooking(trip, booking) {
   if (!trip.shared) {
     await persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== booking.id) }, { remove: booking.files.map(file => file.id) });
     return;
   }
+  if (!await rpc('can_delete_booking', { p_booking: booking.id })) throw new ApiError('forbidden');
   for (const file of booking.files) await deleteFile(trip, file.id);
   await deleteRow('booking', booking.id);
   await refreshed(trip);
@@ -176,10 +215,10 @@ export const bookedWithFile = booking => (booking.status === 'booked' ? booking 
 
 // Attach from the booking or ticket screen. On shared trips the files upload first; only a to-do's status changes on
 // the booking row, retried once against the current version if someone edited the booking meanwhile.
-export async function attachFiles(trip, booking, added) {
+export async function attachFiles(trip, booking, added, { memberId } = {}) {
   if (!trip.shared) return saveBooking(trip, booking, bookedWithFile(booking), { added });
   try {
-    for (const file of added) await uploadFile(trip, booking, file);
+    for (const file of added) await uploadFile(trip, booking, file, { memberId });
     if (added.length && booking.status !== 'booked') {
       try { await updateVersioned('booking', booking.id, booking.version, { status: 'booked' }, 'id, version, status'); }
       catch (error) {
