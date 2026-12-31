@@ -444,12 +444,22 @@ function pickKind(trip) {
   if (!editor.open) editor.showModal();
 }
 
+// A rental's street addresses and booking site go in the notes, since the car form has no field for them.
+function draftNotes(draft) {
+  const { pickUpAddress: pick = '', returnAddress: back = '', bookedVia = '' } = draft;
+  return [
+    pick && back && pick !== back ? tf('notePickUp', { address: pick }) + '\n' + tf('noteReturn', { address: back })
+      : pick || back ? tf('notePickUpAndReturn', { address: pick || back }) : '',
+    bookedVia ? tf('noteBookedVia', { site: bookedVia }) : ''
+  ].filter(Boolean).join('\n');
+}
+
 // The form's starting values from a confirmation: dates, times, places and the code; Booked, since it was confirmed.
 function fromDraft(draft) {
   return {
     ...columnsFor(kindOf(draft), draft.kind), title: draft.title ?? '', status: 'booked', reference: draft.reference ?? '', provider: draft.provider ?? '',
     bookingStart: draft.date ?? '', bookingEnd: draft.endDate ?? '', bookingStartTime: draft.startTime ?? '', bookingEndTime: draft.endTime ?? '',
-    number: draft.number ?? '', from: draft.from ?? '', to: draft.to ?? '', notes: '', files: []
+    number: draft.number ?? '', from: draft.from ?? '', to: draft.to ?? '', notes: draftNotes(draft), files: []
   };
 }
 

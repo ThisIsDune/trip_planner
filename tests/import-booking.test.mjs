@@ -57,7 +57,7 @@ Thursday, 31 December 2026 13:00
 Drop-off
 Sunday, 03 January 2027 13:00`, 'CAD');
   assert.deepEqual(draft, {
-    provider: 'Booking.com',
+    provider: 'Example Rental',
     title: 'Car Rental',
     reference: 'EXAMPLE123',
     date: '2026-12-31',
@@ -65,8 +65,44 @@ Sunday, 03 January 2027 13:00`, 'CAD');
     cost: null,
     foreignPrice: '',
     category: 'transport',
-    kind: 'car_rental', number: '', from: '', to: '', startTime: '13:00', endTime: '13:00'
+    kind: 'car_rental', number: '', from: '', to: '', startTime: '13:00', endTime: '13:00',
+    bookedVia: 'Booking.com', pickUpAddress: '', returnAddress: ''
   });
+});
+
+// Laid out like Booking.com's car hire email after Gmail's HTML is turned into text (cells end in tabs).
+const recordGo = `From: "Booking.com" <email@cars.booking.com>
+Subject: Thanks! Your car rental with Record+Go at Orio Al Serio International Airport is confirmed
+Confirmation: 756787241
+Yuyao, your car hire for Orio Al Serio International Airport is confirmed!
+The counter staff will need to see your voucher when you pick your car up.
+When you pick your car up, you'll need:
+MG ZS  or similar
+\tAutomatic gearbox\t
+Pick-up\t
+\tSaturday, 23 January 2027 13:00\t
+Orio Al Serio International Airport
+Via Aldo Moro 9-11, Orio Al Serio, Bergamo, Italy, 24050
+Drop-off\t
+\tFriday, 29 January 2027 19:00\t
+Bergamo Centrale
+Piazzale Guglielmo Marconi 1, Bergamo, Italy, 24122
+Main driver
+Yuyao Song
+Total price\tGBP 203.77`;
+
+test('a rental reads its company, places and addresses, not just the booking site', () => {
+  const draft = readConfirmation(recordGo, 'EUR', { start: '2027-01-23', end: '2027-01-29' });
+  assert.equal(draft.provider, 'Record Go');
+  assert.equal(draft.bookedVia, 'Booking.com');
+  assert.deepEqual([draft.from, draft.pickUpAddress], ['Orio Al Serio International Airport', 'Via Aldo Moro 9-11, Orio Al Serio, Bergamo, Italy, 24050']);
+  assert.deepEqual([draft.to, draft.returnAddress], ['Bergamo Centrale', 'Piazzale Guglielmo Marconi 1, Bergamo, Italy, 24122']);
+  assert.deepEqual([draft.date, draft.startTime, draft.endDate, draft.endTime], ['2027-01-23', '13:00', '2027-01-29', '19:00']);
+});
+
+test('a rental company line wins over the subject', () => {
+  const draft = readConfirmation('Subject: Your car rental is confirmed\nSupplier: Sixt\nPick-up\n23 January 2027 10:00\nDrop-off\n25 January 2027 10:00', 'EUR');
+  assert.deepEqual([draft.provider, draft.bookedVia], ['Sixt', '']);
 });
 
 test('reads confirmations from official sites: hotel', () => {

@@ -68,6 +68,32 @@ function place(text, names) {
   return '';
 }
 
+// A car rental's place and street address under its Pick-up or Drop-off heading, read from the lines after the date:
+// "Pick-up / Saturday, 23 January 2027 13:00 / Orio Al Serio International Airport / Via Aldo Moro 9-11, Bergamo".
+// The block ends at the next heading in `stop`. Lines that are a date, a time or a link don't count.
+function rentalPlace(text, label, stop) {
+  const start = text.match(new RegExp('^[ \\t]*(?:' + label + ')\\b[ \\t]*(?:[:：][ \\t]*)?(?=[\\t\\n]|$)', 'im'));
+  if (!start) return { place: '', address: '' };
+  const rest = text.slice(start.index + start[0].length);
+  const end = rest.search(new RegExp('^[ \\t]*(?:' + stop + ')\\b', 'im'));
+  const lines = (end < 0 ? rest.slice(0, 600) : rest.slice(0, end)).split(/[\t\n]+/).map(line => line.trim()).filter(Boolean);
+  const dated = lines.findIndex(line => parseDate(line));
+  const after = lines.slice(dated + 1).filter(line => !parseDate(line) && !/^\d{1,2}[:.]\d{2}\b/.test(line) && !/[@<]|https?:/i.test(line)).slice(0, 2);
+  if (dated < 0 || !after.length) return { place: '', address: '' };
+  const looksLikeAddress = line => /\d/.test(line) && /,/.test(line);
+  const [place, address] = looksLikeAddress(after[0]) ? ['', after[0]] : [after[0], after[1] && looksLikeAddress(after[1]) ? after[1] : ''];
+  return { place: place.length <= 80 ? place : '', address: address.slice(0, 250) };
+}
+
+// The rental company itself, not the site it was booked on: a "Supplier" or "Rental company" line, else the subject's
+// "car rental with Record+Go at …". A plus joining words reads as a space ("Record+Go" is Record Go).
+function rentalCompany(text, subject) {
+  const named = field(text, 'supplier|rental company|car rental company|car hire company|provided by|租车公司', { strict: true })
+    || subject.match(/\bcar (?:rental|hire) with[ \t]+(.+?)(?:[ \t]+at[ \t]+.+?)?(?:[ \t]+is confirmed)?[ \t]*[.!]?$/i)?.[1]
+    || text.match(/\bcar (?:rental|hire) with[ \t]+(.+?)[ \t]+(?:at|is confirmed)\b/i)?.[1] || '';
+  return named.replace(/(\w)\+(\w)/g, '$1 $2').trim().slice(0, 120);
+}
+
 // While reading one confirmation: the trip's dates, used to settle 05/06/2027-style dates.
 let tripWindow = null;
 const inWindow = iso => Boolean(tripWindow && iso >= tripWindow.start && iso <= tripWindow.end);
@@ -228,7 +254,16 @@ function read(text, currency) {
   // A same-day journey with a landing time ends on its start day, so the band shows when it lands.
   const journeyEnd = arrives || (endTime ? date : '');
   const finalEnd = journey ? journeyEnd : endDate;
-  return { provider, title: (journey && journeyTitle({ number, to }) || title).slice(0, 120), reference, date, endDate: finalEnd && finalEnd >= date ? finalEnd : '', cost, foreignPrice,
+  const draft = { provider, title: (journey && journeyTitle({ number, to }) || title).slice(0, 120), reference, date, endDate: finalEnd && finalEnd >= date ? finalEnd : '', cost, foreignPrice,
     category: rental ? 'transport' : stay ? 'stay' : transport || journey ? 'transport' : attraction ? 'attraction' : undefined,
     kind, number, from, to, startTime, endTime };
+  if (!rental) return draft;
+  // A rental keeps the company as its provider, its pick-up and return places, and the street addresses (the car
+  // form has no address field, so the editor puts them in the notes along with the site it was booked through).
+  const company = rentalCompany(normalized, subject);
+  const pickUp = rentalPlace(normalized, 'pick[ -]?up(?: date| location| details)?|取车(?:日期|地点)?', 'drop[ -]?off|return|还车');
+  const dropOff = rentalPlace(normalized, 'drop[ -]?off(?: date| location| details)?|return (?:date|location|details)|还车(?:日期|地点)?',
+    'main driver|driver details|car details|your car|price|payment|total|important|need help|manage|extras|insurance|cancellation|主驾驶|价格');
+  return { ...draft, provider: company || provider, bookedVia: company && provider !== company ? provider : '',
+    from: pickUp.place, to: dropOff.place, pickUpAddress: pickUp.address, returnAddress: dropOff.address };
 }
