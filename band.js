@@ -27,12 +27,12 @@ export function bandItems(trip, date, myId) {
 
 const minutesOf = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
-// Gap to the next journey of the same kind of moment (arrive after arrive, depart after depart), when both are timed.
+// Gap to the next journey on the day, when both are timed and head the same way (arrive then arrive, depart then depart).
+// Stays and cars between them are skipped, so a pick-up never hides the wait for the next arrival.
 export function waitNote(items, index) {
   const a = items[index];
-  const b = items[index + 1];
-  if (!a || !b || !isJourney(a.booking) || !isJourney(b.booking) || a.moment !== b.moment) return null;
-  if (a.moment !== 'arrive' && a.moment !== 'depart') return null;
-  if (!a.time || !b.time) return null;
+  if (!a || !isJourney(a.booking) || (a.moment !== 'arrive' && a.moment !== 'depart')) return null;
+  const b = items.slice(index + 1).find(item => isJourney(item.booking));
+  if (!b || b.moment !== a.moment || !a.time || !b.time) return null;
   return { minutes: minutesOf(b.time) - minutesOf(a.time), otherWho: b.who };
 }

@@ -55,6 +55,21 @@ test('waitNote gives the gap to the next arrival', () => {
   assert.equal(waitNote(items, 1), null);
 });
 
+test('waitNote skips a pick-up between two arrivals on an unfiltered day', () => {
+  const day = trip([
+    b('d', { kind: 'flight', bookingStart: '2027-05-24', bookingStartTime: '07:00', travelers: ['me'] }),
+    b('a1', { kind: 'flight', bookingStart: '2027-05-23', bookingEnd: '2027-05-24', bookingEndTime: '09:05', travelers: ['me', 'maya'] }),
+    b('c', { kind: 'car_rental', bookingStart: '2027-05-24', bookingStartTime: '10:30' }),
+    b('a2', { kind: 'flight', bookingStart: '2027-05-23', bookingEnd: '2027-05-24', bookingEndTime: '11:40', travelers: ['leo'] }),
+    b('h', { category: 'stay', kind: '', bookingStart: '2027-05-24', bookingStartTime: '15:00' })
+  ]);
+  const items = bandItems(day, '2027-05-24', 'me');
+  assert.deepEqual(items.map(i => i.moment), ['depart', 'arrive', 'pickup', 'arrive', 'checkin']);
+  assert.equal(waitNote(items, 0), null);
+  assert.deepEqual(waitNote(items, 1), { minutes: 155, otherWho: ['leo'] });
+  assert.equal(waitNote(items, 2), null);
+});
+
 test('attractions never appear', () => {
   const t = trip([b('a', { category: 'attraction', kind: '', bookingStart: '2027-05-24', bookingStartTime: '10:00' })]);
   assert.deepEqual(bandItems(t, '2027-05-24', 'me'), []);
