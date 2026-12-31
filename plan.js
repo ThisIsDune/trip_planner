@@ -145,8 +145,9 @@ export function bookingRow(item) {
 // item: the booking as the editor built it; `existing` is the record being edited (or the matched to-do).
 // files: { added: [prepared files], removed: [file IDs] }. Device trips keep blobs in this browser; shared trips
 // upload each file after the booking row exists, and remove files only after the row is saved.
+// fileMember tags added files as that member's personal files (journeys); none means shared files.
 // travelers (member IDs) and codes ({ memberId: code }) apply to shared trips only; omit travelers to leave them as they are.
-export async function saveBooking(trip, existing, item, { added = [], removed = [], travelers, codes = {}, myId = '' } = {}) {
+export async function saveBooking(trip, existing, item, { added = [], removed = [], travelers, codes = {}, myId = '', fileMember = null } = {}) {
   if (!trip.shared) {
     const local = added.map(file => ({ id: id(), name: file.name, type: file.type, blob: file.blob }));
     const saved = { ...item, files: [...(item.files ?? []).filter(file => !removed.includes(file.id)), ...local.map(({ id, name, type }) => ({ id, name, type }))] };
@@ -172,7 +173,7 @@ export async function saveBooking(trip, existing, item, { added = [], removed = 
     for (const [memberId, code] of Object.entries(writableCodes(codes, resulting, myId))) {
       await writeCode(trip, saved.id, memberId, code);
     }
-    for (const file of added) await uploadFile(trip, { id: saved.id }, file);
+    for (const file of added) await uploadFile(trip, { id: saved.id }, file, { memberId: fileMember });
   } finally { await refreshed(trip); }
   return saved;
 }

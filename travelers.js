@@ -62,3 +62,10 @@ export function sheetButtons(trip, booking, myId) {
   const secondary = !edit || !on ? null : trip.shared && travelersOf(trip, booking).length > 1 ? 'removeMe' : 'delete';
   return { primary, secondary, edit };
 }
+
+// A journey's reference fills the code of each traveler who has none yet; codes already set are never overwritten.
+export function bookingCodes(values, travelers, existingCodes = {}) {
+  const reference = (values.reference ?? '').trim();
+  if (!isJourney(values) || !reference) return {};
+  return Object.fromEntries(travelers.filter(memberId => !existingCodes?.[memberId]).map(memberId => [memberId, reference]));
+}
