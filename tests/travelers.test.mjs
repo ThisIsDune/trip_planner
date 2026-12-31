@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canWritePersonal, codeFor, sheetButtons, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, writableCodes, journeyCodes, normalizeJourney, duplicateImport, replacedFiles, sharedFiles, bandStart, personalFile, travelersOf } from '../travelers.js';
+import { labels } from '../strings.js';
+import { JOURNEYS, canWritePersonal, codeFor, sheetButtons, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, writableCodes, journeyCodes, normalizeJourney, duplicateImport, replacedFiles, sharedFiles, bandStart, personalFile, travelersOf } from '../travelers.js';
 
 const members = [
   { id: 'a', userId: 'ua', state: 'active', role: 'organizer' },
@@ -172,4 +173,11 @@ test('band bookings pinned to a day keep it as their start date', () => {
 
 test('isJourney counts buses', () => {
   assert.equal(isJourney({ kind: 'bus' }), true);
+});
+
+test('every journey kind has its words in strings.js', () => {
+  for (const kind of JOURNEYS) {
+    assert.ok(labels[kind + 'Word']?.[0] && labels[kind + 'Word']?.[1], `${kind}Word`);
+    assert.ok(labels['who_' + kind]?.[0] && labels['who_' + kind]?.[1], `who_${kind}`);
+  }
 });

@@ -5,7 +5,8 @@ create extension if not exists pgtap with schema extensions;
 select no_plan();
 
 insert into auth.users (id, email, aud, role, raw_user_meta_data) values
-  ('00000000-0000-4000-8000-0000000000a8', 'org8@example.test', 'authenticated', 'authenticated', '{}');
+  ('00000000-0000-4000-8000-0000000000a8', 'org8@example.test', 'authenticated', 'authenticated', '{}'),
+  ('00000000-0000-4000-8000-0000000000e8', 'edit8@example.test', 'authenticated', 'authenticated', '{}');
 
 create function pg_temp.act_as(p_user text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated', 'email', p_user || '@example.test')::text, true)
@@ -34,6 +35,12 @@ select throws_ok(format($q$insert into public.booking (trip_id, title, category,
   current_setting('test.trip')), '23514', null, 'an unknown journey kind is refused');
 select ok(public.can_delete_booking((select id from public.booking where title = 'Airport bus' and trip_id = current_setting('test.trip')::uuid)),
   'the organizer may delete a bus they are not on');
+
+do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000a8');
+  perform set_config('test.edit_token', public.create_invite(current_setting('test.trip')::uuid, 'editor') ->> 'token', true); end $$;
+do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000e8'); perform public.redeem_invite(current_setting('test.edit_token')); end $$;
+select ok(not public.can_delete_booking((select id from public.booking where title = 'Airport bus' and trip_id = current_setting('test.trip')::uuid)),
+  'an editor who is not on the bus cannot delete it');
 
 select * from finish();
 rollback;
