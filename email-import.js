@@ -1,11 +1,22 @@
 import { htmlLines } from './email-html.js';
 import { structuredDrafts } from './email-structured.js';
 import { readSender } from './email-senders.js';
+import { maxFileBytes } from './files.js';
 import { readConfirmation } from './import-booking.js';
 import { isJourney, journeyTitle } from './travelers.js';
 
 const sharedFields = ['provider', 'reference', 'cost', 'foreignPrice'];
 const hasValue = value => value != null && value !== '';
+
+export function offeredFiles(parts, messageId) {
+  return parts.flatMap(({ filename: name, mimeType, body }) => {
+    const { attachmentId, size } = body ?? {};
+    if (typeof name !== 'string' || !name.trim() || typeof attachmentId !== 'string' || !attachmentId.trim()) return [];
+    if (!Number.isInteger(size) || size <= 0 || size > maxFileBytes) return [];
+    if (!/^application\/pdf$/i.test(mimeType) && !/\.pdf$/i.test(name)) return [];
+    return [{ name, messageId, attachmentId, size, offer: !/receipt|invoice|rechnung|facture|发票|收据/i.test(name) }];
+  });
+}
 
 function merge(...drafts) {
   const result = {};

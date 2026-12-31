@@ -1,4 +1,5 @@
-import { inTripWindow, readConfirmation } from './import-booking.js';
+import { inTripWindow } from './import-booking.js';
+import { offeredFiles, readEmail } from './email-import.js';
 import { config } from './config.js';
 
 const scope = 'https://www.googleapis.com/auth/gmail.readonly';
@@ -97,11 +98,22 @@ export async function searchGmail(trip, pageToken, signal) {
     const url = new URL(baseURL + '/' + encodeURIComponent(id));
     url.searchParams.set('format', 'full');
     const message = await request(url, signal);
-    const draft = matchingConfirmation(message, trip);
+    const draft = matchingConfirmation(message, id, trip);
     if (!draft) return null;
     return { subject: header(message, 'subject'), from: header(message, 'from'), draft };
   }));
   return { messages: messages.filter(Boolean), nextPage: page.nextPageToken ?? '' };
+}
+
+export async function fetchAttachment(messageId, attachmentId, signal) {
+  const url = new URL(baseURL + '/' + encodeURIComponent(messageId) + '/attachments/' + encodeURIComponent(attachmentId));
+  const { data } = await request(url, signal) ?? {};
+  if (typeof data !== 'string' || !/^[A-Za-z0-9_-]+={0,2}$/.test(data)) throw new Error('gmailAttachmentFailed');
+  try {
+    return new Blob([decodeBytes(data)], { type: 'application/pdf' });
+  } catch {
+    throw new Error('gmailAttachmentFailed');
+  }
 }
 
 function bodyParts(part, mimeType) {
@@ -110,9 +122,22 @@ function bodyParts(part, mimeType) {
   return (part.parts ?? []).flatMap(child => bodyParts(child, mimeType));
 }
 
-function decodeBody(data) {
+function allParts(part) {
+  return part ? [part, ...(part.parts ?? []).flatMap(allParts)] : [];
+}
+
+function decodeBytes(data) {
   const binary = atob(data.replaceAll('-', '+').replaceAll('_', '/'));
-  return new TextDecoder().decode(Uint8Array.from(binary, character => character.charCodeAt(0)));
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+
+function decodeBody(data) {
+  try {
+    return new TextDecoder().decode(decodeBytes(data));
+  } catch {
+    // A malformed body part such as "***" should not hide the rest of the Gmail page.
+    return '';
+  }
 }
 
 function htmlText(html) {
@@ -125,17 +150,20 @@ function htmlText(html) {
   return template.content.textContent;
 }
 
-function matchingConfirmation(message, trip) {
-  const envelope = 'From: ' + header(message, 'from') + '\nSubject: ' + header(message, 'subject') + '\n';
-  // Some confirmations include a short plain-text placeholder and put the reservation only in HTML.
-  for (const mime of ['text/plain', 'text/html']) {
-    const body = bodyParts(message.payload, mime).map(data => {
-      const decoded = decodeBody(data);
-      return mime === 'text/html' ? htmlText(decoded) : decoded;
-    }).join('\n');
-    if (!body.trim()) continue;
-    const draft = readConfirmation(envelope + body, trip.currency, trip);
-    if ((draft.reference || draft.title) && inTripWindow(draft, trip)) return draft;
-  }
-  return null;
+function matchingConfirmation(message, messageId, trip) {
+  const { payload } = message;
+  const from = header(message, 'from');
+  const subject = header(message, 'subject');
+  const html = bodyParts(payload, 'text/html').map(decodeBody).join('\n');
+  const plain = bodyParts(payload, 'text/plain').map(decodeBody).join('\n');
+  const attachments = offeredFiles(allParts(payload), messageId);
+  const qualifies = draft => draft && (draft.reference || draft.legs?.length) && inTripWindow(draft, trip);
+  const read = text => readEmail({ from, subject, html, text, attachments }, trip.currency, trip);
+
+  const primary = plain.trim() ? read(plain) : null;
+  if (qualifies(primary)) return primary;
+  if (!html) return null;
+  // A plain-text placeholder such as "Please view this confirmation in HTML" needs the HTML alternative.
+  const fallback = read(globalThis.document ? htmlText(html) : '');
+  return qualifies(fallback) ? fallback : null;
 }

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { readEmail } from '../email-import.js';
+import { offeredFiles, readEmail } from '../email-import.js';
+import { maxFileBytes } from '../files.js';
 import { readConfirmation } from '../import-booking.js';
 import { journeyTitle } from '../travelers.js';
 
@@ -162,4 +163,33 @@ test('multi-journey structured lists contain flights and omit stays', () => {
   const draft = readEmail({ html }, 'EUR');
   assert.equal(draft.legCount, 2);
   assert.deepEqual([draft.number, draft.legs[0].number], ['VY 2016', 'VY 2017']);
+});
+
+test('offers PDFs only, receipts unticked, large files left out', () => {
+  const parts = [
+    { filename: 'Itinerary.pdf', mimeType: 'application/pdf', body: { attachmentId: 'itinerary', size: 117428 } },
+    { filename: 'E-receipt.pdf', mimeType: 'application/pdf', body: { attachmentId: 'receipt', size: 115219 } },
+    { filename: 'Boarding-Pass.png', mimeType: 'image/png', body: { attachmentId: 'image', size: 115219 } },
+    { filename: 'Huge.pdf', mimeType: 'application/pdf', body: { attachmentId: 'huge', size: 11 * 1024 * 1024 } },
+    { mimeType: 'text/html', body: { data: 'PHA-' } }
+  ];
+  assert.deepEqual(offeredFiles(parts, 'email'), [
+    { name: 'Itinerary.pdf', messageId: 'email', attachmentId: 'itinerary', size: 117428, offer: true },
+    { name: 'E-receipt.pdf', messageId: 'email', attachmentId: 'receipt', size: 115219, offer: false }
+  ]);
+});
+
+test('requires a name, attachment ID and valid size for a PDF offer', () => {
+  const parts = [
+    { filename: 'Boarding Pass.PDF', mimeType: 'application/octet-stream', body: { attachmentId: 'by-name', size: maxFileBytes } },
+    { filename: '发票', mimeType: 'application/pdf', body: { attachmentId: 'by-type', size: 100 } },
+    { filename: '', mimeType: 'application/pdf', body: { attachmentId: 'missing-name', size: 100 } },
+    { filename: 'Inline.pdf', mimeType: 'application/pdf', body: { data: 'ABC', size: 3 } },
+    { filename: 'Unspecified.pdf', body: { attachmentId: 'missing-size' } },
+    { filename: 'Empty.pdf', body: { attachmentId: 'empty', size: 0 } }
+  ];
+  assert.deepEqual(offeredFiles(parts, 'email'), [
+    { name: 'Boarding Pass.PDF', messageId: 'email', attachmentId: 'by-name', size: maxFileBytes, offer: true },
+    { name: '发票', messageId: 'email', attachmentId: 'by-type', size: 100, offer: false }
+  ]);
 });

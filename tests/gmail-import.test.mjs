@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { connectGmail, searchGmail } from '../gmail-import.js';
+import { connectGmail, fetchAttachment, searchGmail } from '../gmail-import.js';
 
 test('filters Gmail results by known reservation dates and includes overlapping stays', async context => {
   await connectGmail({
@@ -97,4 +98,109 @@ test('finds a car rental in an older page using the HTML alternative', async con
   assert.equal(older.messages[0].draft.date, '2026-12-31');
   assert.equal(older.messages[0].draft.endDate, '2027-01-03');
   assert.equal(older.messages[0].draft.category, 'transport');
+});
+
+const trip = { currency: 'CAD', start: '2027-02-10', end: '2027-02-13' };
+const encoded = text => Buffer.from(text).toString('base64url');
+
+async function connectFixture() {
+  await connectGmail({
+    initTokenClient: config => ({
+      requestAccessToken: () => config.callback({ access_token: 'fake-token', expires_in: 3600 })
+    }),
+    hasGrantedAllScopes: () => true
+  }, 'fixture.apps.googleusercontent.com');
+}
+
+test('lists an HTML-only confirmation with its PDF', async context => {
+  await connectFixture();
+  const html = readFileSync(new URL('./fixtures/emails/flixbus.html', import.meta.url), 'utf8')
+    .replaceAll('2026-12-06', '2027-02-11');
+  context.mock.method(globalThis, 'fetch', async url => {
+    if (url.pathname.endsWith('/messages')) return Response.json({ messages: [{ id: 'bus' }] });
+    assert.ok(url.pathname.endsWith('/messages/bus'));
+    assert.equal(url.searchParams.get('format'), 'full');
+    return Response.json({ payload: {
+      mimeType: 'multipart/mixed',
+      headers: [{ name: 'Subject', value: 'Booking confirmation' }, { name: 'From', value: 'booking@flixbus.com' }],
+      parts: [
+        { mimeType: 'text/html', body: { data: encoded(html) } },
+        { mimeType: 'multipart/related', parts: [
+          { filename: 'Boarding-Pass.pdf', mimeType: 'application/pdf', body: { attachmentId: 'att1', size: 1000 } }
+        ] }
+      ]
+    } });
+  });
+  const { messages } = await searchGmail(trip);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].draft.kind, 'bus');
+  assert.deepEqual(messages[0].draft.attachments, [
+    { name: 'Boarding-Pass.pdf', messageId: 'bus', attachmentId: 'att1', size: 1000, offer: true }
+  ]);
+});
+
+test('skips a title-only result', async context => {
+  await connectFixture();
+  context.mock.method(globalThis, 'fetch', async url => {
+    if (url.pathname.endsWith('/messages')) return Response.json({ messages: [{ id: 'title' }] });
+    return Response.json({ payload: {
+      mimeType: 'text/plain',
+      body: { data: encoded('Hotel name: Example Inn\nCheck-in: 2027-02-11\nCheck-out: 2027-02-12') }
+    } });
+  });
+  assert.deepEqual((await searchGmail(trip)).messages, []);
+});
+
+test('ignores malformed body parts and keeps valid messages on the page', async context => {
+  await connectFixture();
+  const plain = {
+    mimeType: 'text/plain',
+    body: { data: encoded('Hotel name: Example Inn\nConfirmation number: TEST1234\nCheck-in: 2027-02-11') }
+  };
+  const malformed = { mimeType: 'text/html', body: { data: '***' } };
+  const payloads = {
+    alternative: { mimeType: 'multipart/alternative', parts: [plain, malformed] },
+    malformed,
+    plain
+  };
+  context.mock.method(globalThis, 'fetch', async url => {
+    if (url.pathname.endsWith('/messages')) {
+      return Response.json({ messages: Object.keys(payloads).map(id => ({ id })) });
+    }
+    const id = url.pathname.split('/').at(-1);
+    return Response.json({ payload: { ...payloads[id], headers: [{ name: 'Subject', value: id }] } });
+  });
+  const { messages } = await searchGmail(trip);
+  assert.deepEqual(messages.map(({ subject }) => subject), ['alternative', 'plain']);
+});
+
+test('fetchAttachment decodes the PDF', async context => {
+  await connectFixture();
+  const signal = new AbortController().signal;
+  context.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.ok(url.pathname.endsWith('/messages/message%2Fid/attachments/part%2Fid'));
+    assert.equal(options.headers.Authorization, 'Bearer fake-token');
+    assert.equal(options.signal, signal);
+    return Response.json({ data: encoded('%PDF-1.4') });
+  });
+  const pdf = await fetchAttachment('message/id', 'part/id', signal);
+  assert.ok(pdf instanceof Blob);
+  assert.equal(pdf.type, 'application/pdf');
+  assert.equal(await pdf.text(), '%PDF-1.4');
+});
+
+test('fetchAttachment distinguishes invalid data from Gmail request errors', async context => {
+  await connectFixture();
+  const responses = [
+    Response.json({}),
+    Response.json({ data: '***' }),
+    new Response(null, { status: 403 }),
+    new Response(null, { status: 401 })
+  ];
+  context.mock.method(globalThis, 'fetch', async () => responses.shift());
+  const download = () => fetchAttachment('message', 'attachment');
+  await assert.rejects(download, { message: 'gmailAttachmentFailed' });
+  await assert.rejects(download, { message: 'gmailAttachmentFailed' });
+  await assert.rejects(download, { message: 'gmailAccessFailed' });
+  await assert.rejects(download, { message: 'gmailReconnect' });
 });
