@@ -7,7 +7,7 @@ import { signIn } from './auth.js';
 import { account, startAccount, setActiveTrip } from './sync.js';
 import { readiness } from './files.js';
 import { can, canEditContent, readInviteToken } from './sharing.js';
-import { joinView, keepInviteToken } from './screens/join.js';
+import { joinView, keepInviteToken, pendingInvite } from './screens/join.js';
 import * as tripsScreen from './screens/trips.js';
 import * as itineraryScreen from './screens/itinerary.js';
 import * as bookingsScreen from './screens/bookings.js';
@@ -249,7 +249,10 @@ const legacy = legacyHashTarget(location.hash);
 // An invite token travels in the fragment. Keep it for this tab only and take it out of the address bar (§6.2).
 const inviteToken = location.pathname === '/join' ? readInviteToken(location.hash) : null;
 if (inviteToken) keepInviteToken(inviteToken);
-history.replaceState({ depth: 0 }, '', legacy ?? location.pathname + location.search);
+// Sign-in from My trips or Account returns to `/`. A page load there with an unused invite in this tab resumes
+// the join, so the invitation isn't lost behind an empty trip list. Only on load: "Go to trips" from /join stays put.
+const resumeJoin = !inviteToken && !legacy && location.pathname === '/' && pendingInvite();
+history.replaceState({ depth: 0 }, '', legacy ?? (resumeJoin ? '/join' + location.search : location.pathname + location.search));
 try { state.local = await loadTrips(); } catch { state.loadFailed = true; }
 mergeTrips();
 render();

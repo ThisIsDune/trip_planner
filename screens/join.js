@@ -14,6 +14,7 @@ export function keepInviteToken(token) {
   try { sessionStorage.setItem(INVITE_KEY, token); } catch {}
 }
 const storedToken = () => { try { return sessionStorage.getItem(INVITE_KEY); } catch { return null; } };
+export const pendingInvite = () => Boolean(storedToken());
 const clearToken = () => { try { sessionStorage.removeItem(INVITE_KEY); } catch {} };
 
 const home = () => `<a class="pill lime" href="/">${t('goToTrips')}</a>`;
