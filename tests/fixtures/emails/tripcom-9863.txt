@@ -1,0 +1,32 @@
+From: Trip.com <confirmation@trip.com>
+Subject: Your flight booking is confirmed
+Airline Booking Reference
+4E32UJ
+PIN
+0000
+Flight Info
+Sep 22, 2023
+18:30
+Toronto Pearson International Airport
+Air Canada
+AC793
+5
+hr
+25
+mins
+20:55
+Los Angeles International Airport
+Transfer:
+3 hr 55 mins
+00:50
+Los Angeles International Airport
+EVA Air
+BR015
+13
+hr
+55
+mins
+05:45
+Sep 24, 2023
+Taiwan Taoyuan International Airport
+Baggage Allowance

@@ -130,7 +130,7 @@ export function bookingRow(item) {
   const party = Number(item.partySize);
   const kind = item.kind || null;
   const placeText = value => (kind === 'flight' ? text(value, 80).toUpperCase() : text(value, 80));
-  const number = kind === 'flight' || kind === 'train' ? text(item.number, 40).replace(/\s+/g, ' ').toUpperCase() : text(item.number, 40);
+  const number = kind === 'flight' || kind === 'train' || kind === 'bus' ? text(item.number, 40).replace(/\s+/g, ' ').toUpperCase() : text(item.number, 40);
   return {
     title: text(item.title, 120), category: item.category, status: item.status === 'booked' ? 'booked' : 'todo',
     stop_id: item.stopId || null, itinerary_date: item.stopId ? null : item.date || null,

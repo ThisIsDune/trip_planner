@@ -2,8 +2,8 @@
 import { id, minorUnits, DEFAULT_CURRENCY } from './model.js';
 import { deleteTrip } from './storage.js';
 import { labels } from './strings.js';
-import { readConfirmation } from './import-booking.js';
-import { connectGmail, deploymentClientId, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
+import { readEmail } from './email-import.js';
+import { connectGmail, deploymentClientId, fetchAttachment, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
 import { validCoordinates } from './trip-draft.js';
 import { BOOKING_KINDS, ONE_DAY_KINDS, bookingIcon, columnsFor, kindOf, placeOn, placeText, toneOf, townOf } from './booking-kinds.js';
 import { completeTask, matchingTasks } from './matching.js';
@@ -17,6 +17,13 @@ import { stopsOutside, tripDays } from './itinerary.js';
 import { bandStart, codeFor, duplicateImport, isJourney, journeyCodes, journeyTitle, myMemberId, normalizeJourney, travelersOf } from './travelers.js';
 import { deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
 import { prepareFile, removeTripFiles } from './files.js';
+
+// The words each Train/ferry/bus option puts on the form's labels.
+const RAIL_WORDS = {
+  train: { number: 'trainNumber', from: 'fromStation', to: 'toStation', who: 'who_train' },
+  ferry: { number: 'ferryNumber', from: 'fromPort', to: 'toPort', who: 'who_ferry' },
+  bus: { number: 'busNumber', from: 'fromStop', to: 'toStop', who: 'who_bus' }
+};
 
 const editor = document.querySelector('#editor');
 const importer = document.querySelector('#booking-import');
@@ -279,7 +286,8 @@ export function importBooking(trip, onImport) {
   };
   form.addEventListener('submit', event => {
     event.preventDefault();
-    apply(readConfirmation(new FormData(form).get('confirmation'), trip.currency, trip), form.querySelector('.error'));
+    const text = new FormData(form).get('confirmation');
+    apply(readEmail({ text }, trip.currency, trip) ?? {}, form.querySelector('.error'));
   });
   importer.querySelector('[data-action="close-import"]').addEventListener('click', () => importer.close());
   setupGmailPicker(trip, apply);
@@ -487,18 +495,19 @@ function whoField(trip, kind, initial, myId, label) {
 
 // One form per kind (design/bookings-tab.html, "One form per kind"). booking: the booking being edited; draft: an
 // imported confirmation; forTask: the to-do whose Import started this, preselected in the match review.
-function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } = {}) {
+function bookingForm(trip, kind, { booking = null, draft = null, forTask = '', importedBookingIds = [] } = {}) {
   const shared = Boolean(trip.shared);
   const myId = myMemberId(trip, account.user?.id);
   // Made once per form, so a retry after a failed save finds the row the first try inserted instead of adding another.
   const newId = booking?.id ?? id();
   const initial = booking ?? (draft ? fromDraft(draft) : { ...columnsFor(kind), status: 'booked', files: [] });
   const journey = kind === 'flight' || kind === 'rail';
-  const rail = kind === 'rail' ? (initial.kind === 'ferry' ? 'ferry' : 'train') : '';
+  const rail = kind === 'rail' ? (['ferry', 'bus'].includes(initial.kind) ? initial.kind : 'train') : '';
   const oneDay = ONE_DAY_KINDS.includes(kind);
   const start = initial.bookingStart || (oneDay ? initial.date || trip.stops.find(stop => stop.id === initial.stopId)?.date || '' : bandStart(initial));
-  const code = shared && journey ? codeFor(trip, initial, myId) : initial.reference ?? '';
+  const code = shared && journey && booking ? codeFor(trip, booking, myId) : initial.reference ?? '';
   const files = booking?.files ?? [];
+  const emailAttachments = draft?.attachments ?? [];
   const status = initial.status === 'todo' ? 'todo' : 'booked';
   let imported = Boolean(draft);
   let pickedCity = '';
@@ -506,8 +515,8 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
 
   const statusField = `<fieldset class="segmented"><legend class="sr">${t('status')}</legend>${['todo', 'booked'].map(value =>
     `<label><input type="radio" name="status" value="${value}" ${status === value ? 'checked' : ''}><span>${t(value)}</span></label>`).join('')}</fieldset>`;
-  const railSwitch = kind === 'rail' ? `<fieldset class="segmented"><legend class="sr">${t('bookingKind')}</legend>${['train', 'ferry'].map(value =>
-    `<label><input type="radio" name="kind" value="${value}" ${rail === value ? 'checked' : ''}><span>${t(value === 'train' ? 'kindTrain' : 'kindFerry')}</span></label>`).join('')}</fieldset>` : '';
+  const railSwitch = kind === 'rail' ? `<fieldset class="segmented"><legend class="sr">${t('bookingKind')}</legend>${['train', 'ferry', 'bus'].map(value =>
+    `<label><input type="radio" name="kind" value="${value}" ${rail === value ? 'checked' : ''}><span>${t({ train: 'kindTrain', ferry: 'kindFerry', bus: 'kindBus' }[value])}</span></label>`).join('')}</fieldset>` : '';
   const times = (dateLabel, timeLabel, dateName, timeName, dateValue, timeValue, required = '') =>
     pair(field(dateLabel, dateName, dateValue, 'date', required), field(timeLabel, timeName, timeValue, 'time'));
   const placeList = id => `<datalist id="${id}"></datalist>`;
@@ -519,9 +528,9 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
       + times('departureDate', 'departureTime', 'bookingStart', 'bookingStartTime', start, initial.bookingStartTime)
       + times('landingDate', 'landingTime', 'bookingEnd', 'bookingEndTime', initial.bookingEnd, initial.bookingEndTime)
       + `<p class="muted shows-as" data-shows-as></p>`,
-    rail: () => railSwitch + field(rail === 'ferry' ? 'ferryNumber' : 'trainNumber', 'number', initial.number, 'text', 'required maxlength="40"')
-      + pair(field(rail === 'ferry' ? 'fromPort' : 'fromStation', 'from', initial.from, 'text', 'maxlength="80"'),
-        field(rail === 'ferry' ? 'toPort' : 'toStation', 'to', initial.to, 'text', 'maxlength="80"'))
+    rail: () => railSwitch + field(RAIL_WORDS[rail].number, 'number', initial.number, 'text', 'required maxlength="40"')
+      + pair(field(RAIL_WORDS[rail].from, 'from', initial.from, 'text', 'maxlength="80"'),
+        field(RAIL_WORDS[rail].to, 'to', initial.to, 'text', 'maxlength="80"'))
       + times('departureDate', 'departureTime', 'bookingStart', 'bookingStartTime', start, initial.bookingStartTime)
       + times('arrivalDate', 'arrivalTime', 'bookingEnd', 'bookingEndTime', initial.bookingEnd, initial.bookingEndTime),
     car: () => field('rentalCompany', 'provider', initial.provider, 'text', 'maxlength="120" placeholder="Budget"')
@@ -549,7 +558,9 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
     + field(referenceLabel, 'reference', code, 'text', `maxlength="120" placeholder="${e(t('optional'))}"`)
     + `<label>${t('file_' + fileKind)}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple>
       <small class="muted">${t(shared ? (journey ? 'fileLimitsPersonal' : 'fileLimitsShared') : 'fileLimits')}</small></label>`
-    + files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join('');
+    + files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join('')
+    + (emailAttachments.length ? `<fieldset><legend>${t('emailFiles')}</legend>${emailAttachments.map(({ name, offer }, index) =>
+      `<label class="check"><input type="checkbox" name="email-file" value="${index}" ${offer ? 'checked' : ''}> ${e(name)}</label>`).join('')}</fieldset>` : '');
 
   const fields = (booking ? '' : '<p class="muted" data-import-summary role="status" hidden></p><div data-task-match hidden></div>')
     + statusField + (oneDay ? parts.oneDay() : parts[kind]())
@@ -563,6 +574,7 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
     const added = [];
     for (const file of attachments) added.push(await prepareFile(file));
     const { taskId, traveler, place, ...data } = values;
+    delete data['email-file'];
     Object.assign(data, columnsFor(kind, values.kind));
     // Fields this kind's form doesn't ask for keep what the booking or the confirmation had.
     if (!('provider' in values)) data.provider = initial.provider ?? '';
@@ -584,11 +596,27 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
     if (kind === 'restaurant') data.bookingEnd = '';
     const task = imported ? trip.bookings.find(item => item.id === taskId && item.status === 'todo') : null;
     if (task && task.category !== data.category) throw new Error('taskCategoryMismatch');
-    if (imported && duplicateImport(trip.bookings, data, task?.id)) throw new Error('importDuplicate');
+    if (imported) {
+      // Legs from the same email can share a reference like "AB1234".
+      const otherBookings = trip.bookings.filter(item => !importedBookingIds.includes(item.id));
+      if (duplicateImport(otherBookings, data, task?.id)) throw new Error('importDuplicate');
+    }
     const existing = task ?? booking;
     const fields = { ...data, title: validateName(data.title) };
     // A confirmed match completes the to-do in place: same booking ID, stop link and files (§6.4).
     const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: newId, files: booking?.files ?? [] };
+    if (values.status === 'booked') {
+      for (const control of editor.querySelectorAll('[name="email-file"]:checked')) {
+        const { messageId, attachmentId, name } = emailAttachments[control.value];
+        try {
+          const blob = await fetchAttachment(messageId, attachmentId);
+          const file = new File([blob], name, { type: 'application/pdf' });
+          added.push(await prepareFile(file));
+        } catch {
+          throw new Error('gmailAttachmentFailed');
+        }
+      }
+    }
     const saveOptions = { added, removed };
     if (shared) {
       saveOptions.travelers = travelers;
@@ -599,10 +627,12 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
         saveOptions.fileMember = myId;
       }
     }
-    await saveBooking(trip, existing, item, saveOptions);
+    const saved = await saveBooking(trip, existing, item, saveOptions);
     // An email with several flights: once this one is saved and the form has closed, the next opens pre-filled.
     const [next, ...rest] = draft?.legs ?? [];
-    if (next) setTimeout(() => bookingForm(findTrip(trip.id) ?? trip, kindOf(next), { draft: { ...next, legs: rest } }));
+    if (next) setTimeout(() => bookingForm(findTrip(trip.id) ?? trip, kindOf(next), {
+      draft: { ...next, legs: rest }, importedBookingIds: [...importedBookingIds, saved.id]
+    }));
   }, null, 'remove', {}, { closeButton: false });
 
   const form = editor.querySelector('form');
@@ -643,12 +673,12 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
   if (kind === 'rail') {
     // The switch changes the words and the who label; the fields stay.
     const relabel = () => {
-      const ferry = control('kind').value === 'ferry';
+      const words = RAIL_WORDS[control('kind').value];
       const set = (name, key) => { control(name).parentElement.firstChild.textContent = t(key); };
-      set('number', ferry ? 'ferryNumber' : 'trainNumber');
-      set('from', ferry ? 'fromPort' : 'fromStation');
-      set('to', ferry ? 'toPort' : 'toStation');
-      form.querySelector('[data-who-label]').textContent = t(ferry ? 'who_ferry' : 'who_train');
+      set('number', words.number);
+      set('from', words.from);
+      set('to', words.to);
+      form.querySelector('[data-who-label]').textContent = t(words.who);
     };
     form.querySelectorAll('[name=kind]').forEach(radio => radio.addEventListener('change', relabel));
   }

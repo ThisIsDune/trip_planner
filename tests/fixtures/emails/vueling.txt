@@ -1,0 +1,12 @@
+From: Vueling Airlines <confirmation@vueling.com>
+Subject: Your booking confirmation
+Booking code
+SEZ1SC
+Outbound
+11 October 2022
+BCN
+GRX
+20:35h
+22:10h
+VY2016
+TEST TRAVELER

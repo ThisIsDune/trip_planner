@@ -111,3 +111,10 @@ test('filterBookings: all, to book, booked', () => {
   assert.deepEqual(filterBookings(list, 'todo').map(item => item.id), [1]);
   assert.deepEqual(filterBookings(list, 'booked').map(item => item.id), [2, 3]);
 });
+
+test('a bus is a rail-kind journey with its own icon', () => {
+  assert.deepEqual(columnsFor('rail', 'bus'), { category: 'transport', kind: 'bus' });
+  assert.equal(kindOf({ kind: 'bus' }), 'rail');
+  assert.deepEqual(tileOf({ kind: 'bus', category: 'transport' }), { icon: 'bus', tone: 'transport' });
+  assert.notEqual(bookingIcon('bus'), bookingIcon('train'));
+});

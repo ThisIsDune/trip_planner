@@ -1,0 +1,13 @@
+From: Booking.com <confirmation@booking.com>
+Subject: Thanks! Your booking is confirmed at Radisson Example Hotel
+Confirmation number
+1111111111
+Reservation details
+Check-in: Friday, December 4, 2026
+Check-out: Sunday, December 6, 2026
+Your reservation: 2 nights, Double Room
+Price details
+Total Price:
+&#x9;
+&#x20;
+DKK 3,263.49

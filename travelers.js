@@ -2,7 +2,7 @@
 // No browser APIs, so everything here runs in Node tests.
 import { canEditContent } from './sharing.js';
 
-export const JOURNEYS = ['flight', 'train', 'ferry'];
+export const JOURNEYS = ['flight', 'train', 'ferry', 'bus'];
 
 export const isJourney = booking => JOURNEYS.includes(booking?.kind);
 export const isBandBooking = booking => isJourney(booking) || booking?.kind === 'car_rental' || booking?.category === 'stay';
@@ -83,8 +83,8 @@ export function journeyCodes(values, travelers, myId, addedFiles = 0) {
   return on ? { [myId]: reference } : {};
 }
 
-// A journey's form values made consistent: flight and train numbers upper-cased with single spaces (ferry names stay
-// as typed), flight places as IATA codes, and a blank end date read as the start date when there is an end time.
+// A journey's form values made consistent: flight, train and bus numbers upper-cased with single spaces (ferry names
+// stay as typed), flight places as IATA codes, and a blank end date read as the start date when there is an end time.
 // A car rental keeps its pick-up and return places in from and to (bookings tab, decision 8).
 export function normalizeJourney(values) {
   if (values?.kind === 'car_rental') return { ...values, number: '', from: (values.from ?? '').trim(), to: (values.to ?? '').trim() };

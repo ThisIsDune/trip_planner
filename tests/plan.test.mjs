@@ -79,3 +79,8 @@ test('day plan: untimed bookings first, timed bookings at their time among the s
   assert.deepEqual(dayRows(stops, bookings).map(row => row.stop?.id ?? row.booking.id), ['pass', 'early', 'a', 'b', 'lunch', 'c', 'dinner']);
   assert.deepEqual(dayRows([], []), []);
 });
+
+test('bookingRow upper-cases a bus number', async () => {
+  const { bookingRow } = await import('../plan.js');
+  assert.equal(bookingRow({ kind: 'bus', number: 'uk 066', category: 'transport', title: 'x' }).service_number, 'UK 066');
+});

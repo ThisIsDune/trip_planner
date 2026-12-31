@@ -1,0 +1,18 @@
+From: Air Canada <confirmation@aircanada.ca>
+Subject: Your Air Canada itinerary
+Booking reference
+C3RTDX
+Depart
+Mon 16 Mar, 2026
+London
+LHR
+11:10
+Toronto
+YYZ
+15:20
+AC 855
+TEST TRAVELER
+000-0000000000
+GRAND TOTAL
+35,000 points
+CA $260.50

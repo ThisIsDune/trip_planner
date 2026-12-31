@@ -99,7 +99,7 @@ function bandTitle(trip, item, myId) {
   const { booking, moment } = item;
   if (!isJourney(booking)) return `${booking.kind === 'car_rental' ? '🚗' : '🛏'} ${e(booking.title)}`;
   const label = moment === 'depart' ? `🛫 ${t('bandDeparts')}`
-    : booking.kind === 'flight' ? `🛬 ${t('bandLands')}` : `${booking.kind === 'ferry' ? '⛴' : '🚆'} ${t('bandArrives')}`;
+    : booking.kind === 'flight' ? `🛬 ${t('bandLands')}` : `${{ ferry: '⛴', bus: '🚌' }[booking.kind] ?? '🚆'} ${t('bandArrives')}`;
   return `${label}${bandFaces(trip, item.who, myId)}`;
 }
 
