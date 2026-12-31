@@ -601,6 +601,21 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
   form.querySelectorAll('[name=status]').forEach(radio => radio.addEventListener('change', showBooked));
   showBooked();
 
+  if (journey) {
+    // The landing or arrival date starts as the departure date and follows it until it's set to another day, so its
+    // picker opens on the right month and a same-day journey needs no second pick.
+    const depart = control('bookingStart');
+    const land = control('bookingEnd');
+    let following = !land.value || land.value === depart.value;
+    const follow = () => {
+      if (following || (land.value && land.value < depart.value)) land.value = depart.value;
+      land.min = depart.value;
+    };
+    depart.addEventListener('change', follow);
+    land.addEventListener('change', () => { following = !land.value || land.value === depart.value; });
+    follow();
+  }
+
   if (kind === 'flight') {
     const preview = form.querySelector('[data-shows-as]');
     const update = () => {
