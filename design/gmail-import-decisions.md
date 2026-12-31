@@ -29,6 +29,8 @@ Run through `readConfirmation` with the same HTML-to-text step as gmail-import.j
 3. **PDF attachments are offered, ticked (user, 2026-12-31).** The import review lists the email's PDFs, ticked by default, and saves them as the booking's file. Receipts and invoices start unticked.
 4. **Notices that aren't confirmations are skipped (user, 2026-12-31).** The Wizz "Check-in contact" email makes no draft, and the Gmail search stays as it is.
 
+5. **Google Calendar import comes next, as its own spec and plan (user, 2026-12-31).** It imports events the person typed in themselves (dinner, tickets) as Restaurant, Ticket or Other bookings, and events Gmail added from confirmations (flights, hotels), skipping ones already imported from email. Only the primary calendar for now, not shared or subscribed ones. It needs the read-only Calendar permission (`calendar.events.readonly`) next to today's `calendar.events.owned`, and reuses this import's readers on the event's title, time, location and description.
+
 ## Open
 
 - Nothing.
