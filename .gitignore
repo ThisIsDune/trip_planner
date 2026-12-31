@@ -2,3 +2,5 @@
 dist/
 supabase/.temp/
 supabase/.branches/
+# Real booking emails (personal data): local only
+design/sample_booking_emails/
