@@ -69,3 +69,6 @@ export function bookingCodes(values, travelers, existingCodes = {}) {
   if (!isJourney(values) || !reference) return {};
   return Object.fromEntries(travelers.filter(memberId => !existingCodes?.[memberId]).map(memberId => [memberId, reference]));
 }
+
+// Band bookings sit on their own dates, so a booking pinned to a specific day keeps that day as its start date.
+export const bandStart = (values, band = isBandBooking(values)) => values.bookingStart || (band && values.date) || '';

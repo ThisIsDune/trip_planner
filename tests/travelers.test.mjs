@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canWritePersonal, codeFor, sheetButtons, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, writableCodes, bookingCodes, personalFile, travelersOf } from '../travelers.js';
+import { canWritePersonal, codeFor, sheetButtons, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, writableCodes, bookingCodes, bandStart, personalFile, travelersOf } from '../travelers.js';
 
 const members = [
   { id: 'a', userId: 'ua', state: 'active', role: 'organizer' },
@@ -111,4 +111,11 @@ test('reference fills missing traveler codes only', () => {
   assert.deepEqual(bookingCodes({ kind: 'flight', reference: 'NEW' }, ['a', 'b'], { a: 'OLD' }), { b: 'NEW' });
   assert.deepEqual(bookingCodes({ kind: 'flight', reference: ' ' }, ['a', 'b'], {}), {});
   assert.deepEqual(bookingCodes({ kind: 'stay', reference: 'X' }, ['a'], {}), {});
+});
+
+test('band bookings pinned to a day keep it as their start date', () => {
+  assert.equal(bandStart({ category: 'stay', date: '2027-05-24' }), '2027-05-24');
+  assert.equal(bandStart({ kind: 'flight', bookingStart: '2027-05-23', date: '2027-05-24' }), '2027-05-23');
+  assert.equal(bandStart({ category: 'attraction', date: '2027-05-24' }), '');
+  assert.equal(bandStart({ category: 'attraction', date: '2027-05-24' }, true), '2027-05-24');
 });

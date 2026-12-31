@@ -13,7 +13,7 @@ import { deleteSharedTrip, updateVersioned } from './api.js';
 import { account, refreshTrip, refreshList } from './sync.js';
 import { can, tripPatch, tripValues } from './sharing.js';
 import { stopsOutside, tripDays } from './itinerary.js';
-import { bookingCodes, codeFor, isBandBooking, isJourney, journeyTitle, myMemberId, travelersOf } from './travelers.js';
+import { bandStart, bookingCodes, codeFor, isBandBooking, isJourney, journeyTitle, myMemberId, travelersOf } from './travelers.js';
 import { deleteBooking, deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
 import { prepareFile, removeTripFiles } from './files.js';
 
@@ -454,7 +454,7 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
     <div data-kind-field hidden>${select('bookingKind', 'kind', kinds, initial?.kind ?? '')}</div>
     <div data-journey-fields hidden>${input('serviceNumber', 'number', initial?.number, 'text', 'maxlength="40"')}
     <div class="field-row">${input('departFrom', 'from', initial?.from, 'text', 'maxlength="80" autocapitalize="characters"')}${input('arriveAt', 'to', initial?.to, 'text', 'maxlength="80" autocapitalize="characters"')}</div></div>
-    <div class="field-row">${input('bookingDate', 'bookingStart', initial?.bookingStart, 'date')}${input('bookingTime', 'bookingStartTime', initial?.bookingStartTime, 'time')}</div>
+    <div class="field-row">${input('bookingDate', 'bookingStart', initial ? bandStart(initial) : '', 'date')}${input('bookingTime', 'bookingStartTime', initial?.bookingStartTime, 'time')}</div>
     <div class="field-row">${input('bookingEndDate', 'bookingEnd', initial?.bookingEnd, 'date')}${input('bookingTime', 'bookingEndTime', initial?.bookingEndTime, 'time')}</div>
     ${select('showInItinerary', 'link', placements(isBandBooking(initial)), linked, 'itinerary-placement-help')}
     <p class="muted" id="itinerary-placement-help">${t('itineraryPlacementHelp')}</p>
@@ -533,8 +533,11 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
       place.maxLength = now.kind === 'flight' ? 3 : 80;
       place.style.textTransform = now.kind === 'flight' ? 'uppercase' : '';
     }
+    const band = isBandBooking(now);
+    // A booking pinned to a day keeps that day as its start when it becomes a band booking.
+    if (band && link.value === 'date' && !bookingStart.value) bookingStart.value = bandStart({ bookingStart: '', date: date.value }, true);
     const kept = link.value;
-    const entries = placements(isBandBooking(now));
+    const entries = placements(band);
     link.innerHTML = optionList(entries, entries.some(([key]) => key === kept) ? kept : '');
     update();
     updateDateLabels();
