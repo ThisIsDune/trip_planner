@@ -60,18 +60,16 @@ export const writableCodes = (codes, travelers, myId) =>
 // My own ticket file: the one tagged with my member id on a shared trip, the booking's own file on a device trip.
 export const myFile = (trip, booking, myId) => trip.shared ? personalFile(booking, myId) : (booking.files ?? [])[0] ?? null;
 
-// Which buttons the booking sheet shows to this member (itinerary band design, "Details"). The sheet opens a saved
-// file but never attaches one; files are added in Edit (bookings tab, decision 2).
+// Which buttons the booking sheet shows to this member (itinerary band design, "Details"). Files open from their own
+// rows on the sheet and are added in Edit (bookings tab, decision 2), so the sheet ends with Edit and Delete only.
 export function sheetButtons(trip, booking, myId) {
   const edit = canEditContent(trip, 'bookings');
   const on = isOnBooking(trip, booking, myId);
   if (!isJourney(booking)) {
-    const shared = (booking.files ?? [])[0];
-    return { primary: shared ? 'openFile' : null, secondary: edit ? 'delete' : null, edit };
+    return { secondary: edit ? 'delete' : null, edit };
   }
-  const primary = on && myFile(trip, booking, myId) ? 'openPass' : null;
   const secondary = !edit || !on ? null : trip.shared && travelersOf(trip, booking).length > 1 ? 'removeMe' : 'delete';
-  return { primary, secondary, edit };
+  return { secondary, edit };
 }
 
 // A shared journey's reference field is the saver's own code. Returns the codes to write, or throws a strings.js key

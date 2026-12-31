@@ -429,6 +429,17 @@ dialog.confirm .stack { display: grid; gap: 8px; margin-top: 16px; }
 .kind-picker .form-actions button { width: 100%; }
 .kind-picker .form-actions > div { width: 100%; margin: 0; }
 
+.file-cards { display: grid; gap: 8px; margin-top: 4px; }
+.file-card { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 12px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--divider); color: inherit; text-decoration: none; }
+.file-card:hover, .file-card:focus-visible { box-shadow: inset 0 0 0 1.5px var(--evergreen); }
+.file-card:active { transform: scale(.99); }
+.file-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #f6e3dc; color: #a2432a; }
+.file-icon.qr { background: #e1ece5; color: var(--evergreen); }
+.file-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.file-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.file-text b { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-text .muted { font-size: 12.5px; font-weight: 400; }
+.file-open { flex: none; color: var(--evergreen); font-weight: 650; font-size: 14px; white-space: nowrap; }
 .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin: 0; padding: 3px; border: 0; border-radius: 12px; background: var(--mist); }
 .form-fields .segmented label { position: relative; display: block; font-weight: 650; font-size: 14px; }
 .segmented input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }

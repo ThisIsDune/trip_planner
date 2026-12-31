@@ -194,7 +194,7 @@ export const labels = {
   anyTime: ['Any time','任意时间'], ticket: ['Ticket','票券'], editOrder: ['Edit order','调整顺序'], doneOrder: ['Done','完成'],
   mapUnavailable: ['Map unavailable offline','离线时无法显示地图'], mapUnavailableHelp: ['Stop order and tickets are saved.','停留点顺序和票券已保存。'], retryMap: ['Retry map','重新加载地图'],
   bookingSingular: ['Booking','预订'], bookedSummary: ['{booked} of {total} booked','已预订 {booked}/{total}'], filesSummary: ['{n} files saved offline','{n} 个文件已离线保存'],
-  savedFiles: ['Saved files','已保存文件'], openPdf: ['Open PDF','打开 PDF'], openQr: ['Open QR','打开二维码'], attachAction: ['Attach','添加文件'],
+  savedFiles: ['Saved files','已保存文件'], openPdf: ['Open PDF','打开 PDF'], openQr: ['Open QR','打开二维码'], openFileShort: ['Open','打开'], attachAction: ['Attach','添加文件'],
   savedOffline: ['Saved offline','已离线保存'], noFileYet: ['No file yet','尚无文件'], noFiles: ['No saved files yet.','还没有保存的文件。'],
   noTicket: ['No ticket saved','未保存票券'], noTicketHelp: ['This file is missing on this device. Add it again from the booking.','此设备上缺少该文件，请在预订中重新添加。'], viewBooking: ['View booking','查看预订'],
   ideaSubtitle: ['Save ideas before adding them to a day.','先保存想法，再把它们加入某一天。'], allCities: ['All cities','所有城市'], any: ['Any','任意'], anyDay: ['Any day','任意一天'],

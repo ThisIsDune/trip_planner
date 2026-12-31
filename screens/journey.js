@@ -12,11 +12,10 @@ import { bandItems, endOf } from '../band.js';
 import { durationText, flightMinutes } from '../times.js';
 import { codeFor, isJourney, journeyTitle, myFile, myMemberId, sharedFiles, sheetButtons, travelersOf } from '../travelers.js';
 import { saving } from './stop.js';
-import { fileState, loadPinned, openFileLink } from './bookings.js';
+import { fileCard, loadPinned } from './bookings.js';
 
 const withoutColon = text => text.replace(/[:：]\s*$/, '');
 const fieldRow = (label, value, aside = '') => `<li><div><b>${label}</b>${value ? `<span class="v">${value}</span>` : ''}</div>${aside}</li>`;
-const ticketHref = (trip, file) => href('ticket', { tripId: trip.id, fileId: file.id });
 
 const kindWord = booking => t(booking.kind + 'Word');
 const dayCount = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
@@ -110,23 +109,20 @@ export function journeySheet(trip, booking) {
     const value = [code, booking.provider].filter(Boolean).join('  /  ');
     if (value) rows.push(fieldRow(t(journey ? 'yourConfirmation' : 'confirmation'), e(value),
       code ? `<button type="button" class="quiet" data-copy="${e(code)}">${t('copyCode')}</button>` : ''));
-    if (journey) rows.push(fieldRow(t(passLabel), e(mine ? fileState(trip, mine) : t('notAddedYet'))));
+    if (journey && !mine) rows.push(fieldRow(t(passLabel), e(t('notAddedYet'))));
   }
   // Others on the journey are names only: each traveler sees just their own code and ticket.
   if (journey && trip.shared && on) {
     const others = who.filter(id => id !== myId);
     if (others.length) rows.push(fieldRow(e(t('othersOnThis').replace('{kind}', kind)), e(others.map(nameOf).join(state.locale === 'en' ? ', ' : '、')), faces(trip, others, myId)));
   }
-  sharedFiles(trip, booking).forEach(file => rows.push(fieldRow(e(file.name), e(fileState(trip, file)), openFileLink(trip, file))));
   if (booking.notes) rows.push(fieldRow(t('notes'), e(booking.notes)));
 
-  const shared = booking.files[0];
-  const primary = buttons.primary === 'openPass' ? `<a class="pill primary wide" href="${ticketHref(trip, mine)}">${t(booking.kind === 'flight' ? 'openBoardingPass' : 'openTicket')}</a>`
-    : buttons.primary === 'openFile' ? `<a class="pill primary wide" href="${ticketHref(trip, shared)}">${e(tf('openNamed', { name: shared.name }))}</a>`
-    : '';
+  // Files sit under the details as cards you tap to open; my own pass comes first.
+  const files = [...(on && journey && mine ? [fileCard(trip, mine, t(passLabel))] : []), ...sharedFiles(trip, booking).map(file => fileCard(trip, file))];
   const second = buttons.secondary === 'removeMe' ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-leave>${t('removeMe')}</button>`
     : buttons.secondary === 'delete' ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-delete>${t('remove')}</button>` : '';
-  const edit = buttons.edit ? `<button type="button" class="pill ${primary ? 'mist' : 'primary'} wide content-edit" data-booking-edit>${t('edit')}</button>` : '';
+  const edit = buttons.edit ? `<button type="button" class="pill primary wide content-edit" data-booking-edit>${t('edit')}</button>` : '';
   // A to-do can still be completed from its confirmation email (§6.4).
   const importButton = booking.status !== 'booked' && buttons.edit ? `<button type="button" class="pill mist wide content-edit" data-booking-import>${t('importConfirmation')}</button>` : '';
   const { icon, tone } = tileOf(booking);
@@ -137,8 +133,8 @@ export function journeySheet(trip, booking) {
     html: sheetHead(`<span class="category-tile ${tone}" aria-hidden="true">${bookingIcon(icon)}</span>${e(journeyTitle(booking) || booking.title)}`,
         e([booking.provider, t('kindTile_' + kindOf(booking)), booking.status !== 'booked' ? t('todo') : ''].filter(Boolean).join(' · ')))
       + journeyBlock(trip, booking)
-      + `<ul class="field-rows">${rows.join('')}</ul>${note}<p class="error" role="alert"></p>
-      <div class="stack">${primary}${importButton}<div class="duo">${edit}${second}</div></div>`,
+      + `<ul class="field-rows">${rows.join('')}</ul>${files.length ? `<div class="file-cards">${files.join('')}</div>` : ''}${note}<p class="error" role="alert"></p>
+      <div class="stack">${importButton}<div class="duo">${edit}${second}</div></div>`,
     mount(sheet) {
       loadPinned(trip);
       const editable = () => canEditContent(trip, 'bookings');

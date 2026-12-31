@@ -33,7 +33,19 @@ export function loadPinned(trip) {
 }
 export const fileState = (trip, file) => t(savedHere(trip, file) ? 'savedOffline' : 'notSavedOffline');
 
-export const openFileLink = (trip, file) => `<a class="quiet-link" href="${href('ticket', { tripId: trip.id, fileId: file.id })}">${t(fileKind(file) === 'qr' ? 'openQr' : 'openPdf')}</a>`;
+const fileIcons = {
+  pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  qr: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>'
+};
+// A saved file on the booking sheet: the whole card opens it, so it reads as a file, not as a line of details.
+export function fileCard(trip, file, label = '') {
+  const kind = fileKind(file);
+  const meta = [label, fileState(trip, file)].filter(Boolean).join(' · ');
+  return `<a class="file-card" href="${href('ticket', { tripId: trip.id, fileId: file.id })}">
+    <span class="file-icon ${kind}" aria-hidden="true"><svg viewBox="0 0 24 24">${fileIcons[kind]}</svg></span>
+    <span class="file-text"><b>${e(file.name)}</b><span class="muted">${e(meta)}</span></span>
+    <span class="file-open">${t('openFileShort')}<span aria-hidden="true"> ↗</span></span></a>`;
+}
 
 // A row per booking (bookings tab, decision 1): the kind's tile, the name, one detail line, faces and a state badge.
 function bookingRow(trip, booking, myId) {
