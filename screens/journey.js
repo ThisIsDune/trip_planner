@@ -79,7 +79,8 @@ function journeyBlock(trip, booking) {
 export function faces(trip, ids, myId) {
   const faces = ids.map(id => {
     const mine = id === myId;
-    const face = avatar(mine ? account.user?.user_metadata?.full_name || t('you') : trip.members.find(member => member.id === id)?.name);
+    const member = trip.members.find(item => item.id === id);
+    const face = avatar({ ...member, name: mine ? account.user?.user_metadata?.full_name || t('you') : member?.name });
     return mine ? `<span class="face-me">${face}</span>` : face;
   }).join('');
   return `<span class="avatars">${faces}</span>`;
@@ -117,9 +118,9 @@ export function journeySheet(trip, booking) {
     if (others.length) rows.push(fieldRow(e(t('othersOnThis').replace('{kind}', kind)), e(others.map(nameOf).join(state.locale === 'en' ? ', ' : '、')), faces(trip, others, myId)));
   }
   if (booking.notes) rows.push(fieldRow(t('notes'), e(booking.notes)));
-
   // Files sit under the details as cards you tap to open; my own pass comes first.
   const files = [...(on && journey && mine ? [fileCard(trip, mine, t(passLabel))] : []), ...sharedFiles(trip, booking).map(file => fileCard(trip, file))];
+
   const second = buttons.secondary === 'removeMe' ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-leave>${t('removeMe')}</button>`
     : buttons.secondary === 'delete' ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-delete>${t('remove')}</button>` : '';
   const edit = buttons.edit ? `<button type="button" class="pill primary wide content-edit" data-booking-edit>${t('edit')}</button>` : '';

@@ -15,7 +15,8 @@ export const account = {
   user: null,
   trips: [],
   syncedAt: null,
-  listed: false // The first list attempt finished, successfully or not.
+  listed: false, // The first list attempt finished, successfully or not.
+  avatar: undefined // The chosen face key once loaded or picked here (null: none picked); undefined: not known yet.
 };
 
 let store;
@@ -45,6 +46,11 @@ export async function startAccount(onChange) {
   store = accountStore(account.user.id);
   try { account.trips = await store.all(); } catch { account.trips = []; }
   changed();
+  // Until this arrives (or offline), faces use the avatar on the saved members, then the default.
+  const userId = account.user.id;
+  void api.myAvatar(userId).then(key => {
+    if (account.user?.id === userId && account.avatar === undefined) { account.avatar = key; changed(); }
+  }, () => {});
 
   (await authClient()).auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT' && account.user) void wipe(); });
   const refresh = () => { void (activeTrip ? refreshTrip(activeTrip) : refreshList()); };
@@ -116,8 +122,22 @@ async function wipe() {
   clearInterval(timer);
   await store?.close();
   if (user) await dropAccount(user.id);
-  Object.assign(account, { status: 'signedOut', user: null, trips: [], syncedAt: null, listed: false });
+  Object.assign(account, { status: 'signedOut', user: null, trips: [], syncedAt: null, listed: false, avatar: undefined });
   changed();
+}
+
+// Shows the new face at once and saves it; on failure the previous face comes back and the error is rethrown.
+export async function chooseAvatar(key) {
+  if (account.status !== 'signedIn') return;
+  const before = account.avatar;
+  account.avatar = key;
+  changed();
+  try { await api.setAvatar(key); } catch (error) {
+    account.avatar = before;
+    changed();
+    throw error;
+  }
+  void (activeTrip ? refreshTrip(activeTrip, { force: true }) : refreshList());
 }
 
 export async function signOutAccount() {

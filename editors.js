@@ -462,11 +462,11 @@ function whoField(trip, kind, initial, myId, label) {
   const active = trip.shared ? (trip.members ?? []).filter(member => member.state === 'active') : [];
   const chosen = initial?.id ? travelersOf(trip, initial) : active.map(member => member.id);
   const nameOf = member => member.id === myId ? t('you') : member.name || t('traveler');
-  const faceName = member => member.id === myId ? account.user?.user_metadata?.full_name || t('you') : member.name;
+  const face = member => avatar({ ...member, name: member.id === myId ? account.user?.user_metadata?.full_name || t('you') : member.name });
   const toggles = trip.shared
     ? active.map(member => `<label class="face-toggle"><input type="checkbox" name="traveler" value="${e(member.id)}" ${chosen.includes(member.id) ? 'checked' : ''}
-        ${active.length === 1 ? 'disabled' : ''}>${avatar(faceName(member))}<span>${e(nameOf(member))}</span></label>`).join('')
-    : `<span class="face-toggle on">${avatar(account.user?.user_metadata?.full_name || t('you'))}<span>${t('you')}</span></span>`;
+        ${active.length === 1 ? 'disabled' : ''}>${face(member)}<span>${e(nameOf(member))}</span></label>`).join('')
+    : `<span class="face-toggle on">${avatar({ userId: account.user?.id, name: account.user?.user_metadata?.full_name || t('you') })}<span>${t('you')}</span></span>`;
   const alone = !trip.shared || active.length < 2;
   const invite = alone ? `<button type="button" class="face-toggle invite" data-invite><span class="plus" aria-hidden="true">+</span><span>${t('inviteShort')}</span></button>` : '';
   const help = alone ? t('inviteHelpBooking') : isJourney(columnsFor(kind)) ? t('whoHelpJourney') : t('whoToggleHelp');

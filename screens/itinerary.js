@@ -89,7 +89,7 @@ function bandFaces(trip, ids, myId) {
   const faces = ids.map(id => {
     const member = trip.members.find(item => item.id === id);
     const mine = id === myId;
-    const face = avatar(mine ? account.user?.user_metadata?.full_name || t('you') : member?.name);
+    const face = avatar({ ...member, name: mine ? account.user?.user_metadata?.full_name || t('you') : member?.name });
     return mine ? `<span class="face-me">${face}</span>` : face;
   }).join('');
   return ` <span class="avatars">${faces}</span>`;

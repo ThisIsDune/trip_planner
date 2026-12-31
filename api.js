@@ -87,6 +87,14 @@ export async function revokeInvite(inviteId) {
   if (!rows.length) throw new ApiError('forbidden');
 }
 
+// The signed-in person's chosen face, or null when they haven't picked one.
+export async function myAvatar(userId) {
+  const db = await authClient();
+  const rows = await run(db.from('profile').select('avatar').eq('user_id', userId));
+  return rows[0]?.avatar ?? null;
+}
+export const setAvatar = key => rpc('set_avatar', { p_avatar: key });
+
 export const updateMember = (member, values) => updateVersioned('trip_member', member.id, member.version, values, 'id, version, role, state');
 
 // Inserts with a client-assigned ID, so a retry after a lost response finds the first row instead of a duplicate.

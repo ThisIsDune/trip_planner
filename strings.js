@@ -203,6 +203,8 @@ export const labels = {
   addIdea: ['Idea','想法'], saveIdea: ['Save an idea','保存想法'], editIdea: ['Edit idea','编辑想法'],
   expenseSingular: ['Expense','开支'],
   account: ['Account','账户'], signInGoogle: ['Sign in with Google','使用 Google 登录'], signOut: ['Sign out','退出登录'],
+  yourAvatar: ['Your avatar','你的头像'], avatarSaved: ['Avatar saved','头像已保存'],
+  avatarHelp: ['Everyone on your shared trips sees this face. Until you pick one, you get one chosen for you.','共享旅行中的所有人都会看到这个头像。在你选择之前，系统会为你分配一个。'],
   signedInAs: ['Signed in as','当前登录账户'], signedOut: ['You’re not signed in','你尚未登录'],
   authFailed: ['Sign-in failed','登录失败'], authNotConfigured: ['Accounts aren’t set up yet','尚未配置账户'],
   authNotConfiguredHelp: ['Run scripts/phase0-wizard.sh to add the Supabase and Google settings to config.js.','运行 scripts/phase0-wizard.sh，将 Supabase 和 Google 设置写入 config.js。'],

@@ -18,7 +18,7 @@ function memberRow(trip, person, manage) {
           ${['viewer', 'editor'].map(role => `<option value="${role}" ${person.role === role ? 'selected' : ''}>${t(roleLabels[role])}</option>`).join('')}</select>
         <button type="button" class="quiet" data-member-remove="${e(person.id)}" aria-label="${e(tf('removeNamed', { name }))}">${t('removeMember')}</button></span>`
     : `<span class="muted">${t(roleLabels[person.role])}</span>`;
-  return `<li>${avatar(name)}<strong>${e(name)}</strong>${controls}</li>`;
+  return `<li>${avatar({ ...person, name })}<strong>${e(name)}</strong>${controls}</li>`;
 }
 
 function inviteSection(trip) {
