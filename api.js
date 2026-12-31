@@ -119,9 +119,16 @@ export async function deleteRow(table, id) {
   }
 }
 
-// Insert or replace by key columns, for rows with no client ID (personal codes).
-export async function upsertRow(table, values, conflict) {
+// Insert by key columns, or change only `changes` on the row those keys already name (personal codes). Not an
+// upsert: ON CONFLICT DO UPDATE needs update rights on every inserted column, and members may update only the code.
+export async function insertOrUpdate(table, keys, changes) {
   if (offline()) throw new ApiError('offlineSave');
   const db = await authClient();
-  await run(db.from(table).upsert(values, { onConflict: conflict }).select(conflict));
+  const result = await db.from(table).insert({ ...keys, ...changes }).then(value => value, error => ({ error }));
+  if (!result.error) return;
+  if (result.error.code !== '23505') throw new ApiError(offline() ? 'offlineSave' : classify(result.error));
+  let query = db.from(table).update(changes);
+  for (const [column, value] of Object.entries(keys)) query = query.eq(column, value);
+  const rows = await run(query.select(Object.keys(keys).join(',')));
+  if (!rows.length) throw new ApiError('forbidden');
 }

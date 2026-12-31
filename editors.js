@@ -478,6 +478,8 @@ function whoField(trip, kind, initial, myId, label) {
 function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } = {}) {
   const shared = Boolean(trip.shared);
   const myId = myMemberId(trip, account.user?.id);
+  // Made once per form, so a retry after a failed save finds the row the first try inserted instead of adding another.
+  const newId = booking?.id ?? id();
   const initial = booking ?? (draft ? fromDraft(draft) : { ...columnsFor(kind), status: 'booked', files: [] });
   const journey = kind === 'flight' || kind === 'rail';
   const rail = kind === 'rail' ? (initial.kind === 'ferry' ? 'ferry' : 'train') : '';
@@ -574,7 +576,7 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
     const existing = task ?? booking;
     const fields = { ...data, title: validateName(data.title) };
     // A confirmed match completes the to-do in place: same booking ID, stop link and files (§6.4).
-    const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: booking?.id ?? id(), files: booking?.files ?? [] };
+    const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: newId, files: booking?.files ?? [] };
     const saveOptions = { added, removed };
     if (shared) {
       saveOptions.travelers = travelers;
