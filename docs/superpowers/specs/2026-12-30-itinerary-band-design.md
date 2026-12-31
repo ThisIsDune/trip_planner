@@ -24,7 +24,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
 ## Anti-goals
 
 - **No duplicates.** Showing the same flight, check-in or pick-up both in the band and in the day plan.
-- **Privacy.** A traveler seeing another traveler's personal confirmation or boarding pass when they aren't on that flight.
+- **Privacy.** A traveler seeing another traveler's personal confirmation or boarding pass, even on the same flight (revised 2026-12-30: each traveler sees only their own).
 - **Shared flights.** One traveler's Delete wiping a flight others are still on.
 - **Busy middle days.** The band adds no clutter to days without timed bookings: no band at all, and no "Night 3 of 6" lines.
 
@@ -32,7 +32,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
 
 - **Stack.** Vanilla JS modules, Supabase with RLS, and a private `tickets` bucket. Follow the existing patterns in `plan.js`, `sync.js`, `screens/*.js` and the migrations in `supabase/migrations/`. Database changes go in a new additive migration with pgTAP checks under `supabase/tests/database/`, run with `sh scripts/test-db.sh`.
 - **Local trips.** Trips stored only on this device (`!trip.shared`) have a single user. Who's on a booking and personal fields collapse to that user, with no faces and no "Others" row.
-- **Revised spec rule.** This changes a rule in PLAN.md and IMPLEMENTATION.md §3.3: "confirmations and ticket files are visible to all joined travelers". For flights, personal confirmations and passes become visible only to the travelers on that flight. Updating both documents is part of this work (confirmed).
+- **Revised spec rule.** This changes a rule in PLAN.md and IMPLEMENTATION.md §3.3: "confirmations and ticket files are visible to all joined travelers". For flights, trains and ferries, each traveler's confirmation and pass become visible only to that traveler (revised 2026-12-30; earlier drafts let travelers on the same flight see each other's). The journey details stay shared. Updating both documents is part of this work (confirmed).
 - **Roles are unchanged.** Viewers stay read-only, including for their own confirmation code and boarding pass (confirmed).
 - **Languages.** English and Simplified Chinese strings in `strings.js` for every new label.
 
@@ -69,19 +69,21 @@ Hotels and car rentals span several days, but a booking can show on only one day
 - **`attachment.member_id`** (optional): set means a personal file, such as a boarding pass. Null means shared, as today.
 - **RLS:**
   - **Shared rows:** booking, shared attachments, and `booking_traveler` membership rows (who is on it) stay readable by every trip member.
-  - **Personal confirmation codes and personal attachments:** readable only by the travelers on that booking. Store the confirmation code so a member who isn't on the flight can't read it. For example, use a view or a column the snapshot filters by the caller's membership. The builder picks the mechanism.
+  - **Personal confirmation codes and personal attachments:** readable only by their own traveler, and only while that traveler is on the booking (revised 2026-12-30). Store the confirmation code so no other member, on the flight or not, can read it. For example, use a view or a column the snapshot filters by the caller's membership. The builder picks the mechanism.
   - **The `tickets` bucket:** the storage read policy gets the same rule for personal files.
-- **Snapshot:** `trip_snapshot` returns bookings with their travelers, kind and airports. Personal codes and personal files appear only for the caller's own bookings and the flights they're on.
+- **Snapshot:** `trip_snapshot` returns bookings with their travelers, kind and airports. It carries only the caller's own personal code and personal files, for the journeys they're on.
 
 ### Writing personal data
 
-- **Personal codes and passes:** an editor or organizer who is on a flight can set or replace the personal confirmation code and boarding pass of anyone on that flight, themselves included (confirmed). Editors not on the flight can't. Viewers can't write anything, their own rows included (confirmed). The write policies on `booking_traveler` codes, personal `attachment` rows and the storage insert all follow this rule.
+- **Personal codes and passes:** each traveler sees and edits only their own code and pass (revised 2026-12-30, replacing "an editor on a flight can set anyone's on it"). An editor or organizer on a flight sets or replaces their own. Editors not on the flight can't. Anyone who can edit may add themselves to a flight, but that shows them only their own code and pass. The flight details are shared. Viewers can't write anything, their own rows included (confirmed). The write policies on `booking_traveler` codes, personal `attachment` rows and the storage insert all follow this rule.
 - **Who's on it:** changing who's on a booking is a shared edit, for editors and organizers.
 - **Shared fields:** shared booking fields keep today's role rules, editors and organizers only.
 - **Edit:** changes shared fields (flight number, title, times, airports) for everyone.
+- **Delete:** a journey is deleted only by its sole traveler, and the server enforces this too (`can_delete_booking`). Other bookings keep the editor rule.
 - **Remove me:** an editor or organizer on a flight with more than one traveler sees Remove me. It deletes their `booking_traveler` row and their personal attachment. If the booking has no traveler rows, which means everyone, it first creates rows for everyone else. When the last traveler is removed, the booking is deleted.
 - **Not on the flight:** an editor who isn't on a flight sees Edit, but no Delete or Remove.
 - **Viewers:** they see no Edit, Delete or Remove, as today.
+- **Travelers taken off:** the server deletes their code and personal file rows (`set_booking_travelers`), since nobody else can see them.
 - **Removed members:** when a member is removed from the trip, their `booking_traveler` rows and personal attachments are deleted. A flight left with no travelers is deleted. Their faces no longer show.
 
 ### Band (itinerary screen)
@@ -115,7 +117,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
   - **Who's on it:** names and faces. The same label for a car means everyone in the car.
   - **Your confirmation** with Copy (flights). A stay or car shows the single shared Confirmation.
   - **Your boarding pass** (flights).
-  - **Others on this flight:** each other traveler's pass state, with Open when one is saved.
+  - **Others on this flight:** the other travelers' names and faces only, with no pass state and no Open (revised 2026-12-30).
   - **You're not on this flight:** shown when the signed-in traveler isn't on it, with a link to their own flight that day if there is one.
 - **Actions:**
   - The main button is Open boarding pass, Attach your boarding pass, or Open {file} for a stay or car.
@@ -135,7 +137,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
 - **Journeys:** read the flight or train number and the airport codes or station names, where the email has them.
 - **Kind:** set `kind`.
 - **Title:** for flights, build the title as "{flight number} {arrival code}".
-- **Confirmation code:** a flight confirmation's code becomes every listed traveler's personal code (confirmed). Each traveler can change theirs later. The migration moves codes already stored on existing flight bookings to every traveler on that flight. `booking.confirmation_code` then stays empty for flights, so nobody off the flight can read it. Stays and cars keep using it as the shared code.
+- **Confirmation code:** a flight confirmation's code becomes the importer's own personal code (revised 2026-12-30; it no longer goes to every listed traveler). An importer who isn't among the travelers is asked to tick themselves or clear the code. Each traveler adds their own. The migration moves codes already stored on existing flight bookings to every traveler on that flight. `booking.confirmation_code` then stays empty for flights, so nobody off the flight can read it. Stays and cars keep using it as the shared code.
 - **Status:** keep today's rule that an import marks the booking Booked.
 
 ### 12-hour times
@@ -144,7 +146,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
 
 ## Left to the builder
 
-- **Storing personal codes safely** under RLS (a view, a separate table, or a filtered snapshot), as long as members not on the flight can't read them.
+- **Storing personal codes safely** under RLS (a view, a separate table, or a filtered snapshot), as long as no member other than the code's own traveler can read it.
 - **Wait-note wording and rounding.**
 - **Exact Chinese 12-hour format**, using Intl with a 12-hour clock.
 - **Phases:** whether this ships as one phase or several, for example data and form first, then band and sheet.
