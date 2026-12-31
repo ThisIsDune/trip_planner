@@ -34,11 +34,15 @@ select lives_ok(format($q$insert into public.booking (trip_id, title, category, 
 select throws_ok(format($q$insert into public.booking (trip_id, title, category, kind) values (%L, 'Tram', 'transport', 'tram')$q$,
   current_setting('test.trip')), '23514', null, 'an unknown journey kind is refused');
 select ok(public.can_delete_booking((select id from public.booking where title = 'Airport bus' and trip_id = current_setting('test.trip')::uuid)),
-  'the organizer may delete a bus they are not on');
+  'the organizer may delete a bus');
 
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000a8');
   perform set_config('test.edit_token', public.create_invite(current_setting('test.trip')::uuid, 'editor') ->> 'token', true); end $$;
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000e8'); perform public.redeem_invite(current_setting('test.edit_token')); end $$;
+do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000a8');
+  perform public.set_booking_travelers((select id from public.booking where title = 'Airport bus' and trip_id = current_setting('test.trip')::uuid),
+    array[(select id from public.trip_member where trip_id = current_setting('test.trip')::uuid and user_id = '00000000-0000-4000-8000-0000000000a8')]::uuid[]); end $$;
+do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000e8'); end $$;
 select ok(not public.can_delete_booking((select id from public.booking where title = 'Airport bus' and trip_id = current_setting('test.trip')::uuid)),
   'an editor who is not on the bus cannot delete it');
 
