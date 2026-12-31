@@ -32,7 +32,9 @@ What's been decided for showing flights, stays and car rentals in the itinerary.
 24. **Trains and ferries go into the band**, with "Departs:" and "Arrives:", 🚆 and ⛴. **Timed attraction tickets stay in the day plan.**
 25. **Trains and ferries work like flights (my call):** travelers, a personal code and ticket, Remove me, and Others on this train. The title is the number plus the arrival station or port. There's no duration, since stations have no time zone.
 
-Full design for approval: docs/superpowers/specs/2026-12-30-itinerary-band-design.md
+**Status: built** (commits 616d8dc..ec5223d on feature/itinerary-band). The migration is `supabase/migrations/20270103120000_booking_travelers.sql`.
+
+Full design: docs/superpowers/specs/2026-12-30-itinerary-band-design.md
 
 ## Needed to build this
 
@@ -43,4 +45,4 @@ Full design for approval: docs/superpowers/specs/2026-12-30-itinerary-band-desig
 
 ## Open
 
-- Nothing. Waiting on approval of the full design.
+- Nothing.
