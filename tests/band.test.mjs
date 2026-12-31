@@ -154,3 +154,10 @@ test('band: a day with no known airports keeps clock order', () => {
   const hotel = b('h', { category: 'stay', kind: 'stay', bookingStart: '2027-05-24', bookingEnd: '2027-05-26', bookingStartTime: '15:00' });
   assert.deepEqual(order([hotel, train], '2027-05-24'), ['r depart 09:00', 'r arrive 11:25', 'h checkin 15:00']);
 });
+
+test('band: a car at an airport named in full takes that airport\'s zone', () => {
+  const flight = b('f', { kind: 'flight', from: 'HND', to: 'LAX', bookingStart: '2027-05-24', bookingStartTime: '10:00', bookingEndTime: '04:30', travelers: ['me'] });
+  const car = b('c', { kind: 'car_rental', from: 'Los Angeles International Airport', bookingStart: '2027-05-24', bookingStartTime: '06:00' });
+  const hotel = b('h', { category: 'stay', kind: 'stay', bookingStart: '2027-05-20', bookingEnd: '2027-05-24', bookingEndTime: '08:00' });
+  assert.deepEqual(order([car, flight, hotel], '2027-05-24'), ['h checkout 08:00', 'f depart 10:00', 'f arrive 04:30', 'c pickup 06:00']);
+});

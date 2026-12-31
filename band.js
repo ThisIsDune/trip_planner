@@ -1,6 +1,6 @@
 // Pure rules for which booking moments show in a day's band (itinerary band design, "The band").
 import { isBandBooking, isJourney, isOnBooking, travelersOf } from './travelers.js';
-import { AIRPORT_ZONES } from './airports.js';
+import { AIRPORT_ZONES, airportIn } from './airports.js';
 import { utcMs } from './times.js';
 
 const START_MOMENT = booking => isJourney(booking) ? 'depart' : booking.kind === 'car_rental' ? 'pickup' : 'checkin';
@@ -14,11 +14,12 @@ export const endOf = booking => booking.bookingEnd || (isJourney(booking) && boo
 export const onBandDay = (booking, date) => counts(booking) && (booking.bookingStart === date || (Boolean(endOf(booking)) && endOf(booking) === date));
 
 // The time zone an item's clock time is in, when the item says: a flight's airport, or a car rental's pick-up or
-// return place when it names an airport ("BGY Airport"). Null otherwise.
+// return place when it names an airport ("BGY Airport", "Orio Al Serio International Airport"). Null otherwise.
 function ownZone({ booking, moment }) {
   if (booking.kind === 'flight') return AIRPORT_ZONES[moment === 'depart' ? booking.from : booking.to] ?? null;
   if (booking.kind === 'car_rental') {
-    const code = ((moment === 'pickup' ? booking.from : booking.to) ?? '').match(/\b[A-Z]{3}\b/g)?.find(word => AIRPORT_ZONES[word]);
+    const place = (moment === 'pickup' ? booking.from : booking.to) ?? '';
+    const code = place.match(/\b[A-Z]{3}\b/g)?.find(word => AIRPORT_ZONES[word]) || airportIn(place);
     return code ? AIRPORT_ZONES[code] : null;
   }
   return null;

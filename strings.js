@@ -101,6 +101,8 @@ export const labels = {
   importNothingFound: ['Couldn’t find a confirmation number or date in this text. Paste the full confirmation, or add the booking by hand.','未在文本中找到确认编号或日期。请粘贴完整的确认信息，或手动添加预订。'],
   importDuplicate: ['This confirmation number already exists in this trip.','这次旅行中已有此确认编号。'],
   reviewImport: ['Review booking','核对预订'],
+  importLegNext: ['Flight {n} of {count} in this email. The next one opens after you save.','这封邮件中的第 {n} 段航班（共 {count} 段）。保存后会打开下一段。'],
+  importLegLast: ['Flight {n} of {count} in this email.','这封邮件中的第 {n} 段航班（共 {count} 段）。'],
   reviewHelp: ['Check the details before saving. Enter missing fields and attach ticket files here.','保存前请核对信息，补充缺失字段，并在此添加票券文件。'],
   brand: ['Trip Manager','旅行管家'], language: ['Language','语言'], trips: ['My trips','我的旅行'], newTrip: ['New trip','新建旅行'],
   intro: ['Keep your plans, reservations, and expenses together.','在一个地方管理行程、预订和开支。'],

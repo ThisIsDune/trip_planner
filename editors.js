@@ -8,7 +8,7 @@ import { validCoordinates } from './trip-draft.js';
 import { BOOKING_KINDS, ONE_DAY_KINDS, bookingIcon, columnsFor, kindOf, placeOn, placeText, toneOf, townOf } from './booking-kinds.js';
 import { completeTask, matchingTasks } from './matching.js';
 import { findPlaces } from './day-map.js';
-import { state, t, tf, e, dateText, dayText, dates, today, amountValue, button, render, closeSheet, announce, persist, navigate, forgetLocal, avatar } from './ui.js';
+import { state, t, tf, e, findTrip, dateText, dayText, dates, today, amountValue, button, render, closeSheet, announce, persist, navigate, forgetLocal, avatar } from './ui.js';
 import { href } from './router.js';
 import { deleteSharedTrip, updateVersioned } from './api.js';
 import { account, refreshTrip, refreshList } from './sync.js';
@@ -600,6 +600,9 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
       }
     }
     await saveBooking(trip, existing, item, saveOptions);
+    // An email with several flights: once this one is saved and the form has closed, the next opens pre-filled.
+    const [next, ...rest] = draft?.legs ?? [];
+    if (next) setTimeout(() => bookingForm(findTrip(trip.id) ?? trip, kindOf(next), { draft: { ...next, legs: rest } }));
   }, null, 'remove', {}, { closeButton: false });
 
   const form = editor.querySelector('form');
@@ -738,6 +741,7 @@ function showImport(trip, draft, forTask, markImported) {
   })]) + `<p class="muted">${t('completeTaskHelp')}</p>` : '';
   if (chosen) taskMatch.querySelector('select').value = chosen.id;
   const messages = [t('reviewHelp')];
+  if (draft.legCount > 1) messages.push(tf(draft.legIndex < draft.legCount ? 'importLegNext' : 'importLegLast', { n: draft.legIndex, count: draft.legCount }));
   if (draft.foreignPrice) messages.push(t('importForeignPrice').replace('{price}', draft.foreignPrice).replace('{currency}', trip.currency));
   if (draft.date && (draft.date < trip.start || draft.date > trip.end)) messages.push(t('importOutsideDates').replace('{date}', dateText(draft.date)));
   markImported();

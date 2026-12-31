@@ -270,3 +270,100 @@ test('a location that is not an address is left out', () => {
   assert.equal(draft.address, undefined);
   assert.equal(draft.phone, undefined);
 });
+
+// Laid out like Trip.com's flight confirmation as Gmail gives it (names and numbers made up).
+const tripFlights = `From: Trip.com <en_flight@trip.com>
+Subject: Flight Booking Confirmed
+Booking No. 11112222333
+Booking number:\t11112222333
+PIN\t1234
+Booking Details
+ALEX TRAVELER ( Adult ticket )
+1 . Taipei - Shanghai   Sep 28
+Airline Booking Reference ABCDE1
+2 . Shanghai - Chengdu   Sep 28
+Airline Booking Reference FGHIJ2
+Flight Info
+All departure/arrival times are in local time.
+September 28, 2027|Taipei - Shanghai - Chengdu
+12:20
+
+Taipei Songshan AirportT1\t
+\t
+Shanghai Airlines   FM802
+2 hr 15 mins
+14:35
+
+Sep 28, 2027
+
+Shanghai Pudong International AirportT1
+Transfer: 2 hr 5 mins
+16:40
+
+Shanghai Pudong International AirportT1\t
+\t
+Shanghai Airlines   FM9543
+3 hr 25 mins
+20:05
+
+Sep 28, 2027
+
+Chengdu Tianfu International AirportT2
+Baggage Allowance
+·Please arrive at Taipei Songshan Airport at least 3hr before departure.`;
+
+test('an itinerary email with two flights gives one draft per flight', () => {
+  const first = readConfirmation(tripFlights, 'CAD', { start: '2027-09-27', end: '2027-10-05' });
+  const pick = draft => [draft.kind, draft.number, draft.from, draft.to, draft.date, draft.startTime, draft.endDate, draft.endTime, draft.reference, draft.title];
+  assert.deepEqual(pick(first), ['flight', 'FM 802', 'TSA', 'PVG', '2027-09-28', '12:20', '2027-09-28', '14:35', 'ABCDE1', 'FM 802 PVG']);
+  assert.deepEqual([first.provider, first.legIndex, first.legCount, first.legs.length], ['Trip.com', 1, 2, 1]);
+  assert.deepEqual(pick(first.legs[0]), ['flight', 'FM 9543', 'PVG', 'TFU', '2027-09-28', '16:40', '2027-09-28', '20:05', 'FGHIJ2', 'FM 9543 TFU']);
+});
+
+test('a labelled flight is not read as an itinerary', () => {
+  const draft = readConfirmation('Flight: BA 2584\nLHR → VCE\nDeparture: 2027-01-23 06:10\nArrival: 2027-01-23 09:05', 'EUR');
+  assert.deepEqual([draft.number, draft.from, draft.to, draft.legs], ['BA 2584', 'LHR', 'VCE', undefined]);
+});
+
+// Laid out like Ryanair's itinerary email (names, codes and card made up).
+const ryanair = `From: Ryanair <donotreply@ryanair.com>
+Subject: Travel Itinerary
+myRyanair
+Destination::
+Copenhagen
+Reservation:
+AB12CD
+Your flight information
+Flight out icon\t
+To Copenhagen FR2618
+London (Stansted) - Copenhagen
+Fri, 17 Jul 26
+Departure time - 06:20
+Arrival time - 09:05
+(STN) - (CPH)
+
+Passenger(s):
+Ms ALEX TRAVELER
+●\tFlight out:\tFR2618\t
+Receipt:
+Total price of your trip purchased via ApplePay Amex ending in: 0000\t203.46 GBP
+Check in now
+Manage Booking`;
+
+test('an airline itinerary with a bullet label, a short year and a hyphen route', () => {
+  const draft = readConfirmation(ryanair, 'EUR', { start: '2026-07-15', end: '2026-07-25' });
+  assert.deepEqual([draft.kind, draft.category, draft.number, draft.from, draft.to, draft.title],
+    ['flight', 'transport', 'FR 2618', 'STN', 'CPH', 'FR 2618 CPH']);
+  assert.deepEqual([draft.date, draft.startTime, draft.endDate, draft.endTime], ['2026-07-17', '06:20', '2026-07-17', '09:05']);
+  assert.deepEqual([draft.provider, draft.reference, draft.foreignPrice], ['Ryanair', 'AB12CD', 'GBP 203.46']);
+});
+
+test('"Check in now" is a button, not a hotel check-in', () => {
+  assert.notEqual(readConfirmation('Flight: BA 2584\nLHR → VCE\nDate: 2027-01-23\nCheck in now', 'EUR').category, 'stay');
+  assert.equal(readConfirmation('Check-in: 23 January 2027\nCheck-out: 25 January 2027', 'EUR').category, 'stay');
+});
+
+test('a short year reads only after a month name', () => {
+  assert.equal(readConfirmation('Flight: BA 2584\nLHR → VCE\nDate: Fri, 17 Jul 26', 'EUR').date, '2026-07-17');
+  assert.equal(readConfirmation('Flight: BA 2584\nLHR → VCE\nDate: 17/07/26', 'EUR').date, '');
+});

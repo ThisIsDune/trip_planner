@@ -163,5 +163,70 @@ export const AIRPORT_ZONES = {
   RUH: 'Asia/Riyadh',
   JED: 'Asia/Riyadh',
   SVO: 'Europe/Moscow',
+  TSA: 'Asia/Taipei',
+  KHH: 'Asia/Taipei',
+  TFU: 'Asia/Shanghai',
+  MFM: 'Asia/Macau',
   DME: 'Europe/Moscow',
 };
+
+// Words that name each airport in a confirmation ("Shanghai Pudong International AirportT1" is PVG). A city is listed
+// only when it has one main airport. The longest matching name wins, so "Tokyo Haneda" beats a bare "Tokyo".
+export const AIRPORT_NAMES = {
+  LHR: ['Heathrow'], LGW: ['Gatwick'], STN: ['Stansted'], LTN: ['Luton'], MAN: ['Manchester Airport'], EDI: ['Edinburgh'],
+  BHX: ['Birmingham Airport'], GLA: ['Glasgow Airport'], CDG: ['Charles de Gaulle', 'Roissy'], ORY: ['Orly'],
+  NCE: ["Nice Côte d'Azur", "Nice Cote d'Azur"], LYS: ['Saint-Exupéry', 'Saint-Exupery', 'Lyon Airport'], MRS: ['Marseille Provence'],
+  TLS: ['Toulouse-Blagnac', 'Toulouse Blagnac'], FRA: ['Frankfurt Airport', 'Frankfurt am Main Airport', 'Frankfurt International'],
+  MUC: ['Munich Airport', 'Franz Josef Strauss'], BER: ['Berlin Brandenburg'], DUS: ['Düsseldorf Airport', 'Dusseldorf Airport'],
+  HAM: ['Hamburg Airport'], STR: ['Stuttgart Airport'], CGN: ['Cologne Bonn', 'Köln Bonn', 'Koln Bonn'], AMS: ['Schiphol'],
+  MAD: ['Barajas', 'Madrid Airport'], AGP: ['Málaga', 'Malaga'], PMI: ['Palma de Mallorca'], VLC: ['Valencia Airport'],
+  SVQ: ['Seville Airport', 'Sevilla Airport'], BCN: ['El Prat', 'Barcelona Airport'], FCO: ['Fiumicino', 'Leonardo da Vinci'],
+  MXP: ['Malpensa'], VCE: ['Marco Polo', 'Venice Airport'], NAP: ['Naples Airport', 'Napoli Airport', 'Capodichino'],
+  BGY: ['Orio al Serio', 'Bergamo'], BLQ: ['Bologna Airport', 'Guglielmo Marconi'], FLR: ['Florence Airport', 'Peretola'],
+  PSA: ['Pisa Airport', 'Galileo Galilei'], CTA: ['Catania'], ZRH: ['Zurich Airport', 'Zürich Airport'], GVA: ['Geneva Airport'],
+  BSL: ['EuroAirport', 'Basel'], VIE: ['Vienna International', 'Vienna Airport', 'Schwechat'], DUB: ['Dublin Airport'], ORK: ['Cork Airport'],
+  IST: ['Istanbul Airport'], SAW: ['Sabiha Gökçen', 'Sabiha Gokcen'], LIS: ['Humberto Delgado', 'Lisbon Airport'],
+  OPO: ['Francisco Sá Carneiro', 'Porto Airport'], FAO: ['Faro'], BRU: ['Brussels Airport', 'Zaventem'], CPH: ['Copenhagen', 'Kastrup'],
+  ARN: ['Arlanda'], OSL: ['Gardermoen', 'Oslo Airport'], HEL: ['Helsinki'], ATH: ['Athens International', 'Eleftherios Venizelos'],
+  PRG: ['Václav Havel', 'Vaclav Havel', 'Prague Airport'], WAW: ['Chopin', 'Warsaw Airport'], BUD: ['Ferenc Liszt', 'Budapest Airport'],
+  KEF: ['Keflavík', 'Keflavik'], DXB: ['Dubai International'], AUH: ['Abu Dhabi', 'Zayed International'], DOH: ['Hamad International'],
+  SIN: ['Changi'], HKG: ['Hong Kong International', 'Chek Lap Kok'], NRT: ['Narita'], HND: ['Haneda'], KIX: ['Kansai'], ITM: ['Itami'],
+  NGO: ['Chubu Centrair', 'Centrair'], CTS: ['New Chitose', 'Shin-Chitose'], FUK: ['Fukuoka'], ICN: ['Incheon'], GMP: ['Gimpo'],
+  PEK: ['Beijing Capital'], PKX: ['Daxing'], PVG: ['Pudong'], SHA: ['Hongqiao'], CAN: ['Baiyun'], SZX: ["Bao'an", 'Baoan', 'Shenzhen'],
+  CTU: ['Shuangliu'], TFU: ['Tianfu'], CKG: ['Jiangbei', 'Chongqing'], XIY: ['Xianyang', "Xi'an Airport"], HGH: ['Xiaoshan'],
+  KMG: ['Changshui'], TPE: ['Taoyuan'], TSA: ['Songshan'], KHH: ['Kaohsiung'], MFM: ['Macau International', 'Macao International'],
+  BKK: ['Suvarnabhumi'], DMK: ['Don Mueang'], HKT: ['Phuket'], KUL: ['Kuala Lumpur International'], CGK: ['Soekarno-Hatta', 'Soekarno Hatta'],
+  DPS: ['Ngurah Rai', 'Bali'], MNL: ['Ninoy Aquino'], SGN: ['Tan Son Nhat'], HAN: ['Noi Bai'], DEL: ['Indira Gandhi'],
+  BOM: ['Chhatrapati Shivaji', 'Mumbai'], BLR: ['Kempegowda', 'Bengaluru', 'Bangalore'], MAA: ['Chennai'], CCU: ['Netaji Subhas', 'Kolkata'],
+  HYD: ['Rajiv Gandhi', 'Hyderabad'], CMB: ['Bandaranaike', 'Colombo'], KTM: ['Tribhuvan', 'Kathmandu'], SYD: ['Kingsford Smith', 'Sydney Airport'],
+  MEL: ['Tullamarine', 'Melbourne Airport'], CBR: ['Canberra'], BNE: ['Brisbane'], PER: ['Perth'], AKL: ['Auckland'],
+  HNL: ['Daniel K. Inouye', 'Honolulu'], LAX: ['Los Angeles International'], SFO: ['San Francisco International'],
+  SEA: ['Seattle-Tacoma', 'Sea-Tac', 'Seattle Tacoma'], SAN: ['San Diego'], PDX: ['Portland International'], LAS: ['Harry Reid', 'Las Vegas'],
+  PHX: ['Sky Harbor'], DEN: ['Denver International'], SLC: ['Salt Lake City'], ORD: ["O'Hare", 'OHare'], DFW: ['Dallas/Fort Worth', 'Dallas Fort Worth'],
+  IAH: ['George Bush Intercontinental'], MSP: ['Minneapolis', 'St. Paul International'], AUS: ['Austin-Bergstrom', 'Austin Bergstrom'],
+  MSY: ['Louis Armstrong', 'New Orleans'], MDW: ['Midway'], JFK: ['John F. Kennedy', 'JFK International'], EWR: ['Newark'], LGA: ['LaGuardia'],
+  ATL: ['Hartsfield', 'Atlanta'], BOS: ['Logan'], MIA: ['Miami International'], MCO: ['Orlando International'], CLT: ['Charlotte Douglas'],
+  PHL: ['Philadelphia International'], IAD: ['Dulles'], DCA: ['Reagan National', 'Ronald Reagan'], DTW: ['Detroit Metropolitan', 'Detroit Metro'],
+  FLL: ['Fort Lauderdale'], TPA: ['Tampa'], YYZ: ['Pearson'], YUL: ['Trudeau', 'Montréal-Trudeau', 'Montreal-Trudeau'],
+  YOW: ['Macdonald-Cartier', 'Ottawa'], YVR: ['Vancouver International'], YYC: ['Calgary'], MEX: ['Benito Juárez', 'Benito Juarez', 'Mexico City International'],
+  CUN: ['Cancún', 'Cancun'], BOG: ['El Dorado'], LIM: ['Jorge Chávez', 'Jorge Chavez'], GRU: ['Guarulhos'], GIG: ['Galeão', 'Galeao'],
+  EZE: ['Ezeiza', 'Ministro Pistarini'], SCL: ['Arturo Merino Benítez', 'Arturo Merino Benitez', 'Santiago International'], PTY: ['Tocumen'],
+  CAI: ['Cairo International'], JNB: ['O. R. Tambo', 'OR Tambo', 'O.R. Tambo'], CPT: ['Cape Town'], CMN: ['Mohammed V'], RAK: ['Menara', 'Marrakesh', 'Marrakech'],
+  NBO: ['Jomo Kenyatta'], ADD: ['Bole International'], TLV: ['Ben Gurion'], RUH: ['King Khalid'], JED: ['King Abdulaziz'],
+  SVO: ['Sheremetyevo'], DME: ['Domodedovo']
+};
+
+// The airport a line names: an "(LHR)" code, else the longest airport name in it. Empty when none fits.
+export function airportIn(line) {
+  const code = line.match(/\(([A-Z]{3})\)/)?.[1];
+  if (code && AIRPORT_ZONES[code]) return code;
+  const text = line.toLowerCase();
+  let best = '';
+  let length = 0;
+  for (const [key, names] of Object.entries(AIRPORT_NAMES)) {
+    for (const name of names) {
+      if (name.length > length && text.includes(name.toLowerCase())) { best = key; length = name.length; }
+    }
+  }
+  return best;
+}

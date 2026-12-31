@@ -1,14 +1,15 @@
 import { minorUnits } from './model.js';
-import { AIRPORT_ZONES } from './airports.js';
+import { AIRPORT_ZONES, airportIn } from './airports.js';
 import { journeyTitle } from './travelers.js';
 
 const monthNames = 'January February March April May June July August September October November December'.split(' ');
 
-// A label, then its value after a colon, a gap or a line break. With `strict`, a single space is not enough, so a
-// common word that starts a sentence ("hotel directly with…") is not read as a label.
+// A label, then its value after a colon (on the same line or the next), a gap or a line break. A list bullet before
+// the label is fine ("● Flight out: FR2618"). With `strict`, a single space is not enough, so a common word that
+// starts a sentence ("hotel directly with…") is not read as a label.
 function fields(text, names, { strict = false } = {}) {
   const gap = strict ? '\\t[ \\t]*| {2,}' : '[ \\t]+';
-  const pattern = new RegExp('^[ \\t]*(?:' + names + ')(?:[ \\t]*[:：][ \\t]*|' + gap + '|(?:[ \\t]*\\n)+[ \\t]*)([^\\s][^\\n]*)', 'gim');
+  const pattern = new RegExp('^[ \\t]*(?:[•●·▪][ \\t]*)?(?:' + names + ')(?:[ \\t]*[:：][ \\t]*(?:\\n[ \\t]*)?|' + gap + '|(?:[ \\t]*\\n)+[ \\t]*)([^\\s][^\\n]*)', 'gim');
   return [...text.matchAll(pattern)].map(match => match[1].trim());
 }
 const field = (text, names, options) => fields(text, names, options)[0] ?? '';
@@ -94,6 +95,35 @@ function rentalCompany(text, subject) {
   return named.replace(/(\w)\+(\w)/g, '$1 $2').trim().slice(0, 120);
 }
 
+// Flights laid out as an itinerary, as Trip.com and many airlines send them: no labels, one value per line.
+//   12:20 / Taipei Songshan AirportT1 / Shanghai Airlines   FM802 / 2 hr 15 mins / 14:35 / Sep 28, 2023 / Shanghai Pudong…
+// Each line that ends in a flight number is one flight. Its departure airport and time are the lines just above it,
+// and its arrival time, date and airport the lines just below. A flight's date is the nearest full date above its
+// departure time (the trip's date line, or the previous flight's landing date). Returns only complete flights.
+const clockLine = /^\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?$/i;
+function itineraryFlights(text) {
+  const lines = text.split('\n').map(line => line.replace(/\t/g, ' ').trim()).filter(Boolean);
+  const flights = [];
+  lines.forEach((line, index) => {
+    const match = line.match(/(?:^|\s)([A-Z]{2}|[A-Z]\d|\d[A-Z])\s?(\d{1,4})$/);
+    if (!match || notPrefix.test(match[1]) || clockLine.test(line)) return;
+    const above = lines.slice(Math.max(0, index - 4), index);
+    const departIndex = above.findLastIndex(item => airportIn(item));
+    if (departIndex < 0) return;
+    const timeIndex = above.slice(0, departIndex).findLastIndex(item => clockLine.test(item));
+    const below = lines.slice(index + 1, index + 7);
+    const landIndex = below.findIndex(item => clockLine.test(item));
+    const arriveIndex = below.findIndex((item, at) => at > landIndex && airportIn(item));
+    if (timeIndex < 0 || landIndex < 0 || arriveIndex < 0) return;
+    const departLine = index - above.length + timeIndex;
+    const date = lines.slice(0, departLine).map(item => parseDate(item)).findLast(Boolean) ?? '';
+    const endDate = below.slice(landIndex + 1, arriveIndex).map(item => parseDate(item)).find(Boolean) ?? '';
+    flights.push({ number: match[1] + ' ' + match[2], from: airportIn(above[departIndex]), to: airportIn(below[arriveIndex]),
+      date, startTime: parseTime(above[timeIndex]), endDate, endTime: parseTime(below[landIndex]) });
+  });
+  return flights.filter(flight => flight.date && flight.from !== flight.to);
+}
+
 // While reading one confirmation: the trip's dates, used to settle 05/06/2027-style dates.
 let tripWindow = null;
 const inWindow = iso => Boolean(tripWindow && iso >= tripWindow.start && iso <= tripWindow.end);
@@ -113,10 +143,12 @@ function parseDate(value) {
   }
   if (!iso) {
     const date = value.replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+/i, '');
-    const monthFirst = date.match(/^([a-z]+)\s+(\d{1,2}),?\s+(\d{4})\b/i);
-    const dayFirst = date.match(/^(\d{1,2})\s+([a-z]+),?\s+(\d{4})\b/i);
+    // A two-digit year only after a month name ("Fri, 17 Jul 26" is 2026); numeric dates still need four digits.
+    const monthFirst = date.match(/^([a-z]+)\s+(\d{1,2}),?\s+(\d{4}|\d{2})\b(?![:.]\d)/i);
+    const dayFirst = date.match(/^(\d{1,2})\s+([a-z]+),?\s+(\d{4}|\d{2})\b(?![:.]\d)/i);
     if (!monthFirst && !dayFirst) return '';
-    const [name, day, year] = monthFirst ? monthFirst.slice(1) : [dayFirst[2], dayFirst[1], dayFirst[3]];
+    const [name, day, shortYear] = monthFirst ? monthFirst.slice(1) : [dayFirst[2], dayFirst[1], dayFirst[3]];
+    const year = shortYear.length === 2 ? '20' + shortYear : shortYear;
     const month = monthNames.findIndex(full => [full, full.slice(0, 3)].some(value => value.toLowerCase() === name.toLowerCase())) + 1;
     if (!month) return '';
     iso = year + '-' + String(month).padStart(2, '0') + '-' + day.padStart(2, '0');
@@ -176,8 +208,10 @@ function read(text, currency) {
   const detailsStart = sections.at(-1)?.index;
   const details = detailsStart == null ? normalized : normalized.slice(detailsStart);
   const header = detailsStart == null ? '' : normalized.slice(0, detailsStart);
-  const checkIn = field(details, 'check[ -]?in(?: date)?|入住日期');
-  const checkOut = field(details, 'check[ -]?out(?: date)?|退房日期');
+  // A check-in counts only with a date or time after it, so an airline's "Check in now" button isn't a hotel stay.
+  const dated = names => fields(details, names).find(value => parseDate(value) || parseTime(value)) ?? '';
+  const checkIn = dated('check[ -]?in(?: date)?|入住日期');
+  const checkOut = dated('check[ -]?out(?: date)?|退房日期');
   const stay = detailsStart != null || Boolean(checkIn || checkOut) || /hotel name|property name|酒店名称|arrival date|nights?\b.*\broom\b/i.test(details);
   const pickup = parseDate(field(normalized, 'pick[ -]?up(?: date)?|取车日期'));
   const dropoff = parseDate(field(normalized, 'drop[ -]?off(?: date)?|return date|还车日期'));
@@ -185,13 +219,14 @@ function read(text, currency) {
   const rental = Boolean(pickup || dropoff) || /\bcar (?:rental|hire)\b/i.test(subject);
   const transport = /flight number|train number|航班号|车次|\b(?:flight|train|ferry|coach|bus)\b|\bPNR\b|departure station|boarding|carriage|seat \d/i.test(details);
   // Two IATA codes around an arrow or dash: "LHR → VCE", "London Heathrow (LHR) → Venice (VCE)".
-  const found = details.match(/\b([A-Z]{3})\b\)?[ \t]*(?:→|->|–|—)[ \t]*[^\n(]*?\(?\b([A-Z]{3})\b/) ?? details.match(/\(([A-Z]{3})\)[^\n(→]*?(?:→|->|–|—)[^\n(]*?\(([A-Z]{3})\)/);
+  const found = details.match(/\b([A-Z]{3})\b\)?[ \t]*(?:→|->|–|—)[ \t]*[^\n(]*?\(?\b([A-Z]{3})\b/) ?? details.match(/\(([A-Z]{3})\)[^\n(→]*?(?:→|->|–|—)[^\n(]*?\(([A-Z]{3})\)/)
+    ?? details.match(/\(([A-Z]{3})\)[ \t]*-[ \t]*\(([A-Z]{3})\)/);
   // Only real airports count, so "Open TUE – SUN" or "USD – EUR" is not a route.
   const route = found && found[1] in AIRPORT_ZONES && found[2] in AIRPORT_ZONES ? found : null;
   // A bare word counts only as a label ("Flight:", "Flight number", "Flight BA 2584"), not a passing mention.
   const labelled = word => new RegExp(`\\b${word}[ \\t]+(?:number|no\\.?)\\b|\\b${word}[ \\t]*[:：]|\\b${word}[ \\t]+[A-Z0-9]{2}[ ]?\\d{1,4}\\b`, 'i').test(details);
   const numbers = {
-    flight: serviceNumber(details, 'flight(?: number| no\\.?)?|航班号', 'flight (?:number|no\\.?)|航班号'),
+    flight: serviceNumber(details, 'flight(?: number| no\\.?| out| back| in)?|outbound flight|return flight|航班号', 'flight (?:number|no\\.?)|航班号'),
     train: serviceNumber(details, 'train(?: number| no\\.?)?|车次'),
     ferry: serviceNumber(details, 'ferry(?: number| no\\.?)?')
   };
@@ -199,7 +234,7 @@ function read(text, currency) {
     : labelled('flight') || /航班/.test(details) ? 'flight' : labelled('train') || /\bcarriage\b|车次/i.test(details) ? 'train' : labelled('ferry') ? 'ferry' : route ? 'flight' : '';
   const journey = ['flight', 'train', 'ferry'].includes(kind);
   const attraction = /attraction name|景点名称|\b(?:museum|admission|entry|entrance|exhibition|guided tour|tour|gallery|tickets?|visit)\b/i.test(details);
-  const referenceLabels = 'booking (?:number|reference|code|id|no\\.?)|confirmation(?: number| code| no\\.?| #)?|reservation (?:number|code|id|no\\.?)|order (?:number|id|no\\.?)|ticket (?:number|code)|' +
+  const referenceLabels = 'booking (?:number|reference|code|id|no\\.?)|confirmation(?: number| code| no\\.?| #)?|reservation (?:number|code|id|no\\.?)|reservation(?=[ \\t]*[:：])|order (?:number|id|no\\.?)|ticket (?:number|code)|' +
     'PNR|record locator|booking ref(?:erence)?|reference(?: number| code)?|订单编号|订单号|预订编号|确认编号';
   const bookingHeaders = [...header.matchAll(/\bBooking\.com[ \t]+Confirmation[ \t]*[:：][ \t]*([a-z0-9-]+)/gi)];
   const reference = (bookingHeaders.at(-1)?.[1] || field(details, referenceLabels) || field(header, referenceLabels))
@@ -212,7 +247,9 @@ function read(text, currency) {
   const nights = Number(field(details, 'your reservation').match(/^(\d{1,3})\s+nights?\b/i)?.[1]) || 0;
   const checkoutDate = parseDate(checkOut);
   const date = rental ? pickup : parseDate(checkIn) || firstDate(details, [...journey ? ['departs?(?: date)?', 'departure(?: date)?', 'outbound'] : [], 'arrival(?: date)?', 'departure date', 'departure', 'outbound', 'visit date', 'date of visit',
-    'event date', 'travel date', 'reservation date', 'date and time', 'date', '出发日期', '游览日期', '日期']) || shiftDate(checkoutDate, -nights);
+    'event date', 'travel date', 'reservation date', 'date and time', 'date', '出发日期', '游览日期', '日期']) || shiftDate(checkoutDate, -nights)
+    // A flight's date can stand on its own line under the route ("Fri, 17 Jul 26"), with no label.
+    || (journey ? details.split('\n').map(line => line.trim()).map(line => /^(?:[a-z]{3},?\s+)?\d{1,2}\s+[a-z]{3,9},?\s+\d{2,4}$|^(?:[a-z]{3},?\s+)?[a-z]{3,9}\s+\d{1,2},?\s+\d{4}$/i.test(line) ? parseDate(line) : '').find(Boolean) ?? '' : '');
   // Hotels' own sites often say Arrival / Departure instead of check-in / check-out.
   const leaving = stay && !checkoutDate ? firstDate(details, ['departure(?: date)?']) : '';
   const endDate = rental ? dropoff : checkoutDate || (leaving !== date ? leaving : '') || (stay ? shiftDate(date, nights) : '');
@@ -237,8 +274,9 @@ function read(text, currency) {
     return code ? code + ' ' + (amountA ?? amountB) : _;
   });
   const decimal = value => /^\d{1,3}(?:\.\d{3})*,\d{2}$/.test(value) ? value.replaceAll('.', '').replace(',', '.') : value;
+  // The amount alone, or (upper-case code only) at the end of a sentence: "… card ending in: 0000  203.46 GBP".
   const codeFirst = symbolic.match(/^([A-Z]{3})\s*([\d.,]+)$/i);
-  const codeLast = symbolic.match(/^([\d.,]+)\s*([A-Z]{3})$/i);
+  const codeLast = symbolic.match(/^([\d.,]+)\s*([A-Z]{3})$/i) ?? symbolic.match(/(?:^|\s)(\d[\d.,]*\.\d{2})\s*([A-Z]{3})$/);
   const priceCurrency = (codeFirst?.[1] ?? codeLast?.[2])?.toUpperCase();
   const priceAmount = decimal(codeFirst?.[2] ?? codeLast?.[1] ?? '');
   let cost = null;
@@ -257,6 +295,17 @@ function read(text, currency) {
   const draft = { provider, title: (journey && journeyTitle({ number, to }) || title).slice(0, 120), reference, date, endDate: finalEnd && finalEnd >= date ? finalEnd : '', cost, foreignPrice,
     category: rental ? 'transport' : stay ? 'stay' : transport || journey ? 'transport' : attraction ? 'attraction' : undefined,
     kind, number, from, to, startTime, endTime };
+  // An itinerary of flights becomes one draft per flight: the first, with the rest in `legs` for the editor to open
+  // after each save. Each flight gets its own airline reference when the email lists one per flight.
+  const flights = rental || stay ? [] : itineraryFlights(normalized);
+  if (flights.length) {
+    const references = fields(normalized, 'airline booking reference|airline reference|airline PNR|航空公司预订编号')
+      .map(value => value.match(/^[A-Z0-9]{5,8}\b/i)?.[0].toUpperCase()).filter(Boolean);
+    const legs = flights.map((flight, index) => ({ ...draft, ...flight, kind: 'flight', category: 'transport',
+      title: journeyTitle(flight), reference: references.length === flights.length ? references[index] : reference,
+      endDate: flight.endDate || (flight.endTime ? flight.date : ''), legIndex: index + 1, legCount: flights.length }));
+    return { ...legs[0], legs: legs.slice(1) };
+  }
   if (!rental) {
     if (journey) return draft;
     // A stay, table or ticket keeps its street address ("Location  15 Eisackstraße, 39040 Varna, Italy") and the
