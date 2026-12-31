@@ -163,3 +163,15 @@ test('rental keeps pick-up and drop-off times', () => {
   const draft = readConfirmation('Subject: Your car rental is confirmed\nPick-up\nThursday, 31 December 2026 13:00\nDrop-off\nSunday, 03 January 2027 09:30', 'CAD');
   assert.deepEqual([draft.kind, draft.startTime, draft.endTime], ['car_rental', '13:00', '09:30']);
 });
+
+test('a dash between two words or currencies is not a flight route', () => {
+  const museum = readConfirmation('Example Museum of Art\nBooking code: MUS44821\nOpen TUE – SUN\nDate of visit: 2027-05-10 10:15\nAdmission tickets x2', 'EUR');
+  assert.deepEqual([museum.category, museum.kind, museum.from, museum.to], ['attraction', '', '', '']);
+  const tour = readConfirmation('Guided tour of the old town\nBooking code: TOUR1234\nPrice USD – EUR rates apply\nDate of visit: 2027-05-10', 'EUR');
+  assert.deepEqual([tour.category, tour.kind], ['attraction', '']);
+});
+
+test('a hotel that mentions a train or flights in passing stays a stay', () => {
+  const hotel = readConfirmation('Hotel name: Hotel Aurora\nCheck-in: 2027-01-23\nCheck-out: 2027-01-25\nShuttle from the train station, ferry to the island, flight delays are not our concern.', 'EUR');
+  assert.deepEqual([hotel.category, hotel.kind, hotel.number], ['stay', '', '']);
+});

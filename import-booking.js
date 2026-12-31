@@ -1,4 +1,5 @@
 import { minorUnits } from './model.js';
+import { AIRPORT_ZONES } from './airports.js';
 import { journeyTitle } from './travelers.js';
 
 const monthNames = 'January February March April May June July August September October November December'.split(' ');
@@ -140,14 +141,18 @@ function read(text, currency) {
   const rental = Boolean(pickup || dropoff) || /\bcar (?:rental|hire)\b/i.test(subject);
   const transport = /flight number|train number|航班号|车次|\b(?:flight|train|ferry|coach|bus)\b|\bPNR\b|departure station|boarding|carriage|seat \d/i.test(details);
   // Two IATA codes around an arrow or dash: "LHR → VCE", "London Heathrow (LHR) → Venice (VCE)".
-  const route = details.match(/\b([A-Z]{3})\b\)?[ \t]*(?:→|->|–|—)[ \t]*[^\n(]*?\(?\b([A-Z]{3})\b/) ?? details.match(/\(([A-Z]{3})\)[^\n(→]*?(?:→|->|–|—)[^\n(]*?\(([A-Z]{3})\)/);
+  const found = details.match(/\b([A-Z]{3})\b\)?[ \t]*(?:→|->|–|—)[ \t]*[^\n(]*?\(?\b([A-Z]{3})\b/) ?? details.match(/\(([A-Z]{3})\)[^\n(→]*?(?:→|->|–|—)[^\n(]*?\(([A-Z]{3})\)/);
+  // Only real airports count, so "Open TUE – SUN" or "USD – EUR" is not a route.
+  const route = found && found[1] in AIRPORT_ZONES && found[2] in AIRPORT_ZONES ? found : null;
+  // A bare word counts only as a label ("Flight:", "Flight number", "Flight BA 2584"), not a passing mention.
+  const labelled = word => new RegExp(`\\b${word}[ \\t]+(?:number|no\\.?)\\b|\\b${word}[ \\t]*[:：]|\\b${word}[ \\t]+[A-Z0-9]{2}[ ]?\\d{1,4}\\b`, 'i').test(details);
   const numbers = {
     flight: serviceNumber(details, 'flight(?: number| no\\.?)?|航班号'),
     train: serviceNumber(details, 'train(?: number| no\\.?)?|车次'),
     ferry: serviceNumber(details, 'ferry(?: number| no\\.?)?')
   };
   const kind = rental ? 'car_rental' : stay ? '' : numbers.flight ? 'flight' : numbers.train ? 'train' : numbers.ferry ? 'ferry'
-    : /\bflights?\b|航班/i.test(details) ? 'flight' : /\btrain\b|carriage|车次/i.test(details) ? 'train' : /\bferry\b/i.test(details) ? 'ferry' : route ? 'flight' : '';
+    : labelled('flight') || /航班/.test(details) ? 'flight' : labelled('train') || /\bcarriage\b|车次/i.test(details) ? 'train' : labelled('ferry') ? 'ferry' : route ? 'flight' : '';
   const journey = ['flight', 'train', 'ferry'].includes(kind);
   const attraction = /attraction name|景点名称|\b(?:museum|admission|entry|entrance|exhibition|guided tour|tour|gallery|tickets?|visit)\b/i.test(details);
   const referenceLabels = 'booking (?:number|reference|code|id|no\\.?)|confirmation(?: number| code| no\\.?| #)?|reservation (?:number|code|id|no\\.?)|order (?:number|id|no\\.?)|ticket (?:number|code)|' +
