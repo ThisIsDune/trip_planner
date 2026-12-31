@@ -249,3 +249,24 @@ Departure: 2027-01-26 10:25`, 'EUR');
   const plain = readConfirmation('To: Yuyao Song\nSubject: Ferry booking\nFerry: GN 41\nTo: Split\nDeparture: 2027-05-12 21:00', 'EUR');
   assert.equal(plain.to, 'Split');
 });
+
+test('a stay keeps its address and phone from the reservation details', () => {
+  const draft = readConfirmation(`From: noreply@booking.com
+Subject: Thanks! Your booking is confirmed at Moarhof - Apartments and moar
+Reservation details
+Check-in\tSaturday, January 23, 2027 (3:00 PM - 11:30 PM)\t
+Check-out\tFriday, January 29, 2027 (7:00 AM - 10:00 AM)\t
+Your reservation\t6 nights, One-Bedroom Apartment\t
+Location\t15 Eisackstraße, 39040 Varna, Italy\t
+Phone\t+39 346 966 3808\t
+Contact\tEmail property\t
+Total price\t£755.63`, 'EUR');
+  assert.deepEqual([draft.title, draft.address, draft.phone], ['Moarhof - Apartments and moar', '15 Eisackstraße, 39040 Varna, Italy', '+39 346 966 3808']);
+  assert.deepEqual([draft.date, draft.startTime, draft.endDate, draft.endTime], ['2027-01-23', '15:00', '2027-01-29', '07:00']);
+});
+
+test('a location that is not an address is left out', () => {
+  const draft = readConfirmation('Reservation details\nCheck-in\tSaturday, January 23, 2027\nLocation\tSee map\nPhone\tCall us', 'EUR');
+  assert.equal(draft.address, undefined);
+  assert.equal(draft.phone, undefined);
+});

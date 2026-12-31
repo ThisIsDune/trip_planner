@@ -444,13 +444,15 @@ function pickKind(trip) {
   if (!editor.open) editor.showModal();
 }
 
-// A rental's street addresses and booking site go in the notes, since the car form has no field for them.
+// A rental's street addresses and booking site go in the notes, since the car form has no field for them, and so
+// does a stay's or venue's phone number.
 function draftNotes(draft) {
-  const { pickUpAddress: pick = '', returnAddress: back = '', bookedVia = '' } = draft;
+  const { pickUpAddress: pick = '', returnAddress: back = '', bookedVia = '', phone = '' } = draft;
   return [
     pick && back && pick !== back ? tf('notePickUp', { address: pick }) + '\n' + tf('noteReturn', { address: back })
       : pick || back ? tf('notePickUpAndReturn', { address: pick || back }) : '',
-    bookedVia ? tf('noteBookedVia', { site: bookedVia }) : ''
+    bookedVia ? tf('noteBookedVia', { site: bookedVia }) : '',
+    phone ? tf('notePhone', { phone }) : ''
   ].filter(Boolean).join('\n');
 }
 
@@ -459,7 +461,7 @@ function fromDraft(draft) {
   return {
     ...columnsFor(kindOf(draft), draft.kind), title: draft.title ?? '', status: 'booked', reference: draft.reference ?? '', provider: draft.provider ?? '',
     bookingStart: draft.date ?? '', bookingEnd: draft.endDate ?? '', bookingStartTime: draft.startTime ?? '', bookingEndTime: draft.endTime ?? '',
-    number: draft.number ?? '', from: draft.from ?? '', to: draft.to ?? '', notes: draftNotes(draft), files: []
+    number: draft.number ?? '', from: draft.from ?? '', to: draft.to ?? '', address: draft.address ?? '', notes: draftNotes(draft), files: []
   };
 }
 

@@ -257,7 +257,16 @@ function read(text, currency) {
   const draft = { provider, title: (journey && journeyTitle({ number, to }) || title).slice(0, 120), reference, date, endDate: finalEnd && finalEnd >= date ? finalEnd : '', cost, foreignPrice,
     category: rental ? 'transport' : stay ? 'stay' : transport || journey ? 'transport' : attraction ? 'attraction' : undefined,
     kind, number, from, to, startTime, endTime };
-  if (!rental) return draft;
+  if (!rental) {
+    if (journey) return draft;
+    // A stay, table or ticket keeps its street address ("Location  15 Eisackstraße, 39040 Varna, Italy") and the
+    // place's phone number, which the editor puts in the notes. Only values that look like one count.
+    const address = fields(details, 'location|address|property address|hotel address|venue address|地址|酒店地址', { strict: true })
+      .find(value => /\d/.test(value) && /,/.test(value) && !/[@<]|https?:/i.test(value) && value.length <= 250) ?? '';
+    const phone = fields(details, 'phone(?: number)?|telephone|tel\\.?|电话', { strict: true })
+      .map(value => value.trim()).find(value => /^\+?[\d ()\-.]{6,24}$/.test(value) && (value.match(/\d/g) ?? []).length >= 6) ?? '';
+    return { ...draft, ...(address ? { address } : {}), ...(phone ? { phone } : {}) };
+  }
   // A rental keeps the company as its provider, its pick-up and return places, and the street addresses (the car
   // form has no address field, so the editor puts them in the notes along with the site it was booked through).
   const company = rentalCompany(normalized, subject);

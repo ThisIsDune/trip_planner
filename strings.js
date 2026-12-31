@@ -128,6 +128,7 @@ export const labels = {
   deleteTrip: ['Delete trip','删除旅行'], deleteTripPrompt: ['Delete this trip and its saved tickets?','删除这次旅行及已保存的票券？'],
   notePickUp: ['Pick-up: {address}','取车：{address}'], noteReturn: ['Return: {address}','还车：{address}'],
   notePickUpAndReturn: ['Pick-up and return: {address}','取车和还车：{address}'], noteBookedVia: ['Booked through {site}','通过 {site} 预订'],
+  notePhone: ['Phone: {phone}','电话：{phone}'],
   deleteBookingPrompt: ['Delete “{booking}” and its saved tickets?','删除「{booking}」及已保存的票券？'],
   deleteForEveryonePrompt: ['Delete “{booking}” for everyone on it? Their tickets are deleted too. To take only yourself off, use Remove me.','为所有同行者删除「{booking}」？他们的票券也会一并删除。若只想把自己移出，请用“把我移出”。'],
   bookingDeleted: ['Booking deleted','预订已删除'], readyToSave: ['Ready to save','待保存'], unstage: ['Remove','移除'], saveFiles: ['Save','保存'], attachAnother: ['Attach another file','再添加一个文件'], deleted: ['Deleted','已删除'],
