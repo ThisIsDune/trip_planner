@@ -27,7 +27,8 @@ CAD 554.80`;
 test('imports the full reservation rather than Gmail preview details', () => {
   assert.deepEqual(readConfirmation(gmail, 'CAD'), {
     provider: 'Booking.com', title: 'Example Lofts', reference: '2222222222',
-    date: '2027-01-01', endDate: '2027-01-03', cost: 55480, foreignPrice: '', category: 'stay'
+    date: '2027-01-01', endDate: '2027-01-03', cost: 55480, foreignPrice: '', category: 'stay',
+    kind: '', number: '', from: '', to: '', startTime: '', endTime: '11:00'
   });
 });
 
@@ -41,7 +42,8 @@ test('retains Trip.com field imports', () => {
   const draft = readConfirmation('From: Trip.com\nHotel name: Example Hotel\nBooking number: TEST1000\nCheck-in: 2027-02-11\nTotal price: USD 88.50', 'USD');
   assert.deepEqual(draft, {
     provider: 'Trip.com', title: 'Example Hotel', reference: 'TEST1000',
-    date: '2027-02-11', endDate: '', cost: 8850, foreignPrice: '', category: 'stay'
+    date: '2027-02-11', endDate: '', cost: 8850, foreignPrice: '', category: 'stay',
+    kind: '', number: '', from: '', to: '', startTime: '', endTime: ''
   });
 });
 
@@ -62,7 +64,8 @@ Sunday, 03 January 2027 13:00`, 'CAD');
     endDate: '2027-01-03',
     cost: null,
     foreignPrice: '',
-    category: 'transport'
+    category: 'transport',
+    kind: 'car_rental', number: '', from: '', to: '', startTime: '13:00', endTime: '13:00'
   });
 });
 
@@ -76,7 +79,8 @@ Departure: 14.05.2027
 2 nights, Double room
 Total: €420,00`, 'EUR');
   assert.deepEqual(draft, { provider: 'Hotel Example Venezia', title: 'Hotel Example Venezia', reference: 'HX-20931',
-    date: '2027-05-12', endDate: '2027-05-14', cost: 42000, foreignPrice: '', category: 'stay' });
+    date: '2027-05-12', endDate: '2027-05-14', cost: 42000, foreignPrice: '', category: 'stay',
+    kind: '', number: '', from: '', to: '', startTime: '', endTime: '' });
 });
 
 test('reads confirmations from official sites: train and museum', () => {
@@ -117,4 +121,45 @@ test('still reads a bare label laid out as a table or with a colon', () => {
   assert.equal(readConfirmation('Hotel\tHotel Aurora\nCheck-in: January 23, 2027', 'EUR').title, 'Hotel Aurora');
   assert.equal(readConfirmation('Hotel: Hotel Aurora\nCheck-in: January 23, 2027', 'EUR').title, 'Hotel Aurora');
   assert.equal(readConfirmation('Hotel\nHotel Aurora\nCheck-in: January 23, 2027', 'EUR').title, 'Hotel Aurora');
+});
+
+test('reads check-in and check-out times', () => {
+  const draft = readConfirmation('Hotel name: Hotel Aurora\nCheck-in: Saturday, January 23, 2027 (from 15:00)\nCheck-out: Friday, January 29, 2027 (until 11:00)', 'EUR');
+  assert.deepEqual([draft.startTime, draft.endTime], ['15:00', '11:00']);
+});
+
+test('reads 12-hour times', () => {
+  const draft = readConfirmation('Hotel name: Hotel Aurora\nCheck-in: 2027-01-23 3:00 PM\nCheck-out: 2027-01-24 12:30 AM', 'EUR');
+  assert.deepEqual([draft.startTime, draft.endTime], ['15:00', '00:30']);
+});
+
+test('reads a flight', () => {
+  const draft = readConfirmation(`Booking reference: QX7T2M
+Flight number: ba 2584
+London Heathrow (LHR) → Venice (VCE)
+Departs 23 Jan 2027 06:10
+Arrives 23 Jan 2027 09:05`, 'EUR');
+  assert.deepEqual([draft.category, draft.kind, draft.number, draft.from, draft.to, draft.title, draft.date, draft.endDate, draft.startTime, draft.endTime],
+    ['transport', 'flight', 'BA 2584', 'LHR', 'VCE', 'BA 2584 VCE', '2027-01-23', '', '06:10', '09:05']);
+});
+
+test('reads a train', () => {
+  const draft = readConfirmation(`From: Example Rail <noreply@examplerail.com>
+Train number: FR 9512
+From: Venezia S. Lucia
+To: Milano Centrale
+Departure 26/01/2027 10:25`, 'EUR', { start: '2027-01-20', end: '2027-01-30' });
+  assert.deepEqual([draft.category, draft.kind, draft.number, draft.from, draft.to, draft.title, draft.date, draft.startTime],
+    ['transport', 'train', 'FR 9512', 'Venezia S. Lucia', 'Milano Centrale', 'FR 9512 Milano Centrale', '2027-01-26', '10:25']);
+});
+
+test('a ferry, and a route of two airport codes without a flight label', () => {
+  assert.equal(readConfirmation('Ferry: GN 41\nTo: Split\nDeparture: 2027-05-12 21:00', 'EUR').kind, 'ferry');
+  const draft = readConfirmation('Booking code: ABCD1\nRoute: LHR – VCE\nDate: 2027-01-23', 'EUR');
+  assert.deepEqual([draft.kind, draft.from, draft.to, draft.category], ['flight', 'LHR', 'VCE', 'transport']);
+});
+
+test('rental keeps pick-up and drop-off times', () => {
+  const draft = readConfirmation('Subject: Your car rental is confirmed\nPick-up\nThursday, 31 December 2026 13:00\nDrop-off\nSunday, 03 January 2027 09:30', 'CAD');
+  assert.deepEqual([draft.kind, draft.startTime, draft.endTime], ['car_rental', '13:00', '09:30']);
 });

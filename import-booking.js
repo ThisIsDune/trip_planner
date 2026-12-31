@@ -1,14 +1,53 @@
 import { minorUnits } from './model.js';
+import { journeyTitle } from './travelers.js';
 
 const monthNames = 'January February March April May June July August September October November December'.split(' ');
 
 // A label, then its value after a colon, a gap or a line break. With `strict`, a single space is not enough, so a
 // common word that starts a sentence ("hotel directly with…") is not read as a label.
-function field(text, names, { strict = false } = {}) {
+function fields(text, names, { strict = false } = {}) {
   const gap = strict ? '\\t[ \\t]*| {2,}' : '[ \\t]+';
-  const pattern = new RegExp('^[ \\t]*(?:' + names + ')(?:[ \\t]*[:：][ \\t]*|' + gap + '|(?:[ \\t]*\\n)+[ \\t]*)([^\\s][^\\n]*)', 'im');
-  return text.match(pattern)?.[1].trim() ?? '';
+  const pattern = new RegExp('^[ \\t]*(?:' + names + ')(?:[ \\t]*[:：][ \\t]*|' + gap + '|(?:[ \\t]*\\n)+[ \\t]*)([^\\s][^\\n]*)', 'gim');
+  return [...text.matchAll(pattern)].map(match => match[1].trim());
 }
+const field = (text, names, options) => fields(text, names, options)[0] ?? '';
+
+// The first clock time in a value, as 'HH:MM': "from 15:00", "3:00 PM", "9 am". Colons only, so 12.05.2027 is not a time.
+function parseTime(value) {
+  const match = value.match(/\b(\d{1,2}):(\d{2})(?:\s*([ap])\.?m\b)?/i) ?? value.match(/\b(\d{1,2})()\s*([ap])\.?m\b/i);
+  if (!match) return '';
+  const [, hour, minute, meridiem] = match;
+  let h = Number(hour);
+  const m = Number(minute || 0);
+  if (meridiem) {
+    if (h < 1 || h > 12) return '';
+    h = h % 12 + (meridiem.toLowerCase() === 'p' ? 12 : 0);
+  }
+  return h < 24 && m < 60 ? String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') : '';
+}
+
+// First label in `names` (tried in order) whose value holds a time.
+function firstTime(text, names) {
+  for (const name of names) {
+    for (const value of fields(text, name)) {
+      const time = parseTime(value);
+      if (time) return time;
+    }
+  }
+  return '';
+}
+
+// A flight, train or ferry number after its label: "BA 2584", "ba2584" or a bare "9547". Upper-cased, one space.
+function serviceNumber(text, labels) {
+  for (const value of fields(text, labels)) {
+    const match = value.match(/^(?:([A-Z]{2,3}|[A-Z]\d|\d[A-Z])[ ]?)?(\d{1,5})\b/i);
+    if (match) return (match[1] ? match[1].toUpperCase() + ' ' : '') + match[2];
+  }
+  return '';
+}
+
+// A place after a label, skipping the From:/To: lines of the email's own header ("noreply@…", "Name <…>").
+const place = (text, names) => fields(text, names, { strict: true }).find(value => !/[@<]/.test(value)) ?? '';
 
 // While reading one confirmation: the trip's dates, used to settle 05/06/2027-style dates.
 let tripWindow = null;
@@ -100,6 +139,16 @@ function read(text, currency) {
   const subject = field(normalized, 'subject|主题');
   const rental = Boolean(pickup || dropoff) || /\bcar (?:rental|hire)\b/i.test(subject);
   const transport = /flight number|train number|航班号|车次|\b(?:flight|train|ferry|coach|bus)\b|\bPNR\b|departure station|boarding|carriage|seat \d/i.test(details);
+  // Two IATA codes around an arrow or dash: "LHR → VCE", "London Heathrow (LHR) → Venice (VCE)".
+  const route = details.match(/\b([A-Z]{3})\b\)?[ \t]*(?:→|->|–|—)[ \t]*[^\n(]*?\(?\b([A-Z]{3})\b/) ?? details.match(/\(([A-Z]{3})\)[^\n(→]*?(?:→|->|–|—)[^\n(]*?\(([A-Z]{3})\)/);
+  const numbers = {
+    flight: serviceNumber(details, 'flight(?: number| no\\.?)?|航班号'),
+    train: serviceNumber(details, 'train(?: number| no\\.?)?|车次'),
+    ferry: serviceNumber(details, 'ferry(?: number| no\\.?)?')
+  };
+  const kind = rental ? 'car_rental' : stay ? '' : numbers.flight ? 'flight' : numbers.train ? 'train' : numbers.ferry ? 'ferry'
+    : /\bflights?\b|航班/i.test(details) ? 'flight' : /\btrain\b|carriage|车次/i.test(details) ? 'train' : /\bferry\b/i.test(details) ? 'ferry' : route ? 'flight' : '';
+  const journey = ['flight', 'train', 'ferry'].includes(kind);
   const attraction = /attraction name|景点名称|\b(?:museum|admission|entry|entrance|exhibition|guided tour|tour|gallery|tickets?|visit)\b/i.test(details);
   const referenceLabels = 'booking (?:number|reference|code|id|no\\.?)|confirmation(?: number| code| no\\.?| #)?|reservation (?:number|code|id|no\\.?)|order (?:number|id|no\\.?)|ticket (?:number|code)|' +
     'PNR|record locator|booking ref(?:erence)?|reference(?: number| code)?|订单编号|订单号|预订编号|确认编号';
@@ -113,11 +162,22 @@ function read(text, currency) {
     || normalized.split('\n').map(line => line.trim()).find(line => line && !/^(?:from|to|date|sent)\s*[:：]/i.test(line)) || '';
   const nights = Number(field(details, 'your reservation').match(/^(\d{1,3})\s+nights?\b/i)?.[1]) || 0;
   const checkoutDate = parseDate(checkOut);
-  const date = rental ? pickup : parseDate(checkIn) || firstDate(details, ['arrival(?: date)?', 'departure date', 'departure', 'outbound', 'visit date', 'date of visit',
+  const date = rental ? pickup : parseDate(checkIn) || firstDate(details, [...journey ? ['departs?(?: date)?', 'departure(?: date)?', 'outbound'] : [], 'arrival(?: date)?', 'departure date', 'departure', 'outbound', 'visit date', 'date of visit',
     'event date', 'travel date', 'reservation date', 'date and time', 'date', '出发日期', '游览日期', '日期']) || shiftDate(checkoutDate, -nights);
   // Hotels' own sites often say Arrival / Departure instead of check-in / check-out.
   const leaving = stay && !checkoutDate ? firstDate(details, ['departure(?: date)?']) : '';
   const endDate = rental ? dropoff : checkoutDate || (leaving !== date ? leaving : '') || (stay ? shiftDate(date, nights) : '');
+  const arrives = journey ? firstDate(details, ['arriv(?:es|al|e)(?: date)?']) : '';
+  const startTime = rental ? parseTime(field(normalized, 'pick[ -]?up(?: date)?|取车日期')) || firstTime(normalized, ['pick[ -]?up time'])
+    : stay ? parseTime(checkIn) || firstTime(details, ['check[ -]?in time', 'arrival time'])
+    : firstTime(details, ['depart(?:s|ure)?(?: time| date)?|outbound', 'visit date', 'date of visit', 'event date', 'travel date', 'reservation date', 'date and time', 'date']);
+  const endTime = rental ? parseTime(field(normalized, 'drop[ -]?off(?: date)?|return date|还车日期')) || firstTime(normalized, ['drop[ -]?off time', 'return time'])
+    : stay ? parseTime(checkOut) || firstTime(details, ['check[ -]?out time', 'departure time'])
+    : journey ? firstTime(details, ['arriv(?:es|al|e)(?: time| date)?']) : '';
+  const airport = value => value.match(/\(([A-Z]{3})\)/)?.[1] ?? value.match(/^[A-Za-z]{3}$/)?.[0].toUpperCase() ?? '';
+  const from = !journey ? '' : kind === 'flight' ? route?.[1] ?? airport(place(details, 'from|departure airport|origin')) : place(details, 'from|departure station|origin|出发站');
+  const to = !journey ? '' : kind === 'flight' ? route?.[2] ?? airport(place(details, 'to|arrival airport|destination')) : place(details, 'to|arrival station|destination|到达站');
+  const number = journey ? numbers[kind] : '';
   const price = field(details, 'total(?: price| cost| paid| amount)?|grand total|总价|总金额');
   // "EUR 420", "420 EUR", "€420.00", "420,00 €". A $ amount counts only when the trip itself uses dollars.
   const symbolic = price.replace(/^([€£$])\s*(.+)$|^(.+?)\s*([€£$])$/, (_, before, amountA, amountB, after) => {
@@ -140,6 +200,9 @@ function read(text, currency) {
     }
   }
 
-  return { provider, title: title.slice(0, 120), reference, date, endDate: endDate && endDate >= date ? endDate : '', cost, foreignPrice,
-    category: rental ? 'transport' : stay ? 'stay' : transport ? 'transport' : attraction ? 'attraction' : undefined };
+  const journeyEnd = arrives && arrives !== date ? arrives : '';
+  const finalEnd = journey ? journeyEnd : endDate;
+  return { provider, title: (journey && journeyTitle({ number, to }) || title).slice(0, 120), reference, date, endDate: finalEnd && finalEnd >= date ? finalEnd : '', cost, foreignPrice,
+    category: rental ? 'transport' : stay ? 'stay' : transport || journey ? 'transport' : attraction ? 'attraction' : undefined,
+    kind, number, from, to, startTime, endTime };
 }
