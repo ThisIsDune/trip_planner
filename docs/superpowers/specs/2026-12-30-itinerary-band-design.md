@@ -89,7 +89,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
 ### Band (itinerary screen)
 
 - **Where it sits:** under the date strip, above the dark day card. It shows only when the day has at least one item.
-- **Items for a day, sorted by time.** Items with a date but no time are included too (confirmed). They show with an empty time column after the timed items, so existing date-only stays and cars appear in the band straight away. The items are:
+- **Items for a day, sorted by time** (real time across zones since 2026-12-31; see IMPLEMENTATION.md, Booking band). Items with a date but no time are included too (confirmed). They show with an empty time column after the timed items, so existing date-only stays and cars appear in the band straight away. The items are:
   - each journey whose start date (Departs) or end date (Lands, or Arrives for trains and ferries) is that day
   - each stay whose check-in or check-out is that day
   - each car rental whose pick-up or return is that day

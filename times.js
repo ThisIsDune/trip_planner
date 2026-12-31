@@ -34,7 +34,7 @@ function offsetMinutes(zone, date, time) {
   return offsetAt(guess - offsetAt(guess) * 60000);
 }
 
-function utcMs(zone, date, time) {
+export function utcMs(zone, date, time) {
   const [y, mo, d] = date.split('-').map(Number);
   const [h, mi] = time.split(':').map(Number);
   return Date.UTC(y, mo - 1, d, h, mi) - offsetMinutes(zone, date, time) * 60000;
@@ -45,4 +45,17 @@ export function flightMinutes({ from, to, startDate, startTime, endDate, endTime
   const toZone = AIRPORT_ZONES[to];
   if (!fromZone || !toZone || !startDate || !startTime || !endDate || !endTime) return null;
   return Math.round((utcMs(toZone, endDate, endTime) - utcMs(fromZone, startDate, startTime)) / 60000);
+}
+
+// A short name for an airport's time zone at a local date and time: ET, PT, CT, MT or HST in North America, GMT/BST or
+// CET/CEST in Europe, and the offset elsewhere (GMT+9). Null for an unknown airport or a missing date.
+export function zoneLabel(airport, date, time = '12:00') {
+  const zone = AIRPORT_ZONES[airport];
+  if (!zone || !date) return null;
+  const at = new Date(utcMs(zone, date, time || '12:00'));
+  const name = (locale, style) => new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: style })
+    .formatToParts(at).find(part => part.type === 'timeZoneName').value;
+  const generic = name('en-US', 'shortGeneric');
+  if (/^[A-Z]{2,4}$/.test(generic)) return generic;
+  return name('en-GB', 'short');
 }

@@ -122,3 +122,35 @@ test('wait notes read naturally for you, one other traveler and several', () => 
   assert.equal(sentence(depart(['leo'], 'train'), 'me', 1), '2h后Leo的火车出发');
   assert.equal(sentence(arrive(['me', 'leo'], 'train'), 'me', 1), '2h后你和Leo抵达');
 });
+
+const order = (bookings, day) => bandItems(trip(bookings), day, 'me').map(i => `${i.booking.id} ${i.moment} ${i.time}`);
+
+test('band: a westward flight lands at an earlier clock time but shows after it leaves', () => {
+  const flight = b('f', { kind: 'flight', from: 'HND', to: 'LAX', bookingStart: '2027-05-24', bookingStartTime: '10:00', bookingEndTime: '04:30', travelers: ['me'] });
+  const hotel = b('h', { category: 'stay', kind: 'stay', bookingStart: '2027-05-20', bookingEnd: '2027-05-24', bookingEndTime: '08:00' });
+  const car = b('c', { kind: 'car_rental', from: 'LAX Airport', bookingStart: '2027-05-24', bookingStartTime: '06:00' });
+  assert.deepEqual(order([car, flight, hotel], '2027-05-24'),
+    ['h checkout 08:00', 'f depart 10:00', 'f arrive 04:30', 'c pickup 06:00'], 'Tokyo check-out, flight, then the LAX car');
+});
+
+test('band: a stay with no zone goes where the traveler is at that clock time', () => {
+  const flight = b('f', { kind: 'flight', from: 'LHR', to: 'YYZ', bookingStart: '2027-05-24', bookingStartTime: '13:06', bookingEndTime: '17:15', travelers: ['me'] });
+  const hotel = b('h', { category: 'stay', kind: 'stay', bookingStart: '2027-05-24', bookingEnd: '2027-05-27', bookingStartTime: '18:00' });
+  const lunch = b('t', { category: 'stay', kind: 'stay', bookingStart: '2027-05-20', bookingEnd: '2027-05-24', bookingEndTime: '11:00' });
+  assert.deepEqual(order([hotel, flight, lunch], '2027-05-24'), ['t checkout 11:00', 'f depart 13:06', 'f arrive 17:15', 'h checkin 18:00']);
+});
+
+test('band: two arrivals from different zones sort by real time, and the wait is real minutes', () => {
+  // Maya lands in New York at 14:00 ET (18:00 UTC); I land in Chicago at 13:30 CT (18:30 UTC).
+  const maya = b('m', { kind: 'flight', from: 'LHR', to: 'JFK', bookingStart: '2027-05-24', bookingStartTime: '09:00', bookingEndTime: '14:00', travelers: ['maya'] });
+  const mine = b('n', { kind: 'flight', from: 'JFK', to: 'ORD', bookingStart: '2027-05-24', bookingStartTime: '11:00', bookingEndTime: '13:30', travelers: ['me'] });
+  const items = bandItems(trip([mine, maya]), '2027-05-24', 'me').filter(i => i.moment === 'arrive');
+  assert.deepEqual(items.map(i => i.booking.id), ['m', 'n']);
+  assert.equal(waitNote(items, 0).minutes, 30);
+});
+
+test('band: a day with no known airports keeps clock order', () => {
+  const train = b('r', { kind: 'train', from: 'Milano', to: 'Venezia', bookingStart: '2027-05-24', bookingStartTime: '09:00', bookingEndTime: '11:25' });
+  const hotel = b('h', { category: 'stay', kind: 'stay', bookingStart: '2027-05-24', bookingEnd: '2027-05-26', bookingStartTime: '15:00' });
+  assert.deepEqual(order([hotel, train], '2027-05-24'), ['r depart 09:00', 'r arrive 11:25', 'h checkin 15:00']);
+});

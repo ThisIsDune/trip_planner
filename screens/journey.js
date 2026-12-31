@@ -9,7 +9,7 @@ import { deleteBooking, leaveBooking } from '../plan.js';
 import { ONE_DAY_KINDS, bookingIcon, kindOf, placeText, tileOf } from '../booking-kinds.js';
 import { account } from '../sync.js';
 import { bandItems, endOf } from '../band.js';
-import { durationText, flightMinutes } from '../times.js';
+import { durationText, flightMinutes, zoneLabel } from '../times.js';
 import { codeFor, isJourney, journeyTitle, myFile, myMemberId, sharedFiles, sheetButtons, travelersOf } from '../travelers.js';
 import { saving } from './stop.js';
 import { fileCard, loadPinned } from './bookings.js';
@@ -28,8 +28,11 @@ function end(booking, side) {
   // "Sat, Jan 23": short enough to keep each end on two lines at phone width.
   const dateLine = date ? dayText(date) : '';
   if (booking.kind === 'flight') {
-    return { label: withoutColon(t(start ? 'bandDeparts' : 'bandLands')), big: (start ? booking.from : booking.to) || '–',
-      sub: [time && formatTime(time), dateLine].filter(Boolean).join(', ') };
+    // Each time is local to its airport, so it carries the zone ("1:06pm GMT"); the duration between them is real.
+    const airport = start ? booking.from : booking.to;
+    const zone = time && zoneLabel(airport, date, time);
+    return { label: withoutColon(t(start ? 'bandDeparts' : 'bandLands')), big: airport || '–',
+      sub: [time && [formatTime(time), zone].filter(Boolean).join(' '), dateLine].filter(Boolean).join(', ') };
   }
   const label = booking.kind === 'car_rental' ? t(start ? 'startLabelCar' : 'endLabelCar')
     : isJourney(booking) ? withoutColon(t(start ? 'bandDeparts' : 'bandArrives')) : t(start ? 'checkIn' : 'checkOut');
