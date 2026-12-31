@@ -1,5 +1,5 @@
 // Editing dialogs carried over from the local app. Later phases replace them with routed screens (IMPLEMENTATION.md §9).
-import { id, minorUnits, currencyDigits } from './model.js';
+import { id, minorUnits, DEFAULT_CURRENCY } from './model.js';
 import { deleteTrip } from './storage.js';
 import { labels } from './strings.js';
 import { readConfirmation } from './import-booking.js';
@@ -25,10 +25,6 @@ const input = (label, name, value, type = 'text', attributes = '') =>
 const notes = value => `<label>${t('notes')}<textarea name="notes" maxlength="4000">${e(value)}</textarea></label>`;
 const select = (label, name, entries, selected, descriptionId) => `<label>${t(label)}<select name="${name}"${descriptionId ? ` aria-describedby="${descriptionId}"` : ''}>${entries.map(([key, text]) => `<option value="${e(key)}" ${key === selected ? 'selected' : ''}>${e(text)}</option>`).join('')}</select></label>`;
 const options = keys => keys.map(key => [key, t(key)]);
-const currencyOptions = () => {
-  const names = new Intl.DisplayNames([state.locale], { type: 'currency' });
-  return Intl.supportedValuesOf('currency').map(code => [code, code + ' · ' + names.of(code)]);
-};
 
 // deletion: { prompt, done } override the delete confirmation and the announcement after it.
 export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove', deletion = {}) {
@@ -79,8 +75,7 @@ function parseAmount(value, trip) {
 }
 
 const tripFields = draft => input('title', 'title', draft.title, 'text', 'required maxlength="120"') + input('destination', 'destination', draft.destination, 'text', 'maxlength="150"') +
-  `<div class="field-row">${input('start', 'start', draft.start, 'date', 'required')}${input('end', 'end', draft.end, 'date', 'required')}</div>` +
-  select('currency', 'currency', currencyOptions(), draft.currency);
+  `<div class="field-row">${input('start', 'start', draft.start, 'date', 'required')}${input('end', 'end', draft.end, 'date', 'required')}</div>`;
 
 function linkTripDates() {
   const start = editor.querySelector('[name=start]');
@@ -142,18 +137,12 @@ function editSharedTrip(trip) {
 
 export function editTrip(trip) {
   if (trip?.shared) return editSharedTrip(trip);
-  const draft = trip ?? { id: id(), title: '', destination: '', start: today(), end: today(), currency: 'USD', budget: null, stops: [], bookings: [], expenses: [] };
+  const draft = trip ?? { id: id(), title: '', destination: '', start: today(), end: today(), currency: DEFAULT_CURRENCY, budget: null, stops: [], bookings: [], expenses: [] };
   openEditor(trip ? 'editTrip' : 'newTrip', tripFields(draft),
     async values => {
       if (values.end < values.start) throw new Error('dateError');
       if (draft.expenses.some(item => item.date && (item.date < values.start || item.date > values.end))) throw new Error('datesInUse');
-      let updated = confirmShrink(draft, values.start, values.end) ? await setTripDates(draft, values.start, values.end) : draft;
-      if (values.currency !== draft.currency && (draft.budget != null || draft.bookings.some(item => item.cost != null) || draft.expenses.length)) {
-        if (!confirm(t('currencyPrompt'))) return;
-        const adjustment = 10 ** (currencyDigits(values.currency) - currencyDigits(draft.currency));
-        const convert = value => value == null ? null : Math.round(value * adjustment);
-        updated = { ...updated, budget: convert(draft.budget), bookings: draft.bookings.map(item => ({ ...item, cost: convert(item.cost) })), expenses: draft.expenses.map(item => ({ ...item, amount: convert(item.amount) })) };
-      }
+      const updated = confirmShrink(draft, values.start, values.end) ? await setTripDates(draft, values.start, values.end) : draft;
       await persist({ ...updated, ...values, title: validateName(values.title) });
       if (!trip) navigate(href('itinerary', { tripId: draft.id }), { replace: true });
     },

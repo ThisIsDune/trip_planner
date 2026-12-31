@@ -151,7 +151,6 @@ export const labels = {
   offlineReady: ['Ready offline','可离线使用'], offline: ['Offline','离线'], markBooked: ['Mark booked','标记为已预订'],
   markTodo: ['Mark to book','标记为待预订'], fileTypeError: ['Choose a PDF, PNG, JPEG, or WebP file.','请选择 PDF、PNG、JPEG 或 WebP 文件。'],
   fromBooking: ['Booking','预订'], manual: ['Expense','开支'],
-  currencyPrompt: ['Change the currency label for all existing amounts? Amounts will stay the same.','更改所有现有金额的货币？金额数值将保持不变。'],
   datesInUse: ['Choose dates that include your existing stops and bookings.','请选择包含已有停留点和预订的日期范围。'],
   invalidName: ['Enter a name.','请输入名称。'], missingRecord: ['This trip is no longer available.','此旅行已不可用。'],
   fileSizeError: ['Each ticket file must be 10 MB or smaller.','每份票券文件不能超过 10 MB。'],

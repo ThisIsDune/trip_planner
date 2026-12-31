@@ -1,6 +1,7 @@
 // Supabase calls: snapshot, versioned update and RPCs with request IDs (IMPLEMENTATION.md §1.3, §4.1, §4.3).
 // Every failure becomes an ApiError whose code is a strings.js key the UI can show.
 import { authClient } from './auth.js';
+import { DEFAULT_CURRENCY } from './model.js';
 
 export class ApiError extends Error {
   constructor(code, current = null) {
@@ -67,7 +68,7 @@ export async function updateVersioned(table, id, version, values, columns) {
 
 export const createTrip = (request, values) => rpc('create_trip', {
   p_request_id: request, p_title: values.title, p_destination: values.destination,
-  p_start: values.start, p_end: values.end, p_currency: values.currency ?? 'USD'
+  p_start: values.start, p_end: values.end, p_currency: values.currency ?? DEFAULT_CURRENCY
 });
 
 export async function deleteSharedTrip(tripId) {

@@ -1,5 +1,5 @@
 // My trips, the New trip sheets and the Who's going sheet (design screens 0, 42–48).
-import { id } from '../model.js';
+import { id, DEFAULT_CURRENCY } from '../model.js';
 import { arrangeTrips, tripStatus } from '../countdown.js';
 import { readTripDraft, sameTrips, tripFromDraft } from '../trip-draft.js';
 import { tripDays } from '../itinerary.js';
@@ -107,7 +107,7 @@ function scratch() {
             await refreshList();
           } else {
             const trip = { id: id(), title: values.title.trim(), destination: values.destination.trim(), start: values.start, end: values.end,
-              currency: 'USD', budget: null, stops: [], bookings: [], expenses: [] };
+              currency: DEFAULT_CURRENCY, budget: null, stops: [], bookings: [], expenses: [] };
             await persist(trip);
             tripId = trip.id;
           }

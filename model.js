@@ -1,5 +1,8 @@
 export const id = () => crypto.randomUUID();
 
+// Starting currency for a new trip; each amount can still use its own currency.
+export const DEFAULT_CURRENCY = 'EUR';
+
 export function currencyDigits(currency) {
   return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
 }

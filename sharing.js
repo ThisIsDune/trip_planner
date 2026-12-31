@@ -79,7 +79,9 @@ export const readInviteToken = hash => /^#([0-9a-f]{64})$/.exec(hash ?? '')?.[1]
 export function tripPatch(values) {
   return {
     title: values.title.trim(), destination: (values.destination ?? '').trim(),
-    start_date: values.start, end_date: values.end, currency: values.currency
+    start_date: values.start, end_date: values.end,
+    // The trip editor no longer asks for a currency (amounts carry their own), so only send it when given.
+    ...(values.currency ? { currency: values.currency } : {})
   };
 }
 
