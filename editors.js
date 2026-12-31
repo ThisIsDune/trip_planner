@@ -13,8 +13,8 @@ import { deleteSharedTrip, updateVersioned } from './api.js';
 import { account, refreshTrip, refreshList } from './sync.js';
 import { can, tripPatch, tripValues } from './sharing.js';
 import { stopsOutside, tripDays } from './itinerary.js';
-import { bandStart, bookingCodes, codeFor, isBandBooking, isJourney, journeyTitle, myMemberId, travelersOf } from './travelers.js';
-import { deleteBooking, deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
+import { bandStart, codeFor, duplicateImport, isBandBooking, isJourney, journeyCodes, journeyTitle, myMemberId, normalizeJourney, sheetButtons, travelersOf } from './travelers.js';
+import { deleteBooking, leaveBooking, deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
 import { prepareFile, removeTripFiles } from './files.js';
 
 const editor = document.querySelector('#editor');
@@ -30,7 +30,8 @@ const currencyOptions = () => {
   return Intl.supportedValuesOf('currency').map(code => [code, code + ' · ' + names.of(code)]);
 };
 
-export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove') {
+// deletion: { prompt, done } override the delete confirmation and the announcement after it.
+export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove', deletion = {}) {
   editor.innerHTML = `<form><div class="section-head"><div class="item-actions"><h2 id="editor-title">${t(title)}</h2>${title === 'addBooking' ? button('importBooking', 'import') : ''}</div>${button('close', 'close-editor', '', 'quiet')}</div>
     <div class="form-fields">${fields}</div><p class="error" role="alert"></p>
     <div class="form-actions">${onDelete ? button(deleteLabel, 'delete-item', '', 'danger') : ''}<div>${button('cancel', 'close-editor')}<button class="primary" type="submit">${t('save')}</button></div></div></form>`;
@@ -45,7 +46,7 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
       editor.close();
       // A deleted item's sheet has nothing left to show: return to the page it was opened from.
       if (!deleting || !closeSheet()) render();
-      announce(t(deleting ? 'deleted' : 'saved'));
+      announce(t(deleting ? deletion.done ?? 'deleted' : 'saved'));
     } catch (error) {
       // Inputs stay in the form; a conflict also shows what the other traveler saved (§4.3).
       editor.querySelector('.error').textContent = (labels[error.message] ? t(error.message) : t('saveError')) + (error.detail ? ' ' + error.detail : '');
@@ -62,7 +63,7 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
     void run(() => onSave(values, files, removed));
   });
   editor.querySelector('[data-action="delete-item"]')?.addEventListener('click', () => {
-    if (!state.busy && confirm(t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete, { deleting: deleteLabel !== 'deleteTrip' });
+    if (!state.busy && confirm(deletion.prompt ?? t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete, { deleting: deleteLabel !== 'deleteTrip' });
   });
   editor.querySelectorAll('[data-action="close-editor"]').forEach(control => control.addEventListener('click', () => editor.close()));
   editor.showModal();
@@ -277,7 +278,7 @@ export function importBooking(trip, onImport) {
       error.textContent = t('importNothingFound');
       return;
     }
-    if (duplicateReference(trip, draft.reference)) {
+    if (duplicateImport(trip.bookings, draft)) {
       error.textContent = t('importDuplicate');
       return;
     }
@@ -421,9 +422,15 @@ function setupGmailPicker(trip, apply) {
   void prepare();
 }
 
-function duplicateReference(trip, reference) {
-  const normalized = reference.trim().toLowerCase();
-  return Boolean(normalized) && trip.bookings.some(item => item.reference?.trim().toLowerCase() === normalized);
+// The Edit form's delete button follows the booking sheet: Delete, Remove me, or nothing for an editor off a journey
+// or on a journey others share (itinerary band design, "Remove me").
+function deleteAction(trip, booking, myId) {
+  const action = booking ? sheetButtons(trip, booking, myId).secondary : null;
+  if (action === 'removeMe') {
+    return [() => leaveBooking(trip, booking, myId), 'removeMe', { prompt: tf('leaveBookingPrompt', { booking: booking.title }), done: 'removedFromBooking' }];
+  }
+  if (action === 'delete') return [() => deleteBooking(trip, booking), 'remove', { prompt: tf('deleteBookingPrompt', { booking: booking.title }) }];
+  return [null];
 }
 
 // forTask: the to-do whose Import button started this, preselected in the match review.
@@ -465,7 +472,7 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
       `<label class="check"><input type="checkbox" name="traveler" value="${e(member.id)}" ${onBooking.includes(member.id) ? 'checked' : ''}> ${e(member.id === myId ? t('you') : member.name || t('traveler'))}</label>`).join('')}</fieldset>` : '') +
     notes(booking?.notes) +
     `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple></label>
-    <p class="muted">${t(shared ? 'fileLimitsShared' : 'fileLimits')}</p>` +
+    <p class="muted" data-file-limits>${t(shared ? 'fileLimitsShared' : 'fileLimits')}</p>` +
     files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join(''),
     async (values, attachments, removed) => {
       if (values.bookingStart && values.bookingEnd && values.bookingEnd < values.bookingStart) throw new Error('bookingDateOrder');
@@ -476,13 +483,12 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
       if (shared && !travelers.length) throw new Error('travelerRequired');
       // Kind belongs to transport only; journey fields only to flights, trains and ferries.
       data.kind = data.category === 'transport' ? data.kind ?? '' : '';
+      Object.assign(data, normalizeJourney(data));
       const journey = isJourney(data);
-      if (!journey) Object.assign(data, { number: '', from: '', to: '' });
-      else if (data.kind === 'flight') Object.assign(data, { from: data.from.trim().toUpperCase(), to: data.to.trim().toUpperCase() });
       if (journey && !data.title.trim()) data.title = journeyTitle(data);
       const task = imported ? trip.bookings.find(item => item.id === taskId && item.status === 'todo') : null;
       if (task && task.category !== data.category) throw new Error('taskCategoryMismatch');
-      if (imported && duplicateReference(trip, data.reference)) throw new Error('importDuplicate');
+      if (imported && duplicateImport(trip.bookings, data, task?.id)) throw new Error('importDuplicate');
       const existing = task ?? booking;
       const fields = { ...data, ...(importedProvider ? { provider: importedProvider } : {}), title: validateName(data.title), partySize: data.partySize ? Number(data.partySize) : null,
         stopId: link?.startsWith('stop:') ? link.slice(5) : '', date: link === 'date' ? date : '' };
@@ -493,19 +499,18 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
         saveOptions.travelers = travelers;
         saveOptions.myId = myId;
         if (isJourney(item)) {
-          // The saver's own code is the field; the other travelers get the reference only where they have none (R6).
-          saveOptions.codes = { ...bookingCodes(item, travelers, existing?.codes), ...(travelers.includes(myId) ? { [myId]: (data.reference ?? '').trim() } : {}) };
-          if (added.length && !travelers.includes(myId)) throw new Error('ticketNeedsTraveler');
+          // The reference field is the saver's own code; each traveler sees and edits only their own code and ticket.
+          saveOptions.codes = journeyCodes(item, travelers, myId, added.length);
           saveOptions.fileMember = myId;
         }
       }
       await saveBooking(trip, existing, item, saveOptions);
-    }, booking ? () => deleteBooking(trip, booking) : null);
+    }, ...deleteAction(trip, booking, myId));
   // Choosing a ticket file suggests the booking is done; the traveler can still change it before saving.
   editor.querySelector('[name=files]').addEventListener('change', event => {
     if (event.target.files.length) editor.querySelector('[name=status]').value = 'booked';
   });
-  if (shared) editor.querySelector('.form-fields').insertAdjacentHTML('afterbegin', `<p class="explainer-note" role="note">${t('sharedWithTravelers')}</p>`);
+  if (shared) editor.querySelector('.form-fields').insertAdjacentHTML('afterbegin', `<p class="explainer-note" role="note" data-share-note>${t('sharedWithTravelers')}</p>`);
   const link = editor.querySelector('[name=link]');
   const date = editor.querySelector('[name=date]');
   const category = editor.querySelector('[name=category]');
@@ -527,6 +532,11 @@ export function editBooking(trip, bookingId, { startImport = false, forTask = ''
     const now = current();
     editor.querySelector('[data-kind-field]').hidden = category.value !== 'transport';
     editor.querySelector('[data-journey-fields]').hidden = !isJourney(now);
+    // On a shared trip a journey's code and files are the saver's own; everything else is shared with the trip.
+    if (shared) {
+      editor.querySelector('[data-share-note]').textContent = t(isJourney(now) ? 'sharedWithTravelersJourney' : 'sharedWithTravelers');
+      editor.querySelector('[data-file-limits]').textContent = t(isJourney(now) ? 'fileLimitsPersonal' : 'fileLimitsShared');
+    }
     titleInput.required = !isJourney(now);
     for (const name of ['from', 'to']) {
       const place = editor.querySelector(`[name=${name}]`);

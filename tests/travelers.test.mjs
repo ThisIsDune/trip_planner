@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canWritePersonal, codeFor, sheetButtons, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, writableCodes, bookingCodes, bandStart, personalFile, travelersOf } from '../travelers.js';
+import { canWritePersonal, codeFor, sheetButtons, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, writableCodes, journeyCodes, normalizeJourney, duplicateImport, replacedFiles, sharedFiles, bandStart, personalFile, travelersOf } from '../travelers.js';
 
 const members = [
   { id: 'a', userId: 'ua', state: 'active', role: 'organizer' },
@@ -40,10 +40,47 @@ test('codeFor uses personal codes on shared journeys and reference elsewhere', (
   assert.equal(codeFor(shared(), { kind: 'car_rental', reference: 'C1', codes: {} }, 'a'), 'C1');
 });
 
-test('personalFile finds the file owned by a member', () => {
+test('personalFile finds the newest file owned by a member', () => {
   const booking = { files: [{ id: 'f1', memberId: '' }, { id: 'f2', memberId: 'a' }] };
   assert.equal(personalFile(booking, 'a').id, 'f2');
   assert.equal(personalFile(booking, 'b'), null);
+  assert.equal(personalFile({ files: [...booking.files, { id: 'f3', memberId: 'a' }] }, 'a').id, 'f3');
+});
+
+test('a new pass replaces the member\'s earlier personal files only', () => {
+  const files = [{ id: 'shared', memberId: '' }, { id: 'old', memberId: 'a' }, { id: 'gone', memberId: 'a' }, { id: 'theirs', memberId: 'b' }];
+  assert.deepEqual(replacedFiles(files, 'a', 1, ['gone']), ['old']);
+  assert.deepEqual(replacedFiles(files, 'a', 0), []);
+  assert.deepEqual(replacedFiles(files, null, 1), []);
+});
+
+test('shared files on a journey stay listed; personal ones do not', () => {
+  const files = [{ id: 'eticket', memberId: '' }, { id: 'pass', memberId: 'a' }];
+  assert.deepEqual(sharedFiles(shared(), { kind: 'flight', files }).map(f => f.id), ['eticket']);
+  assert.deepEqual(sharedFiles(shared(), { category: 'stay', files }).map(f => f.id), ['eticket', 'pass']);
+  assert.deepEqual(sharedFiles(local, { kind: 'flight', files: [{ id: 'mine', memberId: '' }] }), []);
+});
+
+test('journey form values: numbers upper-cased, flight places as codes, same-day end', () => {
+  const flight = normalizeJourney({ kind: 'flight', number: ' ba  2584 ', from: 'lhr', to: ' vce', bookingStart: '2027-01-23', bookingEnd: '', bookingEndTime: '09:05' });
+  assert.deepEqual([flight.number, flight.from, flight.to, flight.bookingEnd], ['BA 2584', 'LHR', 'VCE', '2027-01-23']);
+  const train = normalizeJourney({ kind: 'train', number: 'fr 9512', from: 'Venezia', to: 'Milano', bookingStart: '2027-01-26', bookingEnd: '', bookingEndTime: '' });
+  assert.deepEqual([train.number, train.to, train.bookingEnd], ['FR 9512', 'Milano', '']);
+  assert.equal(normalizeJourney({ kind: 'ferry', number: ' Moby  Aki ', from: '', to: '' }).number, 'Moby  Aki');
+  assert.deepEqual(normalizeJourney({ kind: '', category: 'stay', number: 'x', from: 'y', to: 'z' }), { kind: '', category: 'stay', number: '', from: '', to: '' });
+});
+
+test('a re-imported journey is a duplicate by my code or by number and day', () => {
+  const bookings = [
+    { id: 'f', kind: 'flight', number: 'BA 2584', bookingStart: '2027-01-23', reference: '', codes: { a: 'QX7T2M' } },
+    { id: 'h', category: 'stay', reference: 'HOTEL1', codes: {} }
+  ];
+  assert.equal(duplicateImport(bookings, { reference: 'qx7t2m' }), true);
+  assert.equal(duplicateImport(bookings, { kind: 'flight', number: 'BA 2584', date: '2027-01-23', reference: 'OTHER' }), true);
+  assert.equal(duplicateImport(bookings, { kind: 'flight', number: 'BA 2584', date: '2027-01-24' }), false);
+  assert.equal(duplicateImport(bookings, { reference: 'HOTEL1' }), true);
+  assert.equal(duplicateImport(bookings, { reference: 'HOTEL1' }, 'h'), false, 'the to-do being completed');
+  assert.equal(duplicateImport(bookings, { reference: '' }), false);
 });
 
 test('canWritePersonal is false for viewers and for editors off the booking', () => {
@@ -69,11 +106,12 @@ test('journeyTitle builds flight and train titles', () => {
   assert.equal(journeyTitle({ kind: 'flight', number: 'BA 1' }), 'BA 1');
 });
 
-test('writableCodes: none when the caller is off the booking, else only travelers', () => {
+test('writableCodes: only the caller\'s own code, and only when the caller is on the booking', () => {
   const codes = { a: 'A', b: 'B', c: 'C' };
   assert.deepEqual(writableCodes(codes, ['a', 'b'], 'c'), {});
   assert.deepEqual(writableCodes(codes, ['a', 'b'], ''), {});
-  assert.deepEqual(writableCodes(codes, ['a', 'b'], 'a'), { a: 'A', b: 'B' });
+  assert.deepEqual(writableCodes(codes, ['a', 'b'], 'a'), { a: 'A' }, 'never another traveler\'s code');
+  assert.deepEqual(writableCodes({ b: 'B' }, ['a', 'b'], 'a'), {});
 });
 
 test('myMemberId returns blank for a missing user', () => {
@@ -94,6 +132,12 @@ test('sheetButtons: viewer on flight gets openPass only when a file exists, neve
   assert.deepEqual(sheetButtons(shared('viewer'), withPass, 'v'), { primary: 'openPass', secondary: null, edit: false });
 });
 
+test('sheetButtons: only the sole traveler deletes a shared journey (the Edit form follows this)', () => {
+  assert.equal(sheetButtons(shared(), { kind: 'flight', travelers: ['b'], files: [] }, 'b').secondary, 'delete');
+  assert.equal(sheetButtons(shared(), { kind: 'train', travelers: [], files: [] }, 'b').secondary, 'removeMe', 'no rows means everyone');
+  assert.equal(sheetButtons(shared(), { kind: 'ferry', travelers: ['a'], files: [] }, 'b').secondary, null);
+});
+
 test('sheetButtons: editor off the flight gets edit and no delete', () => {
   const flight = { kind: 'flight', travelers: ['a'], files: [{ id: 'f', memberId: 'a' }] };
   assert.deepEqual(sheetButtons(shared(), flight, 'b'), { primary: null, secondary: null, edit: true });
@@ -107,10 +151,13 @@ test('sheetButtons: local trip flight gets delete, a stay opens its shared file'
   assert.deepEqual(sheetButtons(shared(), stay, 'b'), { primary: 'openFile', secondary: 'delete', edit: true });
 });
 
-test('reference fills missing traveler codes only', () => {
-  assert.deepEqual(bookingCodes({ kind: 'flight', reference: 'NEW' }, ['a', 'b'], { a: 'OLD' }), { b: 'NEW' });
-  assert.deepEqual(bookingCodes({ kind: 'flight', reference: ' ' }, ['a', 'b'], {}), {});
-  assert.deepEqual(bookingCodes({ kind: 'stay', reference: 'X' }, ['a'], {}), {});
+test('a journey\'s reference is the saver\'s own code only', () => {
+  assert.deepEqual(journeyCodes({ kind: 'flight', reference: ' NEW ' }, ['a', 'b'], 'a'), { a: 'NEW' });
+  assert.deepEqual(journeyCodes({ kind: 'flight', reference: '' }, ['a', 'b'], 'a'), { a: '' }, 'clearing my code');
+  assert.deepEqual(journeyCodes({ kind: 'flight', reference: '' }, ['b'], 'a'), {});
+  assert.deepEqual(journeyCodes({ kind: 'stay', reference: 'X' }, ['b'], 'a'), {});
+  assert.throws(() => journeyCodes({ kind: 'flight', reference: 'QX7T2M' }, ['b'], 'a'), { message: 'codeNeedsTraveler' });
+  assert.throws(() => journeyCodes({ kind: 'train', reference: '' }, ['b'], 'a', 1), { message: 'ticketNeedsTraveler' });
 });
 
 test('band bookings pinned to a day keep it as their start date', () => {

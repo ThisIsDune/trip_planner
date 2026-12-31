@@ -33,6 +33,14 @@ test('bookings map to database columns with one placement', () => {
   assert.deepEqual([onDay.stop_id, onDay.itinerary_date, onDay.party_size, onDay.booking_url, onDay.status], [null, '2027-05-12', null, 'https://example.com/b', 'todo']);
 });
 
+test('flight and train numbers are saved upper-cased; ferry names as typed', () => {
+  const base = { title: 'x', category: 'transport', status: 'booked', from: 'lhr', to: 'vce' };
+  assert.equal(bookingRow({ ...base, kind: 'flight', number: 'ba  2584' }).service_number, 'BA 2584');
+  assert.equal(bookingRow({ ...base, kind: 'train', number: 'fr 9512', from: '', to: '' }).service_number, 'FR 9512');
+  assert.equal(bookingRow({ ...base, kind: 'ferry', number: 'Moby Aki', from: '', to: '' }).service_number, 'Moby Aki');
+  assert.equal(bookingRow({ ...base, kind: 'flight', number: 'BA 1', reference: 'QX7T2M' }).confirmation_code, '', 'a journey code is personal');
+});
+
 test('booking details are a sheet over Bookings', () => {
   assert.equal(href('booking', { tripId: 't', bookingId: 'b' }), '/trips/t/bookings/b');
   assert.deepEqual(parse('/trips/t/bookings/b'), { name: 'bookings', sheet: 'booking', params: { tripId: 't', bookingId: 'b' }, query: {} });

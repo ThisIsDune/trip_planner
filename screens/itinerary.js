@@ -8,7 +8,7 @@ import { canEditContent } from '../sharing.js';
 import { reorderStop } from '../plan.js';
 import { sheet as stopSheet } from './stop.js';
 import { account } from '../sync.js';
-import { bandItems, waitNote } from '../band.js';
+import { bandItems, waitNote, waitWording } from '../band.js';
 import { durationText } from '../times.js';
 import { isJourney, journeyTitle, myMemberId } from '../travelers.js';
 
@@ -109,15 +109,21 @@ function bandDetail(item) {
   return t(moment === 'checkin' ? 'checkIn' : 'checkOut');
 }
 
+// "2h 35m until Leo lands", "1h 25m before your train with Maya": the gap to the next journey heading the same way.
+function waitText(wait, myId, nameOf) {
+  const { key, names } = waitWording(wait, myId);
+  const list = new Intl.ListFormat(state.locale, { type: 'conjunction' }).format(names.map(id => id === myId ? t('youInList') : nameOf(id)));
+  return tf(key, { time: durationText(wait.minutes, state.locale), names: list, kind: t((wait.kind || 'flight') + 'Word') });
+}
+
 export function bandHtml(trip, day) {
   const myId = myMemberId(trip, account.user?.id);
   const items = bandItems(trip, day, myId);
   if (!items.length) return '';
-  const nameOf = id => id === myId ? t('you') : trip.members.find(member => member.id === id)?.name || t('traveler');
+  const nameOf = id => trip.members.find(member => member.id === id)?.name || t('traveler');
   const rows = items.map((item, index) => {
     const wait = waitNote(items, index);
-    const note = wait ? e(tf(item.moment === 'arrive' ? 'waitUntilLands' : 'waitBeforeFlight',
-      { time: durationText(wait.minutes, state.locale), names: wait.otherWho.map(nameOf).join(', ') })) : '';
+    const note = wait ? e(waitText(wait, myId, nameOf)) : '';
     return `<a class="band-row" href="${bookingHref(trip, item.booking)}"><span class="band-time">${item.time ? e(formatTime(item.time)) : ''}</span>
       <span class="band-dot${item.mine ? ' mine' : ''}" aria-hidden="true"></span>
       <span class="band-text"><b>${bandTitle(trip, item, myId)}</b><span>${e(bandDetail(item))}</span></span>${note ? `<span class="band-gap">${note}</span>` : ''}</a>`;

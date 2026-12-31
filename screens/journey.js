@@ -1,15 +1,15 @@
 // The booking sheet for flights, trains, ferries, stays and car rentals (itinerary band design, "Details: 2. Journey").
 // The journey is shared; the confirmation and ticket rows belong to whoever opens it.
 import { href } from '../router.js';
-import { state, t, tf, e, dateText, formatTime, announce, sheetHead, closeSheet, render, avatar } from '../ui.js';
+import { state, t, tf, e, dayText, formatTime, announce, sheetHead, closeSheet, render, avatar } from '../ui.js';
 import { editBooking } from '../editors.js';
 import { canEditContent } from '../sharing.js';
 import { attachFiles, deleteBooking, leaveBooking } from '../plan.js';
 import { prepareFile } from '../files.js';
 import { account } from '../sync.js';
-import { bandItems } from '../band.js';
+import { bandItems, endOf } from '../band.js';
 import { durationText, flightMinutes } from '../times.js';
-import { codeFor, isJourney, journeyTitle, myFile, myMemberId, personalFile, sheetButtons, travelersOf } from '../travelers.js';
+import { codeFor, isJourney, journeyTitle, myFile, myMemberId, sharedFiles, sheetButtons, travelersOf } from '../travelers.js';
 import { saving } from './stop.js';
 import { fileState, loadPinned, openFileLink, resetStaged, stagedFor } from './bookings.js';
 
@@ -24,9 +24,10 @@ const dayCount = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 
 // One end of the journey: a label, a large line and a small line.
 function end(booking, side) {
   const start = side === 'start';
-  const date = start ? booking.bookingStart : booking.bookingEnd;
+  const date = start ? booking.bookingStart : endOf(booking);
   const time = (start ? booking.bookingStartTime : booking.bookingEndTime) ?? '';
-  const dateLine = date ? dateText(date) : '';
+  // "Sat, Jan 23": short enough to keep each end on two lines at phone width.
+  const dateLine = date ? dayText(date) : '';
   if (booking.kind === 'flight') {
     return { label: withoutColon(t(start ? 'bandDeparts' : 'bandLands')), big: (start ? booking.from : booking.to) || '–',
       sub: [time && formatTime(time), dateLine].filter(Boolean).join(', ') };
@@ -40,10 +41,10 @@ function end(booking, side) {
 function between(booking) {
   if (booking.kind === 'flight') {
     const minutes = flightMinutes({ from: booking.from, to: booking.to, startDate: booking.bookingStart, startTime: booking.bookingStartTime,
-      endDate: booking.bookingEnd, endTime: booking.bookingEndTime });
+      endDate: endOf(booking), endTime: booking.bookingEndTime });
     return minutes == null || minutes < 0 ? '' : durationText(minutes, state.locale);
   }
-  if (isJourney(booking) || !booking.bookingStart || !booking.bookingEnd) return '';
+  if (isJourney(booking) || !booking.bookingStart || !endOf(booking)) return '';
   const n = dayCount(booking.bookingStart, booking.bookingEnd);
   return n > 0 ? tf(booking.kind === 'car_rental' ? 'daysN' : 'nightsN', { n }) : '';
 }
@@ -96,17 +97,12 @@ export function journeySheet(trip, booking) {
         `<button type="button" class="quiet" data-unstage="${index}" aria-label="${e(t('removeFile') + ' · ' + file.name)}">${t('unstage')}</button>`)));
     }
   }
+  // Others on the journey are names only: each traveler sees just their own code and ticket.
   if (journey && trip.shared && on) {
     const others = who.filter(id => id !== myId);
-    if (others.length) {
-      const lines = others.map(id => {
-        const file = personalFile(booking, id);
-        return `<span class="v">${e(tf(file ? 'otherSaved' : 'otherMissing', { name: nameOf(id) }))}${file ? ` <a class="quiet-link" href="${ticketHref(trip, file)}">${t('openLink')}</a>` : ''}</span>`;
-      }).join('');
-      rows.push(`<li><div><b>${e(t('othersOnThis').replace('{kind}', kind))}</b>${lines}</div></li>`);
-    }
+    if (others.length) rows.push(fieldRow(e(t('othersOnThis').replace('{kind}', kind)), e(others.map(nameOf).join(state.locale === 'en' ? ', ' : '、')), bookingFaces(trip, others, myId)));
   }
-  if (!journey) booking.files.forEach(file => rows.push(fieldRow(e(file.name), e(fileState(trip, file)), openFileLink(trip, file))));
+  sharedFiles(trip, booking).forEach(file => rows.push(fieldRow(e(file.name), e(fileState(trip, file)), openFileLink(trip, file))));
   if (booking.notes) rows.push(fieldRow(t('notes'), e(booking.notes)));
 
   const shared = booking.files[0];
