@@ -1,0 +1,392 @@
+<title>Bookings tab redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Trip planner Bookings tab, chosen design: a compact list with All, To book and Booked filters, a booking details sheet, and a New booking flow that starts with a grid of kinds. One form template per kind: flight, train or ferry, car rental, stay, ticket and other. Shown as phone screens on a review board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600&display=swap">
+<style>
+/* Review board around literal phone screens. The phones keep the app's light palette in both themes. */
+:root {
+  --bg: #f4f5ef; --text: #182e25; --soft: #53665c; --line: #d8ded4; --tagbg: #d7f47c; --tagfg: #143e30;
+  --display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --paper: #f9f9f3; --ink: #182e25; --evergreen: #19533a; --deep: #143e30; --lime: #d7f47c;
+  --mist: #e5ede2; --muted: #53665c; --divider: #d8ded4; --face: #f3d9a8; --danger: #9b2b29; --field: #bdcfc5; --white: #fff;
+  --t-blue-bg: #dbe7f3; --t-blue: #2d5b8a; --t-plum-bg: #ece2f0; --t-plum: #6e3f73; --t-green-bg: #d9efe6; --t-green: #1d6b4f; --t-grey-bg: #e8eae6;
+  --warn-bg: #fbe3d3; --warn: #9a4a1f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --bg: #0f1814; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; }
+}
+:root[data-theme="dark"] { color-scheme: dark; --bg: #0f1814; --text: #e6ede7; --soft: #9fb3a8; --line: #2a3a33; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+.wrap { max-width: 1140px; margin: 0 auto; display: grid; gap: 48px; }
+h1, h2, h3, h4, p { margin: 0; text-wrap: balance; }
+.intro { display: grid; gap: 14px; max-width: 74ch; }
+.intro h1 { font-family: var(--display); font-weight: 500; font-size: clamp(34px, 6vw, 50px); line-height: 1.05; letter-spacing: -.015em; }
+.intro p, .intro li { color: var(--soft); font-size: 16px; }
+.intro ul, .notes ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.intro b, .notes b { color: var(--text); font-weight: 650; }
+.concept { display: grid; gap: 22px; padding-bottom: 48px; border-bottom: 1px solid var(--line); }
+.notes { display: grid; gap: 10px; max-width: 72ch; }
+.notes h2 { font-family: var(--display); font-weight: 500; font-size: 30px; line-height: 1.12; }
+.notes p, .notes li { color: var(--soft); font-size: 14px; }
+.tag { justify-self: start; padding: 3px 10px; border-radius: 20px; background: var(--tagbg); color: var(--tagfg); font-size: 13px; font-weight: 700; }
+.phones { display: flex; align-items: flex-start; gap: 22px; overflow-x: auto; padding: 4px 2px 12px; scroll-snap-type: x proximity; min-width: 0; }
+.shot { flex: 0 0 auto; display: grid; align-content: start; gap: 10px; scroll-snap-align: start; }
+.caption { font-size: 13px; color: var(--soft); font-weight: 600; }
+
+/* Phone */
+.phone { width: 340px; border-radius: 34px; background: var(--paper); color: var(--ink); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--divider), 0 18px 40px -24px #143e3066; font: 15px/1.45 var(--body); display: flex; flex-direction: column; }
+.top { display: flex; align-items: center; justify-content: space-between; margin: 0 18px; min-height: 52px; border-bottom: 1px solid var(--divider); }
+.brand { font-weight: 700; font-size: 15px; color: var(--deep); }
+.sync { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.sync::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #2e9a63; }
+.phone main { padding: 16px 18px 22px; display: grid; gap: 14px; align-content: start; }
+.ph { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ph h3 { font-size: 26px; letter-spacing: -.01em; line-height: 1.1; }
+.phone .muted { color: var(--muted); font-size: 13px; }
+.pill { display: inline-flex; align-items: center; min-height: 34px; padding: 6px 14px; border-radius: 30px; background: var(--mist); color: var(--deep); font-weight: 650; font-size: 13px; white-space: nowrap; }
+.pill.primary { background: var(--deep); color: var(--white); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips .pill { min-height: 32px; padding: 5px 12px; }
+.chips .pill.on { background: var(--deep); color: var(--white); }
+.chips .pill small { font-size: 12px; margin-left: 6px; opacity: .85; }
+.tabs { display: flex; background: var(--white); border-top: 1px solid var(--divider); padding: 6px 3px 10px; margin-top: auto; }
+.tabs span { flex: 1; text-align: center; font-size: 11.5px; color: var(--muted); padding: 8px 0; border-radius: 14px; }
+.tabs span.on { background: var(--mist); color: var(--evergreen); font-weight: 600; }
+
+/* Faces */
+.faces { display: inline-flex; flex: 0 0 auto; }
+.face { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--white); background: var(--face); color: var(--deep); font-weight: 700; font-size: 10.5px; }
+.face + .face { margin-left: -7px; }
+.face.me { background: var(--evergreen); color: var(--white); }
+.faces.big .face { width: 30px; height: 30px; font-size: 12.5px; }
+.faces.big .face + .face { margin-left: -9px; }
+
+/* Category tiles, as in Expenses ("Tinted tiles") */
+.tile { flex: 0 0 auto; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; }
+.tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tile.sm { width: 28px; height: 28px; border-radius: 9px; }
+.tile.sm svg { width: 16px; height: 16px; }
+.tile.flight, .tile.train, .tile.ferry, .tile.car { background: var(--t-blue-bg); color: var(--t-blue); }
+.tile.stay { background: var(--t-plum-bg); color: var(--t-plum); }
+.tile.ticket { background: var(--t-green-bg); color: var(--t-green); }
+.tile.food { background: var(--warn-bg); color: var(--warn); }
+.tile.other { background: var(--t-grey-bg); color: var(--muted); }
+
+/* Booking rows */
+.list { list-style: none; margin: 0; padding: 0; }
+.list > li { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-top: 1px solid var(--divider); }
+.list > li:last-child { border-bottom: 1px solid var(--divider); }
+.list .txt { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.list .txt b { font-weight: 650; font-size: 14.5px; }
+.list .txt span { font-size: 12.5px; color: var(--ink); }
+.list .txt span.m { color: var(--muted); }
+.list .end { display: grid; justify-items: end; gap: 5px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 700; background: var(--mist); color: var(--deep); white-space: nowrap; }
+.badge.todo { background: var(--warn-bg); color: var(--warn); }
+.badge.file::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #2e9a63; }
+.sec { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-top: 4px; }
+.sec h5 { margin: 0; font-size: 13px; font-weight: 700; color: var(--deep); }
+.sec span { font-size: 12px; color: var(--muted); }
+.link { color: var(--evergreen); font-weight: 650; font-size: 13.5px; white-space: nowrap; }
+
+/* Sheets */
+.host { background: #8a9a90; justify-content: flex-end; padding-top: 60px; }
+.behind { color: #ffffffcc; font-weight: 750; font-size: 22px; padding: 0 22px 10px; }
+.sheet { background: var(--white); border-radius: 26px 26px 0 0; padding: 12px 20px 22px; display: grid; gap: 13px; }
+.sheet::before { content: ""; width: 44px; height: 4px; border-radius: 4px; background: var(--divider); justify-self: center; }
+.sheet.form::before { display: none; }
+.sheet.form { padding-top: 18px; border-radius: 26px; }
+.host.formhost { padding-top: 22px; }
+.sh { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.sh .hd { display: flex; gap: 11px; align-items: center; min-width: 0; }
+.sh h4 { font-size: 21px; letter-spacing: -.01em; line-height: 1.15; }
+.sh p { margin-top: 2px; color: var(--muted); font-size: 13.5px; }
+.x { font-size: 22px; line-height: 1; color: var(--ink); }
+.btn { min-height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 30px; background: var(--mist); color: var(--deep); font-weight: 650; font-size: 14px; }
+.btn.primary { background: var(--evergreen); color: var(--white); }
+.btn.danger { color: var(--danger); }
+.stack { display: grid; gap: 8px; }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fine { color: var(--muted); font-size: 12.5px; }
+.fields { list-style: none; margin: 0; padding: 0; }
+.fields li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--divider); }
+.fields li > div { display: grid; gap: 2px; min-width: 0; }
+.fields b { font-size: 13.5px; font-weight: 650; }
+.fields span.v { font-size: 13px; color: var(--muted); }
+
+/* Journey ends (decided details sheet #2) */
+.journey { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; padding: 12px 14px; border-radius: 18px; background: var(--mist); }
+.journey .e { display: grid; gap: 1px; }
+.journey .e:last-child { text-align: right; }
+.journey .lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.journey .big { font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.journey .sub { font-size: 12px; }
+.journey .mid { align-self: center; display: grid; justify-items: center; gap: 3px; min-width: 56px; font-size: 11px; color: var(--muted); }
+.journey .mid i { display: block; width: 56px; height: 2px; background: var(--evergreen); position: relative; }
+.journey .mid i::after { content: ""; position: absolute; right: -2px; top: -3px; border: 4px solid transparent; border-left-color: var(--evergreen); border-right: 0; }
+.place { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--divider); font-size: 13px; }
+.place b { font-weight: 650; display: block; font-size: 13.5px; }
+.place span { color: var(--muted); }
+.filerow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--deep); color: var(--white); font-size: 13px; }
+.filerow b { flex: 1; font-weight: 650; }
+.filerow .go { color: var(--lime); font-weight: 700; }
+
+/* Form */
+.ff { display: grid; gap: 11px; }
+.f { display: grid; gap: 4px; min-width: 0; }
+.f > span:first-child { font-size: 12.5px; font-weight: 650; }
+.in { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; background: var(--white); box-shadow: inset 0 0 0 1px var(--field); font-size: 13.5px; color: var(--ink); min-width: 0; }
+.in.ph { color: #8a9890; }
+.in.sel { justify-content: space-between; }
+.in.sel::after { content: ""; flex: 0 0 auto; margin-left: auto; border: 5px solid transparent; border-top-color: var(--muted); border-bottom: 0; }
+.in.focus { box-shadow: inset 0 0 0 2px var(--evergreen); }
+.in.area { min-height: 54px; align-items: flex-start; padding-top: 10px; }
+.f small { font-size: 11.5px; color: var(--muted); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+.note { padding: 9px 12px; border-radius: 12px; background: var(--mist); font-size: 12px; color: var(--deep); }
+.removed { position: relative; padding: 8px 10px; border-radius: 12px; border: 1.5px dashed #c98b84; color: var(--danger); font-size: 12px; font-weight: 600; text-decoration: line-through; text-decoration-thickness: 1px; }
+.drop { border-radius: 12px; background: var(--white); box-shadow: 0 0 0 1px var(--divider), 0 12px 24px -12px #143e3055; overflow: hidden; }
+.drop > div { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px; border-top: 1px solid var(--divider); }
+.drop > div:first-child { border-top: 0; }
+.drop .ck { width: 18px; height: 18px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--field); display: inline-grid; place-items: center; font-size: 12px; color: var(--white); margin-left: auto; }
+.drop .ck.on { background: var(--evergreen); box-shadow: none; }
+.drop .ck.on::after { content: "✓"; }
+.drop .sub { color: var(--muted); font-size: 11.5px; }
+.drop .pin { color: var(--muted); }
+.toggles { display: flex; gap: 10px; flex-wrap: wrap; }
+.toggles > span { display: grid; justify-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
+.toggles .face { width: 36px; height: 36px; font-size: 13px; border: 0; box-shadow: 0 0 0 1px var(--divider); }
+.toggles .on .face { box-shadow: 0 0 0 2px var(--white), 0 0 0 4px var(--evergreen); }
+.toggles .off .face { opacity: .4; }
+.toggles .on { color: var(--deep); font-weight: 650; }
+.cityc { display: flex; gap: 6px; flex-wrap: wrap; }
+.cityc span { padding: 6px 11px; border-radius: 20px; font-size: 12.5px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--field); color: var(--deep); }
+.cityc span small { color: var(--muted); font-weight: 500; margin-left: 4px; }
+.cityc span.on { background: var(--deep); color: var(--white); box-shadow: none; }
+.cityc span.on small { color: #cfe0d6; }
+.cityc span.add { color: var(--evergreen); box-shadow: none; border: 1px dashed var(--field); }
+.derived { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--mist); font-size: 12.5px; }
+.derived b { font-weight: 650; font-size: 13.5px; }
+.derived div { flex: 1; display: grid; }
+.derived span { color: var(--muted); }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.grid4 > span { display: grid; justify-items: center; gap: 5px; padding: 9px 2px 8px; border-radius: 14px; font-size: 11.5px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--divider); }
+.grid4 > span.on { box-shadow: inset 0 0 0 2px var(--evergreen); background: var(--mist); }
+
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.grid3 > span { display: grid; justify-items: center; gap: 5px; padding: 11px 2px 9px; border-radius: 14px; font-size: 12px; font-weight: 600; text-align: center; box-shadow: inset 0 0 0 1px var(--divider); }
+.grid4.kinds > span { font-size: 11px; padding: 10px 2px 8px; text-align: center; }
+.grid4.kinds > span.email { box-shadow: none; border: 1px dashed var(--field); color: var(--evergreen); }
+.grid3 > span.email { box-shadow: none; border: 1px dashed var(--field); color: var(--evergreen); }
+.grid3 > span.on { box-shadow: inset 0 0 0 2px var(--evergreen); background: var(--mist); }
+.f { position: relative; }
+/* Suggestions push the fields below them down, so no field is ever hidden in a mockup. */
+.f > .drop { margin-top: 2px; }
+.import { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--divider); font-size: 13px; }
+.import div { flex: 1; display: grid; }
+.import b { font-weight: 650; }
+.import span { color: var(--muted); font-size: 12px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 12px; background: var(--mist); }
+.seg span { text-align: center; padding: 6px 4px; border-radius: 9px; font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.seg span.on { background: var(--white); color: var(--deep); box-shadow: 0 1px 2px #143e3033; }
+.note.lock { background: var(--t-blue-bg); color: var(--t-blue); }
+.hidden-note { padding: 9px 12px; border-radius: 12px; border: 1px dashed var(--field); font-size: 12px; color: var(--muted); }
+.addlink { font-size: 12.5px; font-weight: 650; color: var(--evergreen); }
+.title-preview { font-size: 12px; color: var(--muted); }
+.title-preview b { color: var(--deep); }
+.legend { display: grid; gap: 6px; max-width: 74ch; }
+.legend h3 { font-size: 15px; }
+.legend ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--soft); font-size: 14px; }
+.legend b { color: var(--text); }
+.open-q { display: grid; gap: 10px; max-width: 74ch; }
+.open-q h2 { font-family: var(--display); font-weight: 500; font-size: 30px; }
+.open-q li { color: var(--soft); font-size: 15px; }
+.open-q b { color: var(--text); }
+@media (max-width: 420px) { .phone { width: 304px; } }
+</style>
+
+<div class="wrap" id="board">
+  <section class="intro">
+    <h1>Bookings, redesigned</h1>
+    <p>Your pick from round 1 was design 10, <b>Pick a kind first</b>. This page takes it further: the list and the details sheet, then a New booking form for each kind. The sample is a ski week in South Tyrol, Jan 23–29, 2027, with four travelers.</p>
+    <ul>
+      <li><b>List filters:</b> All, To book and Booked. Saved files is gone. A green dot on a row still shows that its file is saved.</li>
+      <li><b>Eight tiles in two rows:</b> Flight, Train/ferry, Car rental, Stay, Ticket, Restaurant, Other, and From email. From email is drawn dashed because it isn't a kind.</li>
+      <li><b>Each form asks only what its kind needs.</b> There's no Category, Kind, City or "Show in itinerary" field. Places suggest what's already in the itinerary.</li>
+      <li><b>Every form ends with Cancel and Save.</b> Edit opens the same form, filled in. Delete is only on the details sheet, and the sheet has no Attach file.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(() => {
+const P = {
+  Y: { n: 'You', i: 'Y', me: true },
+  M: { n: 'Maya', i: 'M', c: '#f3d9a8' },
+  L: { n: 'Leo', i: 'L', c: '#cfe3f5' },
+  S: { n: 'Sam', i: 'S', c: '#f6d3dc' }
+};
+const ALL = ['Y', 'M', 'L', 'S'];
+const face = id => `<span class="face${P[id].me ? ' me' : ''}"${P[id].c ? ` style="background:${P[id].c}"` : ''} title="${P[id].n}">${P[id].i}</span>`;
+const faces = (ids, big) => `<span class="faces${big ? ' big' : ''}">${ids.map(face).join('')}</span>`;
+const names = ids => ids.length === 4 ? 'Everyone' : ids.map(id => P[id].n).join(', ');
+
+const ICON = {
+  flight: '<path d="M12 3a1.5 1.5 0 0 1 1.5 1.5v5l7 4.5v2l-7-2.2v4.2l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.2l-7 2.2v-2l7-4.5v-5A1.5 1.5 0 0 1 12 3z"/>',
+  train: '<rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12M9 16l-2 4M15 16l2 4M9.5 13h0M14.5 13h0"/>',
+  ferry: '<path d="M3 14h18l-2.5 5h-13zM7 14v-4h10v4M12 10V5"/>',
+  car: '<path d="M4 16v-3.5L6 7h12l2 5.5V16zM4 12.5h16"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
+  stay: '<path d="M3 19V6M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11.5" r="1.6"/>',
+  ticket: '<path d="M3.5 8a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v2.2a2 2 0 0 0 0 3.6V16a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-2.2a2 2 0 0 0 0-3.6z"/><path d="M14.5 7.5v9" stroke-dasharray="1.5 2.2"/>',
+  food: '<path d="M6 3v6a2 2 0 0 0 4 0V3M8 11v10M17 21V3c-2 1.4-3 4-3 8h3"/>',
+  // Other: a calendar with a check, "something booked for a day". Three dots read as a More menu.
+  other: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6l8.5 7 8.5-7"/>'
+};
+// Train or ferry is one kind; its rows keep the train or ferry glyph so you can tell them apart.
+const KIND = { flight: 'Flight', train: 'Train/ferry', ferry: 'Train/ferry', car: 'Car rental', stay: 'Stay', ticket: 'Ticket', food: 'Restaurant', other: 'Other' };
+const tile = (k, sm) => `<span class="tile ${k === 'mail' ? 'other' : k}${sm ? ' sm' : ''}" role="img" aria-label="${KIND[k] ?? 'From email'}"><svg viewBox="0 0 24 24">${ICON[k]}</svg></span>`;
+
+const B = {
+  flight: { k: 'flight', t: 'BA 2584 VCE', d: 'LHR 9:05am → VCE 12:20pm · Sat, Jan 23', who: ['Y', 'M'], file: true },
+  car: { k: 'car', t: 'Car rental', d: 'Budget · VCE airport · Jan 23 – Jan 29', who: ['Y', 'M', 'L'], file: true,
+    a: { l: 'Pick up', big: '1pm', sub: 'Sat, Jan 23' }, b: { l: 'Return', big: '10am', sub: 'Fri, Jan 29' }, mid: '6 days' },
+  train: { k: 'train', t: 'RJ 85 Bolzano', d: 'Bressanone 8:12am → Bolzano 8:41am · Wed, Jan 27', who: ['L', 'S'] },
+  hotel: { k: 'stay', t: 'Garni Zatzerhof', d: 'Varna · 6 nights · Jan 23 – Jan 29', who: ALL },
+  ski: { k: 'ticket', t: 'Dolomiti Superski', d: '5-day pass · Jan 24 – Jan 28', who: ALL, file: true },
+  cable: { k: 'ticket', t: 'Seceda cable car', d: 'Ortisei · 10am · Mon, Jan 25', who: ['Y', 'M'], todo: true }
+};
+const ORDER = ['flight', 'car', 'hotel', 'ski', 'cable', 'train'];
+
+const tabs = on => `<div class="tabs">${['Itinerary', 'Bookings', 'Ideas', 'Expenses'].map(x => `<span${x === on ? ' class="on"' : ''}>${x}</span>`).join('')}</div>`;
+const phone = body => `<div class="phone"><div class="top"><span class="brand">‹ My trips</span><span class="sync">Ready offline</span></div><main>${body}</main>${tabs('Bookings')}</div>`;
+const head = (extra = '') => `<div class="ph"><h3>Bookings</h3><span class="pill primary">+ Booking</span></div>${extra}`;
+const chips = on => `<div class="chips">${[['All', 6], ['To book', 1], ['Booked', 5]].map(([n, c]) => `<span class="pill${n === on ? ' on' : ''}">${n}<small>${c}</small></span>`).join('')}</div>`;
+const status = b => b.todo ? '<span class="badge todo">To book</span>' : b.file ? '<span class="badge file">Saved</span>' : '';
+const row = b => `<li>${tile(b.k)}<div class="txt"><b>${b.t}</b><span class="m">${b.d}</span></div><div class="end">${faces(b.who)}${status(b)}</div></li>`;
+const list = keys => `<ul class="list">${keys.map(k => row(B[k])).join('')}</ul>`;
+
+const journey = b => `<div class="journey"><div class="e"><span class="lbl">${b.a.l}</span><span class="big">${b.a.big}</span><span class="sub">${b.a.sub}</span></div><div class="mid"><span>${b.mid}</span><i></i></div><div class="e"><span class="lbl">${b.b.l}</span><span class="big">${b.b.big}</span><span class="sub">${b.b.sub}</span></div></div>`;
+
+const fld = (label, value = '', o = {}) => `<div class="f"><span>${label}</span><span class="in${o.sel ? ' sel' : ''}${o.focus ? ' focus' : ''}${o.area ? ' area' : ''}${value ? '' : ' ph'}">${value || o.ph || ''}</span>${o.drop ?? ''}${o.help ? `<small>${o.help}</small>` : ''}</div>`;
+const two = (a, b) => `<div class="two">${a}${b}</div>`;
+const drop = items => `<div class="drop">${items.map(([pin, a, b]) => `<div><span class="pin">${pin}</span><div><span>${a}</span><br><span class="sub">${b}</span></div></div>`).join('')}</div>`;
+const seg = (opts, on) => `<div class="seg">${opts.map(o => `<span${o === on ? ' class="on"' : ''}>${o}</span>`).join('')}</div>`;
+const statusSeg = (on = 'Booked') => seg(['To book', 'Booked'], on);
+const who = (ids, label, help) => `<div class="f"><span>${label}</span><div class="toggles">${ALL.map(id => `<span class="${ids.includes(id) ? 'on' : 'off'}">${face(id)}${P[id].n}</span>`).join('')}</div>${help ? `<small>${help}</small>` : ''}</div>`;
+const fileFld = (label, help) => fld(label, '<span class="link">Choose PDF or QR screenshot</span>', { help });
+const formFrame = (k, title, body) => `<div class="phone host formhost"><div class="sheet form"><div class="sh"><div class="hd">${tile(k)}<h4>${title}</h4></div></div><div class="ff">${body}</div><div class="duo"><div class="btn">Cancel</div><div class="btn primary">Save</div></div></div></div>`;
+
+const shots = [];
+const shot = (cap, html) => shots.push([cap, html]);
+
+/* The flow */
+const flow = [
+  ['List, All', phone(head(chips('All')) + list(ORDER))],
+  ['Tap Car rental', `<div class="phone host"><div class="behind">Bookings</div><div class="sheet">
+    <div class="sh"><div class="hd">${tile('car')}<div><h4>Car rental</h4><p>Budget</p></div></div><span class="x">×</span></div>
+    ${journey(B.car)}
+    <div class="place"><div><b>Pick up and return</b><span>Venice Airport (VCE), Terminal P1</span></div><span class="link">Map ↗</span></div>
+    <ul class="fields"><li><div><b>Who's in the car</b><span class="v">You, Maya, Leo</span></div>${faces(B.car.who, true)}</li>
+      <li><div><b>Confirmation</b><span class="v">84120577</span></div><span class="link">Copy</span></li></ul>
+    <div class="filerow">${tile('ticket', true)}<b>Voucher QR</b><span class="go">Open ›</span></div>
+    <div class="duo"><div class="btn primary">Edit</div><div class="btn danger">Delete</div></div></div></div>`],
+  ['+ Booking: pick a kind', `<div class="phone host formhost"><div class="sheet form"><div class="sh"><h4>New booking</h4></div>
+    <p class="muted" style="font-size:13px;color:var(--muted)">What did you book?</p>
+    <div class="grid4 kinds">${[['flight', 'Flight'], ['train', 'Train/ferry'], ['car', 'Car rental'], ['stay', 'Stay'], ['ticket', 'Ticket'], ['food', 'Restaurant'], ['other', 'Other']].map(([k, n]) => `<span>${tile(k)}${n}</span>`).join('')}<span class="email">${tile('mail')}From email</span></div>
+    <p class="fine">From email reads a confirmation and picks the kind for you.</p>
+    <div class="btn">Cancel</div></div></div>`]
+];
+
+/* One form per kind */
+const forms = [
+  ['Flight', 'Number and airports make the title, like "BA 2584 VCE". Your code and boarding pass are yours alone (decision 26).',
+    formFrame('flight', 'New flight', statusSeg() +
+      fld('Flight number', 'BA 2584') +
+      two(fld('From', 'LHR'), fld('To', 'VCE', { help: 'Venice Marco Polo' })) +
+      two(fld('Departure date', '23/01/2027'), fld('Departure time', '9:05am')) +
+      two(fld('Landing date', '23/01/2027'), fld('Landing time', '12:20pm')) +
+      `<p class="title-preview">Shows as <b>BA 2584 VCE</b></p>` +
+      who(['Y', 'M'], "Who's on this flight", 'Each person adds their own code and pass.') +
+      `<div class="note lock">Only you see your confirmation code and boarding pass.</div>` +
+      fld('Your confirmation code', 'XK7Q2P') + fileFld('Your boarding pass'))],
+  ['Train/ferry', 'One kind with a Train / Ferry switch, which only changes the icon and the words (station or port). Works like a flight: personal code and ticket.',
+    formFrame('train', 'New train/ferry', seg(['Train', 'Ferry'], 'Train') + statusSeg() +
+      fld('Train number', 'RJ 85') +
+      two(fld('From station', 'Bressanone'), fld('To station', 'Bolzano')) +
+      two(fld('Departure date', '27/01/2027'), fld('Departure time', '8:12am')) +
+      two(fld('Arrival date', '27/01/2027'), fld('Arrival time', '8:41am')) +
+      who(['L', 'S'], "Who's on this train") +
+      `<div class="note lock">Only you see your confirmation code and ticket.</div>` +
+      fld('Your confirmation code', '', { ph: 'Optional' }) + fileFld('Your ticket'))],
+  ['Car rental', 'Company, then the two ends. Pick-up place suggests your flight\'s airport. Everyone on the trip is in the car until you untick someone (decision 16).',
+    formFrame('car', 'New car rental', statusSeg() +
+      fld('Rental company', 'Budget') +
+      two(fld('Pick-up date', '23/01/2027'), fld('Pick-up time', '1:00pm')) +
+      two(fld('Return date', '29/01/2027'), fld('Return time', '10:00am')) +
+      fld('Pick-up place', 'VCE', { focus: true, drop: drop([['✈', 'Venice Airport (VCE)', 'Your flight lands 12:20pm, Jan 23']]) }) +
+      fld('Return place', '', { ph: 'Same as pick-up' }) +
+      who(['Y', 'M', 'L'], "Who's in the car") +
+      fld('Confirmation number', '84120577') + fileFld('Voucher', 'Everyone in the car can open it.'))],
+  ['Stay', 'The address replaces City: the town comes from it, the sheet gets a Map link, and the list shows the town.',
+    formFrame('stay', 'New stay', statusSeg() +
+      fld('Name', 'Garni Zatzerhof') +
+      fld('Address', 'Zatzerhofweg 4, 39040 Varna', { help: 'Suggestions appear as you type. The town comes from the address.' }) +
+      two(fld('Check-in date', '23/01/2027'), fld('Check-in time', '3:00pm')) +
+      two(fld('Check-out date', '29/01/2027'), fld('Check-out time', '11:00am')) +
+      who(ALL, "Who's staying") +
+      fld('Confirmation number', '4471 902 318') + fileFld('Confirmation', 'Everyone staying can open it.'))],
+  ['Ticket, still to book', 'Tickets, passes, tours and lessons. One date, or a range for passes. Place suggests stops on that day, and the ticket then shows under that stop. With To book picked, the confirmation and file fields are hidden.',
+    formFrame('ticket', 'New ticket', statusSeg('To book') +
+      fld('Name', 'Seceda cable car') +
+      two(fld('Date', '25/01/2027'), fld('Time', '10:00am')) +
+      `<span class="addlink">+ End date, for a pass that lasts several days</span>` +
+      fld('Place', 'Ortisei', { focus: true, drop: drop([['🗓', 'Seceda, Ortisei', 'Your stop on Mon, Jan 25'], ['📍', 'Ortisei', 'Town in South Tyrol, Italy']]) }) +
+      who(['Y', 'M'], 'Who needs a ticket') +
+      fld('Notes', 'Book online the day before for 10% off', { area: true }) +
+      `<div class="hidden-note">Confirmation and file appear here once you switch to Booked.</div>`)],
+  ['Restaurant', 'A table: one date and time, and the address. Shows in that day\'s plan at its time, or under the stop when Place is one.',
+    formFrame('food', 'New restaurant', statusSeg() +
+      fld('Name', 'Ristorante Fink') +
+      fld('Address', 'Via Portici Minori 4, 39042 Bressanone') +
+      two(fld('Date', '27/01/2027'), fld('Time', '7:30pm')) +
+      who(ALL, 'Table for', '4 people') +
+      fld('Confirmation number', '', { ph: 'Optional' }) +
+      fld('Notes', 'Ask for the window table', { area: true }))],
+  ['Other', 'For anything else, like a ski lesson or a spa slot. A name and a date are required; every other field is optional.',
+    formFrame('other', 'New booking', statusSeg() +
+      fld('Name', 'Ski school, 2 mornings') +
+      two(fld('Date', '26/01/2027'), fld('Time', '9:30am')) +
+      `<span class="addlink">+ End date</span>` +
+      fld('Place', '', { ph: 'Search your plan or an address' }) +
+      who(['S'], 'Who is it for') +
+      fld('Confirmation number', '', { ph: 'Optional' }) + fileFld('File'))]
+];
+
+const board = document.getElementById('board');
+const section = (tag, title, text, list) => {
+  const sec = document.createElement('section');
+  sec.className = 'concept';
+  sec.innerHTML = `<div class="notes"><span class="tag">${tag}</span><h2>${title}</h2><p>${text}</p></div>
+    <div class="phones" tabindex="0" aria-label="${title}">${list.map(([cap, html, note]) => `<div class="shot" style="max-width:340px"><span class="caption">${cap}</span>${html}${note ? `<p class="fine" style="color:var(--soft);font-size:12.5px">${note}</p>` : ''}</div>`).join('')}</div>`;
+  board.append(sec);
+};
+section('Design 10', 'List, details, new booking', 'The list shows every booking with its tile, one detail line and faces. Tapping a booking opens the decided Journey sheet, with Edit and Delete and no Attach file. + Booking starts with the kind.', flow);
+section('Templates', 'One form per kind', 'Each kind fills in its own title, dates and places. To book or Booked sits on top of every form. Edit opens the same form, filled in.',
+  forms.map(([cap, note, html]) => [cap, html, note]));
+
+const q = document.createElement('section');
+q.className = 'open-q';
+q.innerHTML = `<h2>Decided</h2><ul>
+  <li><b>Tickets in the itinerary.</b> A ticket whose Place is a stop shows under that stop. Otherwise it shows in that day's plan at its time, or at the top of the day when it has no time. A pass with an end date shows on its first day.</li>
+  <li><b>Trips nobody has joined yet.</b> Every form keeps the same faces row. Until someone joins, it shows just you and an Invite button that opens trip sharing. People who join appear in the row.</li>
+  <li><b>Restaurant and Other are kinds of their own.</b> Each gets its own category, so the database needs one change: two new values next to Transport, Accommodation and Attraction. Older transport bookings with no kind (a bus or taxi) move to Other.</li>
+</ul>`;
+board.append(q);
+})();
+</script>

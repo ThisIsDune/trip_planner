@@ -29,6 +29,8 @@ test('bookings map to database columns with one placement', () => {
   assert.equal(row.confirmation_code, 'ABC');
   assert.equal(row.booking_url, null);
   assert.equal(row.party_size, 2);
+  assert.equal(row.address, '');
+  assert.equal(bookingRow({ ...base, address: ' Zatzerhofweg 4, 39040 Varna ' }).address, 'Zatzerhofweg 4, 39040 Varna');
   const onDay = bookingRow({ ...base, stopId: '', partySize: 0, url: 'https://example.com/b', status: 'whatever' });
   assert.deepEqual([onDay.stop_id, onDay.itinerary_date, onDay.party_size, onDay.booking_url, onDay.status], [null, '2027-05-12', null, 'https://example.com/b', 'todo']);
 });

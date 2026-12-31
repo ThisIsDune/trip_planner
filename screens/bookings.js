@@ -1,28 +1,24 @@
-// Bookings with All / To book / Saved files (design screens 9, 17, 25), booking details, and the ticket viewer (18–20).
-// Every member can read bookings and open tickets. Editors add, edit, import and attach (§3.1).
+// Bookings with All / To book / Booked (design/bookings-tab.html), booking details, and the ticket viewer (18–20).
+// Every member can read bookings and open tickets. Editors add, edit and import; files are added in Edit (§3.1).
 import { href } from '../router.js';
-import { t, tf, e, dateText, formatTime, goBack, render, announce, sheetHead, closeSheet } from '../ui.js';
+import { state, t, tf, e, dateText, dayText, formatTime, goBack, render, announce, sheetHead } from '../ui.js';
 import { editBooking } from '../editors.js';
 import { outsideTrip } from '../itinerary.js';
 import { canEditContent } from '../sharing.js';
-import { attachFiles, deleteBooking } from '../plan.js';
+import { attachFiles } from '../plan.js';
 import { FileError, deleteFile, openFile, pinnedIds, prepareFile, saveOffline } from '../files.js';
 import { saving } from './stop.js';
-import { isBandBooking } from '../travelers.js';
-import { journeySheet } from './journey.js';
+import { isJourney, journeyTitle, myMemberId, travelersOf } from '../travelers.js';
+import { FILTERS, bookingIcon, detailLine, filterBookings, kindOf, tileOf } from '../booking-kinds.js';
+import { account } from '../sync.js';
+import { journeySheet, faces } from './journey.js';
 
-const filters = ['all', 'todo', 'files'];
 const fileKind = file => file.type?.startsWith('image/') ? 'qr' : 'pdf';
 const linkedStop = (trip, booking) => trip.stops.find(stop => stop.id === booking.stopId);
 const bookingHref = (trip, booking) => href('booking', { tripId: trip.id, bookingId: booking.id });
 const accept = '.pdf,.png,.jpg,.jpeg,.webp,.heic,.heif,application/pdf,image/png,image/jpeg,image/webp,image/heic';
-
-function when(trip, booking) {
-  const range = [booking.bookingStart, booking.bookingEnd].filter(Boolean);
-  const day = range[0] ?? linkedStop(trip, booking)?.date ?? booking.date;
-  if (!day) return '';
-  return range.length === 2 && range[0] !== range[1] ? range.map(dateText).join(' – ') : dateText(day);
-}
+const shortDay = value => new Intl.DateTimeFormat(state.locale, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z'));
+export const detailFormats = () => ({ day: dayText, short: shortDay, time: formatTime, nights: n => tf('nightsN', { n }) });
 
 // Which shared files this device has saved offline. Device trips keep every file on the device.
 let pinned = { tripId: '', ids: new Set() };
@@ -39,39 +35,38 @@ export const fileState = (trip, file) => t(savedHere(trip, file) ? 'savedOffline
 
 export const openFileLink = (trip, file) => `<a class="quiet-link" href="${href('ticket', { tripId: trip.id, fileId: file.id })}">${t(fileKind(file) === 'qr' ? 'openQr' : 'openPdf')}</a>`;
 
-function bookingRow(trip, booking) {
-  const file = booking.files[0];
-  const status = booking.status !== 'booked' ? t('todo') : file ? fileState(trip, file) : t('noFileYet');
-  const action = file ? openFileLink(trip, file)
-    : booking.status !== 'booked' ? `<button type="button" class="quiet content-edit" data-action="import-booking" data-id="${e(booking.id)}">${t('importBooking')}</button>`
-    : `<a class="quiet-link content-edit" href="${bookingHref(trip, booking)}">${t('attachAction')}</a>`;
-  return `<li><a class="row-main" href="${bookingHref(trip, booking)}"><strong>${e(booking.title)}</strong>
-    <span class="muted">${e([when(trip, booking), status].filter(Boolean).join('  /  '))}</span>${outsideTrip(trip, booking) ? `<span class="hint">${t('outsideTripDates')}</span>` : ''}</a>${action}</li>`;
+// A row per booking (bookings tab, decision 1): the kind's tile, the name, one detail line, faces and a state badge.
+function bookingRow(trip, booking, myId) {
+  const { icon, tone } = tileOf(booking);
+  const file = booking.files.find(item => savedHere(trip, item));
+  const badge = booking.status !== 'booked' ? `<span class="badge todo">${t('todo')}</span>`
+    : file ? `<span class="badge saved">${t('savedShort')}</span>` : '';
+  const who = travelersOf(trip, booking);
+  const detail = detailLine(trip, booking, detailFormats());
+  return `<li><a class="booking-row" href="${bookingHref(trip, booking)}">
+    <span class="category-tile ${tone}" role="img" aria-label="${e(t('kindTile_' + kindOf(booking)))}">${bookingIcon(icon)}</span>
+    <span class="booking-text"><strong>${e(isJourney(booking) ? journeyTitle(booking) || booking.title : booking.title)}</strong>${detail ? `<span class="muted">${e(detail)}</span>` : ''}
+      ${outsideTrip(trip, booking) ? `<span class="hint">${t('outsideTripDates')}</span>` : ''}</span>
+    <span class="booking-end">${who.length ? faces(trip, who, myId) : ''}${badge}</span></a></li>`;
 }
 
 export function bookingsView(trip, route) {
-  const filter = filters.includes(route.query.filter) ? route.query.filter : 'all';
-  const files = trip.bookings.flatMap(booking => booking.files.map(file => ({ booking, file })));
-  const counts = { all: trip.bookings.length, todo: trip.bookings.filter(item => item.status !== 'booked').length, files: files.length };
-  const booked = counts.all - counts.todo;
-  const labels = { all: t('all'), todo: t('todo'), files: t('savedFiles') };
-  const chips = filters.map(key => `<a class="chip" href="${href('bookings', { tripId: trip.id }, { filter: key === 'all' ? '' : key })}" data-replace
+  const filter = FILTERS.includes(route.query.filter) ? route.query.filter : 'all';
+  const myId = myMemberId(trip, account.user?.id);
+  const counts = Object.fromEntries(FILTERS.map(key => [key, filterBookings(trip.bookings, key).length]));
+  const files = trip.bookings.reduce((n, booking) => n + booking.files.length, 0);
+  const labels = { all: t('all'), todo: t('todo'), booked: t('booked') };
+  const chips = FILTERS.map(key => `<a class="chip" href="${href('bookings', { tripId: trip.id }, { filter: key === 'all' ? '' : key })}" data-replace
     ${key === filter ? 'aria-current="true"' : ''}>${labels[key]} <span class="count">${counts[key]}</span></a>`).join('');
-  const list = filter === 'files'
-    ? files.map(({ booking, file }) => `<li><a class="row-main" href="${href('ticket', { tripId: trip.id, fileId: file.id })}"><strong>${e(booking.title)}</strong>
-        <span class="muted">${e([when(trip, booking), fileState(trip, file)].filter(Boolean).join('  /  '))}</span></a>${openFileLink(trip, file)}</li>`).join('')
-    : trip.bookings.filter(item => filter === 'all' || item.status !== 'booked').map(item => bookingRow(trip, item)).join('');
-  const empty = filter === 'files' ? t('noFiles') : t(trip.bookings.length ? 'none' : 'noBookings');
+  const list = filterBookings(trip.bookings, filter).map(item => bookingRow(trip, item, myId)).join('');
   return {
     html: `<div class="page-head"><h1>${t('bookings')}</h1><button type="button" class="pill primary content-edit" data-action="booking" data-id="">+ ${t('bookingSingular')}</button></div>
-      <p class="muted subhead">${e(tf('bookedSummary', { booked, total: counts.all }))}  /  ${e(tf('filesSummary', { n: counts.files }))}</p>
+      <p class="muted subhead">${e(tf('bookedSummary', { booked: counts.booked, total: counts.all }))}  /  ${e(tf('filesSummary', { n: files }))}</p>
       <nav class="chips" aria-label="${t('bookings')}">${chips}</nav>
-      ${list ? `<ul class="list">${list}</ul>` : `<p class="empty">${empty}</p>`}`,
+      ${list ? `<ul class="list booking-list">${list}</ul>` : `<p class="empty">${t(trip.bookings.length ? 'none' : 'noBookings')}</p>`}`,
     mount() { loadPinned(trip); }
   };
 }
-
-const fieldRow = (label, value, aside = '') => `<li><div><strong>${label}</strong>${value ? `<span class="muted">${value}</span>` : ''}</div>${aside ? `<span class="aside">${aside}</span>` : ''}</li>`;
 
 async function attachChosen(trip, booking, input, root, after = async () => {}) {
   const chosen = [...input.files];
@@ -89,97 +84,11 @@ async function attachChosen(trip, booking, input, root, after = async () => {}) 
   if (done) { announce(t('attached')); render(); }
 }
 
-// Files chosen on the booking sheet, checked but not uploaded until Save. Kept outside the DOM, so a background
-// refresh of the sheet doesn't lose them; dropped when another booking's sheet opens.
-let staged = { bookingId: '', files: [] };
-export const stagedFor = booking => {
-  if (staged.bookingId !== booking.id) staged = { bookingId: booking.id, files: [] };
-  return staged.files;
-};
-export const resetStaged = () => { staged = { bookingId: '', files: [] }; };
-
-// Booking details (design gap built from the field-row list): what was booked, where it shows, and its files.
+// Every booking opens the same details sheet (itinerary band design, "Details: 2. Journey"); it has no Attach file.
 function bookingSheet(trip, route) {
   const booking = trip.bookings.find(item => item.id === route.params.bookingId);
   if (!booking) return { html: sheetHead(t('notAvailable')) + `<p class="muted">${t('notAvailableHelp')}</p>` };
-  if (isBandBooking(booking)) return journeySheet(trip, booking);
-  const pending = stagedFor(booking);
-  const stop = linkedStop(trip, booking);
-  const shows = stop ? t('showUnderStop').replace('{stop}', () => stop.title) + (stop.date ? ' · ' + dateText(stop.date) : '')
-    : booking.date ? dateText(booking.date) : t('bookingsOnly');
-  const confirmation = [booking.reference, booking.provider].filter(Boolean).join('  /  ');
-  const rows = [
-    fieldRow(t('status'), e(t(booking.status === 'booked' ? 'booked' : 'todo')), outsideTrip(trip, booking) ? `<span class="hint">${t('outsideTripDates')}</span>` : ''),
-    when(trip, booking) ? fieldRow(t('when'), e(when(trip, booking))) : '',
-    fieldRow(t('showsIn'), e(shows)),
-    booking.city ? fieldRow(t('city'), e(booking.city)) : '',
-    booking.partySize ? fieldRow(t('partySize'), e(tf('guestsN', { n: booking.partySize }))) : '',
-    confirmation ? fieldRow(t('confirmation'), e(confirmation)) : '',
-    /^https:\/\//i.test(booking.url ?? '') ? fieldRow(t('provider'), '', `<a class="quiet-link" href="${e(booking.url)}" target="_blank" rel="noopener noreferrer">↗</a>`) : '',
-    ...booking.files.map(file => fieldRow(e(file.name), e(fileState(trip, file)), openFileLink(trip, file))),
-    ...pending.map((file, index) => fieldRow(e(file.name), e(t('readyToSave')),
-      `<button type="button" class="quiet" data-unstage="${index}" aria-label="${e(t('removeFile') + ' · ' + file.name)}">${t('unstage')}</button>`)),
-    booking.notes ? fieldRow(t('notes'), e(booking.notes)) : ''
-  ].join('');
-  return {
-    html: sheetHead(e(booking.title), e(t(booking.category))) + `<ul class="field-rows">${rows}</ul>
-      ${trip.shared ? `<p class="muted content-edit">${t('sharedWithTravelers')}</p>` : ''}
-      <p class="error" role="alert"></p>
-      <div class="stack">
-        ${pending.length ? `<button type="button" class="pill primary wide content-edit" data-save-files>${t('saveFiles')}</button>` : ''}
-        <label class="pill ${pending.length ? 'mist' : 'primary'} wide file-pick content-edit">${t(pending.length ? 'attachAnother' : 'attachFile')}<input type="file" accept="${accept}" multiple data-attach></label>
-        ${booking.status !== 'booked' ? `<button type="button" class="pill mist wide content-edit" data-booking-import>${t('importBooking')}</button>` : ''}
-        <button type="button" class="pill mist wide content-edit" data-booking-edit>${t('edit')}</button>
-        <button type="button" class="pill mist wide danger-text content-edit" data-booking-delete>${t('remove')}</button>
-      </div>`,
-    mount(sheet) {
-      loadPinned(trip);
-      const editable = () => canEditContent(trip, 'bookings');
-      sheet.querySelector('[data-booking-edit]')?.addEventListener('click', () => { if (editable()) editBooking(trip, booking.id); });
-      sheet.querySelector('[data-booking-import]')?.addEventListener('click', () => { if (editable()) editBooking(trip, '', { startImport: true, forTask: booking.id }); });
-      sheet.querySelector('[data-booking-delete]')?.addEventListener('click', async () => {
-        if (!editable() || !confirm(tf('deleteBookingPrompt', { booking: booking.title }))) return;
-        let done = false;
-        await saving(sheet, async () => { await deleteBooking(trip, booking); done = true; });
-        if (!done) return;
-        resetStaged();
-        announce(t('bookingDeleted'));
-        if (!closeSheet()) render();
-      });
-      const error = sheet.querySelector('.error');
-      // Choosing checks each file at once, so a wrong file is refused before Save; nothing uploads yet.
-      const input = sheet.querySelector('[data-attach]');
-      input?.addEventListener('change', async () => {
-        const chosen = [...input.files];
-        input.value = '';
-        if (!editable() || !chosen.length) return;
-        error.textContent = '';
-        for (const file of chosen) {
-          try { pending.push(await prepareFile(file)); } catch (cause) { error.textContent = t(cause.message); }
-        }
-        const message = error.textContent;
-        render();
-        if (message) document.querySelector('#sheet .error').textContent = message;
-      });
-      sheet.querySelectorAll('[data-unstage]').forEach(control => control.addEventListener('click', () => {
-        pending.splice(Number(control.dataset.unstage), 1);
-        render();
-      }));
-      sheet.querySelector('[data-save-files]')?.addEventListener('click', async () => {
-        if (!editable() || !pending.length) return;
-        let done = false;
-        await saving(sheet, async () => {
-          announce(t('uploading'));
-          await attachFiles(trip, booking, [...pending]);
-          done = true;
-        });
-        if (!done) return;
-        resetStaged();
-        announce(t('attached'));
-        if (!closeSheet()) render();
-      });
-    }
-  };
+  return journeySheet(trip, booking);
 }
 
 export const sheet = (trip, route) => route.sheet === 'booking' ? bookingSheet(trip, route) : null;
@@ -260,5 +169,5 @@ export function ticketView(trip, route) {
 export const actions = {
   booking: (trip, id) => editBooking(trip, id),
   'import-booking': (trip, id) => editBooking(trip, '', { startImport: true, forTask: id }),
-  'ticket-back': trip => goBack(href('bookings', { tripId: trip.id }, { filter: 'files' }))
+  'ticket-back': trip => goBack(href('bookings', { tripId: trip.id }))
 };

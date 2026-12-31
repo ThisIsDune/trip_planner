@@ -1,9 +1,10 @@
 // Itinerary (design screens 1–5, 45) and Day map (6, 8).
-import { dateBookings, dayContext, dayStops, ideasForCity, leadCard, moveFlexibleStop, stopBookings, ticketDateMismatch, tripDays } from '../itinerary.js';
+import { dateBookings, dayContext, dayRows, dayStops, ideasForCity, leadCard, moveFlexibleStop, stopBookings, ticketDateMismatch, tripDays } from '../itinerary.js';
 import { isLocated, mountDayMap } from '../day-map.js';
 import { href } from '../router.js';
 import { state, t, tf, e, dates, dayText, weekday, dayOfMonth, formatTime, today, announce, render, avatar } from '../ui.js';
 import { editBooking, editStop, editTrip } from '../editors.js';
+import { kindOf } from '../booking-kinds.js';
 import { canEditContent } from '../sharing.js';
 import { reorderStop } from '../plan.js';
 import { sheet as stopSheet } from './stop.js';
@@ -105,7 +106,9 @@ function bandTitle(trip, item, myId) {
 function bandDetail(item) {
   const { booking, moment } = item;
   if (isJourney(booking)) return journeyTitle(booking);
-  if (booking.kind === 'car_rental') return withoutTrailingComma(tf(moment === 'pickup' ? 'pickUp' : 'returnCar', { city: booking.city ?? '' }));
+  // A car's pick-up and return places (bookings tab, decision 8); older rentals only have a city.
+  const place = moment === 'pickup' ? booking.from || booking.city : booking.to || booking.from || booking.city;
+  if (booking.kind === 'car_rental') return withoutTrailingComma(tf(moment === 'pickup' ? 'pickUp' : 'returnCar', { city: place ?? '' }));
   return t(moment === 'checkin' ? 'checkIn' : 'checkOut');
 }
 
@@ -131,6 +134,12 @@ export function bandHtml(trip, day) {
   return `<nav class="band" aria-label="${e(dayText(day))}">${rows}</nav>`;
 }
 
+// A ticket or table on the day but not under a stop shows at its time; one without a time goes first (decision 9).
+function looseRow(trip, booking) {
+  const label = booking.bookingStartTime ? formatTime(booking.bookingStartTime) : t('kindTile_' + kindOf(booking));
+  return `<li><a class="row" href="${bookingHref(trip, booking)}"><span class="row-label">${e(label)}</span><span class="row-title">${e(booking.title)}</span>${arrow}</a></li>`;
+}
+
 export function itineraryView(trip, route) {
   const day = selectedDay(trip, route.query.date);
   const stops = dayStops(trip, day);
@@ -140,8 +149,7 @@ export function itineraryView(trip, route) {
   const open = !stops.length ? ideasForCity(trip, dayContext(trip, day).city) : [];
   const list = stops.length || loose.length
     ? `<div class="section-head"><h2>${t('dayPlan')}</h2><a class="pill mist" href="${href('map', { tripId: trip.id }, { date: day })}">${t('dayMapButton')}</a></div>
-      <ul class="rows">${stops.map(stop => stopRow(trip, stop)).join('')}${loose.map(booking => `<li><a class="row" href="${bookingHref(trip, booking)}">
-        <span class="row-label">${t(booking.category)}</span><span class="row-title">${e(booking.title)}</span>${arrow}</a></li>`).join('')}</ul>`
+      <ul class="rows">${dayRows(stops, loose).map(row => row.stop ? stopRow(trip, row.stop) : looseRow(trip, row.booking)).join('')}</ul>`
     : open.length
       ? `<div class="section-head"><h2>${t('savedIdeas')}</h2><a class="pill mist" href="${href('ideas', { tripId: trip.id }, { city: dayContext(trip, day).city })}">${t('ideaHub')}</a></div>
         <ul class="rows">${open.map(idea => `<li><a class="row" href="${href('scheduleIdea', { tripId: trip.id, ideaId: idea.id })}"><span class="row-label">${t('idea')}</span><span class="row-title">${e(idea.title)}</span>${arrow}</a></li>`).join('')}</ul>`

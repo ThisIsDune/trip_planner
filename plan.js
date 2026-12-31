@@ -136,7 +136,7 @@ export function bookingRow(item) {
     stop_id: item.stopId || null, itinerary_date: item.stopId ? null : item.date || null,
     reservation_start: item.bookingStart || null, reservation_start_time: item.bookingStartTime || null,
     reservation_end: item.bookingEnd || null, reservation_end_time: item.bookingEndTime || null,
-    city: text(item.city, 150), party_size: Number.isInteger(party) && party >= 1 && party <= 99 ? party : null,
+    city: text(item.city, 150), address: text(item.address, 250), party_size: Number.isInteger(party) && party >= 1 && party <= 99 ? party : null,
     kind, service_number: number, depart_place: placeText(item.from), arrive_place: placeText(item.to),
     confirmation_code: isJourney(item) ? '' : text(item.reference, 120), provider: text(item.provider, 120),
     booking_url: /^https:\/\//i.test(item.url ?? '') ? item.url.trim().slice(0, 2000) : null, notes: text(item.notes, 4000)

@@ -4,17 +4,18 @@ import { deleteTrip } from './storage.js';
 import { labels } from './strings.js';
 import { readConfirmation } from './import-booking.js';
 import { connectGmail, deploymentClientId, gmailClientId, gmailConnected, loadGoogleIdentity, saveGmailClientId, searchGmail } from './gmail-import.js';
-import { bookingCategories as categories, validCoordinates } from './trip-draft.js';
+import { validCoordinates } from './trip-draft.js';
+import { BOOKING_KINDS, ONE_DAY_KINDS, bookingIcon, columnsFor, kindOf, placeOn, placeText, toneOf, townOf } from './booking-kinds.js';
 import { completeTask, matchingTasks } from './matching.js';
 import { findPlaces } from './day-map.js';
-import { state, t, tf, e, dateText, dayText, dates, today, amountValue, button, render, closeSheet, announce, persist, navigate, forgetLocal } from './ui.js';
+import { state, t, tf, e, dateText, dayText, dates, today, amountValue, button, render, closeSheet, announce, persist, navigate, forgetLocal, avatar } from './ui.js';
 import { href } from './router.js';
 import { deleteSharedTrip, updateVersioned } from './api.js';
 import { account, refreshTrip, refreshList } from './sync.js';
 import { can, tripPatch, tripValues } from './sharing.js';
 import { stopsOutside, tripDays } from './itinerary.js';
-import { bandStart, codeFor, duplicateImport, isBandBooking, isJourney, journeyCodes, journeyTitle, myMemberId, normalizeJourney, sheetButtons, travelersOf } from './travelers.js';
-import { deleteBooking, leaveBooking, deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
+import { bandStart, codeFor, duplicateImport, isJourney, journeyCodes, journeyTitle, myMemberId, normalizeJourney, travelersOf } from './travelers.js';
+import { deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
 import { prepareFile, removeTripFiles } from './files.js';
 
 const editor = document.querySelector('#editor');
@@ -27,8 +28,9 @@ const select = (label, name, entries, selected, descriptionId) => `<label>${t(la
 const options = keys => keys.map(key => [key, t(key)]);
 
 // deletion: { prompt, done } override the delete confirmation and the announcement after it.
-export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove', deletion = {}) {
-  editor.innerHTML = `<form><div class="section-head"><div class="item-actions"><h2 id="editor-title">${t(title)}</h2>${title === 'addBooking' ? button('importBooking', 'import') : ''}</div>${button('close', 'close-editor', '', 'quiet')}</div>
+// closeButton: false leaves out the header's Close, so Cancel is the only way out (bookings tab, decision 3).
+export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remove', deletion = {}, { closeButton = true } = {}) {
+  editor.innerHTML = `<form><div class="section-head"><div class="item-actions"><h2 id="editor-title">${t(title)}</h2></div>${closeButton ? button('close', 'close-editor', '', 'quiet') : ''}</div>
     <div class="form-fields">${fields}</div><p class="error" role="alert"></p>
     <div class="form-actions">${onDelete ? button(deleteLabel, 'delete-item', '', 'danger') : ''}<div>${button('cancel', 'close-editor')}<button class="primary" type="submit">${t('save')}</button></div></div></form>`;
   const form = editor.querySelector('form');
@@ -62,7 +64,8 @@ export function openEditor(title, fields, onSave, onDelete, deleteLabel = 'remov
     if (!state.busy && confirm(deletion.prompt ?? t(deleteLabel === 'deleteTrip' ? 'deleteTripPrompt' : 'deletePrompt'))) void run(onDelete, { deleting: deleteLabel !== 'deleteTrip' });
   });
   editor.querySelectorAll('[data-action="close-editor"]').forEach(control => control.addEventListener('click', () => editor.close()));
-  editor.showModal();
+  // The kind picker opens a form in the same dialog.
+  if (!editor.open) editor.showModal();
 }
 
 function validateName(value) {
@@ -411,197 +414,293 @@ function setupGmailPicker(trip, apply) {
   void prepare();
 }
 
-// The Edit form's delete button follows the booking sheet: Delete, Remove me, or nothing for an editor off a journey
-// or on a journey others share (itinerary band design, "Remove me").
-function deleteAction(trip, booking, myId) {
-  const action = booking ? sheetButtons(trip, booking, myId).secondary : null;
-  if (action === 'removeMe') {
-    return [() => leaveBooking(trip, booking, myId), 'removeMe', { prompt: tf('leaveBookingPrompt', { booking: booking.title }), done: 'removedFromBooking' }];
-  }
-  if (action === 'delete') return [() => deleteBooking(trip, booking), 'remove', { prompt: tf('deleteBookingPrompt', { booking: booking.title }) }];
-  return [null];
-}
-
-// forTask: the to-do whose Import button started this, preselected in the match review.
+// Bookings: + Booking picks a kind first, then opens that kind's form (design/bookings-tab-decisions.md 4, 6, 12).
+// Edit opens the same form, filled in. Forms end with Cancel and Save; Delete is only on the details sheet (decision 3).
+// From email reads a confirmation and opens the form for the kind it found.
 export function editBooking(trip, bookingId, { startImport = false, forTask = '' } = {}) {
   const booking = trip.bookings.find(item => item.id === bookingId);
-  const initial = booking;
-  const shared = Boolean(trip.shared);
-  let imported = false;
-  let importedProvider = '';
-  const linked = initial?.stopId ? 'stop:' + initial.stopId : initial?.date ? 'date' : '';
-  const stops = [...trip.stops].sort((a, b) => a.date.localeCompare(b.date));
-  const stopLinks = stops.map(stop => ['stop:' + stop.id, stop.title + ' (' + (stop.date ? dateText(stop.date) : t('unscheduled')) + ')']);
-  // Band bookings (journeys, stays, car rentals) always show on their own dates; the other choice is a stop.
-  const placements = band => band
-    ? [['', t('onItsDates')], ...stopLinks.map(([key, text]) => [key, t('underStop').replace('{stop}', () => text)])]
-    : [['', t('bookingsOnly')], ['date', t('showOnDay')], ...stopLinks.map(([key, text]) => [key, t('showUnderStop').replace('{stop}', () => text)])];
-  const optionList = (entries, selected) => entries.map(([key, text]) => `<option value="${e(key)}" ${key === selected ? 'selected' : ''}>${e(text)}</option>`).join('');
-  const myId = myMemberId(trip, account.user?.id);
-  const activeMembers = shared ? (trip.members ?? []).filter(member => member.state === 'active') : [];
-  const onBooking = booking ? travelersOf(trip, booking) : activeMembers.map(member => member.id);
-  const kinds = [['', t('kindOther')], ['flight', t('kindFlight')], ['train', t('kindTrain')], ['ferry', t('kindFerry')], ['car_rental', t('kindCarRental')]];
-  const prefill = shared && isJourney(initial) ? codeFor(trip, initial, myId) : initial?.reference;
-  const files = booking?.files ?? [];
-  openEditor(booking ? 'editBooking' : 'addBooking',
-    (booking ? '' : '<p class="muted" data-import-summary role="status" hidden></p><div data-task-match hidden></div>') +
-    input('title', 'title', initial?.title, 'text', 'required maxlength="120"') +
-    `<div class="field-row">${select('category', 'category', options(categories), initial?.category)}${select('status', 'status', options(['todo', 'booked']), booking?.status ?? (imported?.reference ? 'booked' : undefined))}</div>
-    <div data-kind-field hidden>${select('bookingKind', 'kind', kinds, initial?.kind ?? '')}</div>
-    <div data-journey-fields hidden>${input('serviceNumber', 'number', initial?.number, 'text', 'maxlength="40"')}
-    <div class="field-row">${input('departFrom', 'from', initial?.from, 'text', 'maxlength="80" autocapitalize="characters"')}${input('arriveAt', 'to', initial?.to, 'text', 'maxlength="80" autocapitalize="characters"')}</div></div>
-    <div class="field-row">${input('bookingDate', 'bookingStart', initial ? bandStart(initial) : '', 'date')}${input('bookingTime', 'bookingStartTime', initial?.bookingStartTime, 'time')}</div>
-    <div class="field-row">${input('bookingEndDate', 'bookingEnd', initial?.bookingEnd, 'date')}${input('bookingTime', 'bookingEndTime', initial?.bookingEndTime, 'time')}</div>
-    ${select('showInItinerary', 'link', placements(isBandBooking(initial)), linked, 'itinerary-placement-help')}
-    <p class="muted" id="itinerary-placement-help">${t('itineraryPlacementHelp')}</p>
-    ${input('itineraryDate', 'date', initial?.date || trip.start, 'date', `min="${trip.start}" max="${trip.end}"`)}
-    <div class="field-row">${input('city', 'city', initial?.city, 'text', 'maxlength="150"')}${input('partySize', 'partySize', initial?.partySize ?? '', 'number', 'min="1" max="99" step="1" inputmode="numeric"')}</div>` +
-    input('reference', 'reference', prefill, 'text', 'maxlength="120"') +
-    (shared ? `<fieldset class="traveler-checklist"><legend>${t('whoOnBooking')}</legend>${activeMembers.map(member =>
-      `<label class="check"><input type="checkbox" name="traveler" value="${e(member.id)}" ${onBooking.includes(member.id) ? 'checked' : ''}> ${e(member.id === myId ? t('you') : member.name || t('traveler'))}</label>`).join('')}</fieldset>` : '') +
-    notes(booking?.notes) +
-    `<label>${t('attach')}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple></label>
-    <p class="muted" data-file-limits>${t(shared ? 'fileLimitsShared' : 'fileLimits')}</p>` +
-    files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join(''),
-    async (values, attachments, removed) => {
-      if (values.bookingStart && values.bookingEnd && values.bookingEnd < values.bookingStart) throw new Error('bookingDateOrder');
-      const added = [];
-      for (const file of attachments) added.push(await prepareFile(file));
-      const { link, date, taskId, traveler, ...data } = values;
-      const travelers = shared ? [...editor.querySelectorAll('[name=traveler]:checked')].map(control => control.value) : undefined;
-      if (shared && !travelers.length) throw new Error('travelerRequired');
-      // Kind belongs to transport only; journey fields only to flights, trains and ferries.
-      data.kind = data.category === 'transport' ? data.kind ?? '' : '';
-      Object.assign(data, normalizeJourney(data));
-      const journey = isJourney(data);
-      if (journey && !data.title.trim()) data.title = journeyTitle(data);
-      const task = imported ? trip.bookings.find(item => item.id === taskId && item.status === 'todo') : null;
-      if (task && task.category !== data.category) throw new Error('taskCategoryMismatch');
-      if (imported && duplicateImport(trip.bookings, data, task?.id)) throw new Error('importDuplicate');
-      const existing = task ?? booking;
-      const fields = { ...data, ...(importedProvider ? { provider: importedProvider } : {}), title: validateName(data.title), partySize: data.partySize ? Number(data.partySize) : null,
-        stopId: link?.startsWith('stop:') ? link.slice(5) : '', date: link === 'date' ? date : '' };
-      // A confirmed match completes the to-do in place: same booking ID, stop link and files (§6.4).
-      const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: booking?.id ?? id(), files: booking?.files ?? [] };
-      const saveOptions = { added, removed };
-      if (shared) {
-        saveOptions.travelers = travelers;
-        saveOptions.myId = myId;
-        if (isJourney(item)) {
-          // The reference field is the saver's own code; each traveler sees and edits only their own code and ticket.
-          saveOptions.codes = journeyCodes(item, travelers, myId, added.length);
-          saveOptions.fileMember = myId;
-        }
-      }
-      await saveBooking(trip, existing, item, saveOptions);
-    }, ...deleteAction(trip, booking, myId));
-  // Choosing a ticket file suggests the booking is done; the traveler can still change it before saving.
-  editor.querySelector('[name=files]').addEventListener('change', event => {
-    if (event.target.files.length) editor.querySelector('[name=status]').value = 'booked';
-  });
-  if (shared) editor.querySelector('.form-fields').insertAdjacentHTML('afterbegin', `<p class="explainer-note" role="note" data-share-note>${t('sharedWithTravelers')}</p>`);
-  const link = editor.querySelector('[name=link]');
-  const date = editor.querySelector('[name=date]');
-  const category = editor.querySelector('[name=category]');
-  const bookingStart = editor.querySelector('[name=bookingStart]');
-  const bookingEnd = editor.querySelector('[name=bookingEnd]');
-  const kind = editor.querySelector('[name=kind]');
-  const titleInput = editor.querySelector('[name=title]');
-  const current = () => ({ category: category.value, kind: category.value === 'transport' ? kind.value : '' });
-  const updateDateLabels = () => {
-    const now = current();
-    const labels = now.category === 'stay' ? ['checkInDate', 'checkOutDate'] : now.kind === 'car_rental' ? ['pickUpDate', 'returnDate']
-      : isJourney(now) ? ['departsDate', now.kind === 'flight' ? 'landsDate' : 'arrivesDate'] : ['bookingDate', 'bookingEndDate'];
-    bookingStart.parentElement.firstChild.textContent = t(labels[0]);
-    bookingEnd.parentElement.firstChild.textContent = t(labels[1]);
-  };
-  // Kind, journey fields, date labels and the placement choices all follow category and kind.
-  const updateKind = () => {
-    if (category.value !== 'transport') kind.value = '';
-    const now = current();
-    editor.querySelector('[data-kind-field]').hidden = category.value !== 'transport';
-    editor.querySelector('[data-journey-fields]').hidden = !isJourney(now);
-    // On a shared trip a journey's code and files are the saver's own; everything else is shared with the trip.
-    if (shared) {
-      editor.querySelector('[data-share-note]').textContent = t(isJourney(now) ? 'sharedWithTravelersJourney' : 'sharedWithTravelers');
-      editor.querySelector('[data-file-limits]').textContent = t(isJourney(now) ? 'fileLimitsPersonal' : 'fileLimitsShared');
-    }
-    titleInput.required = !isJourney(now);
-    for (const name of ['from', 'to']) {
-      const place = editor.querySelector(`[name=${name}]`);
-      place.maxLength = now.kind === 'flight' ? 3 : 80;
-      place.style.textTransform = now.kind === 'flight' ? 'uppercase' : '';
-    }
-    const band = isBandBooking(now);
-    // A booking pinned to a day keeps that day as its start when it becomes a band booking.
-    if (band && link.value === 'date' && !bookingStart.value) bookingStart.value = bandStart({ bookingStart: '', date: date.value }, true);
-    const kept = link.value;
-    const entries = placements(band);
-    link.innerHTML = optionList(entries, entries.some(([key]) => key === kept) ? kept : '');
-    update();
-    updateDateLabels();
-  };
-  category.addEventListener('change', updateKind);
-  kind.addEventListener('change', updateKind);
-  const update = () => { date.disabled = link.value !== 'date'; date.required = !date.disabled; date.parentElement.hidden = date.disabled; };
-  link.addEventListener('change', update);
-  updateKind();
-  editor.querySelector('[data-action="import"]')?.addEventListener('click', () => {
-    importBooking(trip, draft => {
-      const fields = editor.querySelector('form').elements;
-      if (draft.title) fields.namedItem('title').value = draft.title;
-      if (draft.category) fields.namedItem('category').value = draft.category;
-      if (draft.date) bookingStart.value = draft.date;
-      if (draft.endDate) bookingEnd.value = draft.endDate;
-      if (draft.kind) kind.value = draft.kind;
-      for (const [field, value] of [['number', draft.number], ['from', draft.from], ['to', draft.to], ['bookingStartTime', draft.startTime], ['bookingEndTime', draft.endTime]]) {
-        if (value) fields.namedItem(field).value = value;
-      }
-      updateKind();
-      if (draft.provider) importedProvider = draft.provider;
-      if (draft.reference) fields.namedItem('reference').value = draft.reference;
-      // A confirmation email means the booking is made, with or without a readable reference.
-      fields.namedItem('status').value = 'booked';
-      const taskMatch = editor.querySelector('[data-task-match]');
-      const chosen = trip.bookings.find(item => item.id === forTask && item.status === 'todo');
-      const candidates = matchingTasks(trip, draft);
-      if (chosen && !candidates.includes(chosen)) candidates.unshift(chosen);
-      taskMatch.hidden = !candidates.length;
-      taskMatch.innerHTML = candidates.length ? select('completeTask', 'taskId', [['', t('separateBooking')], ...candidates.map(task => {
-        const stop = trip.stops.find(item => item.id === task.stopId);
-        const day = stop?.date || task.date || task.bookingStart;
-        return [task.id, [task.title, day ? dateText(day) : '', stop?.city].filter(Boolean).join(' · ')];
-      })]) + `<p class="muted">${t('completeTaskHelp')}</p>` : '';
-      // A chosen to-do keeps its own placement in the itinerary; show that rather than the confirmation's date.
-      const useTask = taskId => {
-        const task = trip.bookings.find(item => item.id === taskId);
-        if (!task) return;
-        fields.namedItem('status').value = 'booked';
-        link.value = task.stopId ? 'stop:' + task.stopId : task.date ? 'date' : '';
-        if (task.date) date.value = task.date;
-        update();
-      };
-      const matchSelect = taskMatch.querySelector('select');
-      matchSelect?.addEventListener('change', event => useTask(event.target.value));
-      const messages = [t('reviewHelp')];
-      if (draft.foreignPrice) {
-        messages.push(t('importForeignPrice').replace('{price}', draft.foreignPrice).replace('{currency}', trip.currency));
-      }
-      if (draft.date >= trip.start && draft.date <= trip.end) {
-        link.value = isBandBooking(current()) ? '' : 'date';
-        date.value = draft.date;
-        update();
-      } else if (draft.date) {
-        messages.push(t('importOutsideDates').replace('{date}', dateText(draft.date)));
-      }
-      imported = true;
-      if (chosen && matchSelect) { matchSelect.value = chosen.id; useTask(chosen.id); }
-      const summary = editor.querySelector('[data-import-summary]');
-      summary.hidden = false;
-      summary.textContent = messages.join(' ');
-      editor.querySelector('[name=title]').focus();
-    });
-  });
-  if (startImport) editor.querySelector('[data-action="import"]')?.click();
+  if (booking) return bookingForm(trip, kindOf(booking), { booking });
+  if (startImport) return importInto(trip, forTask);
+  pickKind(trip);
 }
 
+const importInto = (trip, forTask = '') => importBooking(trip, draft => bookingForm(trip, kindOf(draft), { draft, forTask }));
+
+function pickKind(trip) {
+  const tile = (key, label, extra = '') => `<button type="button" class="kind-option${extra}" data-kind="${key}">
+    <span class="category-tile ${key === 'email' ? 'other' : toneOf(key)}" aria-hidden="true">${bookingIcon(key)}</span><span>${t(label)}</span></button>`;
+  editor.innerHTML = `<div class="kind-picker"><div class="section-head"><h2 id="editor-title">${t('newBooking')}</h2></div>
+    <p class="muted">${t('whatDidYouBook')}</p>
+    <div class="category-grid kind-grid">${BOOKING_KINDS.map(kind => tile(kind, 'kindTile_' + kind)).join('')}${tile('email', 'fromEmail', ' email')}</div>
+    <p class="muted">${t('fromEmailHelp')}</p>
+    <div class="form-actions"><div><button type="button" data-action="close-editor">${t('cancel')}</button></div></div></div>`;
+  editor.querySelectorAll('[data-kind]').forEach(control => control.addEventListener('click', () => {
+    const kind = control.dataset.kind;
+    if (kind !== 'email') return bookingForm(trip, kind);
+    editor.close();
+    importInto(trip);
+  }));
+  editor.querySelector('[data-action="close-editor"]').addEventListener('click', () => editor.close());
+  if (!editor.open) editor.showModal();
+}
+
+// The form's starting values from a confirmation: dates, times, places and the code; Booked, since it was confirmed.
+function fromDraft(draft) {
+  return {
+    ...columnsFor(kindOf(draft), draft.kind), title: draft.title ?? '', status: 'booked', reference: draft.reference ?? '', provider: draft.provider ?? '',
+    bookingStart: draft.date ?? '', bookingEnd: draft.endDate ?? '', bookingStartTime: draft.startTime ?? '', bookingEndTime: draft.endTime ?? '',
+    number: draft.number ?? '', from: draft.from ?? '', to: draft.to ?? '', notes: '', files: []
+  };
+}
+
+const field = (label, name, value, type = 'text', attributes = '', help = '') =>
+  `<label>${t(label)}<input name="${name}" type="${type}" value="${e(value)}" ${attributes}>${help ? `<small class="muted">${help}</small>` : ''}</label>`;
+const pair = (a, b) => `<div class="field-row">${a}${b}</div>`;
+
+// The face toggles for who's on a booking (decisions 7 and 10). A trip nobody has joined shows just you and Invite.
+function whoField(trip, kind, initial, myId, label) {
+  const active = trip.shared ? (trip.members ?? []).filter(member => member.state === 'active') : [];
+  const chosen = initial?.id ? travelersOf(trip, initial) : active.map(member => member.id);
+  const nameOf = member => member.id === myId ? t('you') : member.name || t('traveler');
+  const faceName = member => member.id === myId ? account.user?.user_metadata?.full_name || t('you') : member.name;
+  const toggles = trip.shared
+    ? active.map(member => `<label class="face-toggle"><input type="checkbox" name="traveler" value="${e(member.id)}" ${chosen.includes(member.id) ? 'checked' : ''}
+        ${active.length === 1 ? 'disabled' : ''}>${avatar(faceName(member))}<span>${e(nameOf(member))}</span></label>`).join('')
+    : `<span class="face-toggle on">${avatar(account.user?.user_metadata?.full_name || t('you'))}<span>${t('you')}</span></span>`;
+  const alone = !trip.shared || active.length < 2;
+  const invite = alone ? `<button type="button" class="face-toggle invite" data-invite><span class="plus" aria-hidden="true">+</span><span>${t('inviteShort')}</span></button>` : '';
+  const help = alone ? t('inviteHelpBooking') : isJourney(columnsFor(kind)) ? t('whoHelpJourney') : t('whoToggleHelp');
+  return `<fieldset class="who-field"><legend data-who-label>${t(label)}</legend><div class="face-toggles">${toggles}${invite}</div><small class="muted">${help}</small></fieldset>`;
+}
+
+// One form per kind (design/bookings-tab.html, "One form per kind"). booking: the booking being edited; draft: an
+// imported confirmation; forTask: the to-do whose Import started this, preselected in the match review.
+function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } = {}) {
+  const shared = Boolean(trip.shared);
+  const myId = myMemberId(trip, account.user?.id);
+  const initial = booking ?? (draft ? fromDraft(draft) : { ...columnsFor(kind), status: 'booked', files: [] });
+  const journey = kind === 'flight' || kind === 'rail';
+  const rail = kind === 'rail' ? (initial.kind === 'ferry' ? 'ferry' : 'train') : '';
+  const oneDay = ONE_DAY_KINDS.includes(kind);
+  const start = initial.bookingStart || (oneDay ? initial.date || trip.stops.find(stop => stop.id === initial.stopId)?.date || '' : bandStart(initial));
+  const code = shared && journey ? codeFor(trip, initial, myId) : initial.reference ?? '';
+  const files = booking?.files ?? [];
+  const status = initial.status === 'todo' ? 'todo' : 'booked';
+  let imported = Boolean(draft);
+  let pickedCity = '';
+  const whoKey = kind === 'rail' ? 'who_' + rail : 'who_' + kind;
+
+  const statusField = `<fieldset class="segmented"><legend class="sr">${t('status')}</legend>${['todo', 'booked'].map(value =>
+    `<label><input type="radio" name="status" value="${value}" ${status === value ? 'checked' : ''}><span>${t(value)}</span></label>`).join('')}</fieldset>`;
+  const railSwitch = kind === 'rail' ? `<fieldset class="segmented"><legend class="sr">${t('bookingKind')}</legend>${['train', 'ferry'].map(value =>
+    `<label><input type="radio" name="kind" value="${value}" ${rail === value ? 'checked' : ''}><span>${t(value === 'train' ? 'kindTrain' : 'kindFerry')}</span></label>`).join('')}</fieldset>` : '';
+  const times = (dateLabel, timeLabel, dateName, timeName, dateValue, timeValue, required = '') =>
+    pair(field(dateLabel, dateName, dateValue, 'date', required), field(timeLabel, timeName, timeValue, 'time'));
+  const placeList = id => `<datalist id="${id}"></datalist>`;
+
+  const parts = {
+    flight: () => field('flightNumber', 'number', initial.number, 'text', 'required maxlength="40" autocapitalize="characters" placeholder="BA 2584"')
+      + pair(field('fromAirport', 'from', initial.from, 'text', 'maxlength="3" autocapitalize="characters" class="code" placeholder="LHR"'),
+        field('toAirport', 'to', initial.to, 'text', 'maxlength="3" autocapitalize="characters" class="code" placeholder="VCE"'))
+      + times('departureDate', 'departureTime', 'bookingStart', 'bookingStartTime', start, initial.bookingStartTime)
+      + times('landingDate', 'landingTime', 'bookingEnd', 'bookingEndTime', initial.bookingEnd, initial.bookingEndTime)
+      + `<p class="muted shows-as" data-shows-as></p>`,
+    rail: () => railSwitch + field(rail === 'ferry' ? 'ferryNumber' : 'trainNumber', 'number', initial.number, 'text', 'required maxlength="40"')
+      + pair(field(rail === 'ferry' ? 'fromPort' : 'fromStation', 'from', initial.from, 'text', 'maxlength="80"'),
+        field(rail === 'ferry' ? 'toPort' : 'toStation', 'to', initial.to, 'text', 'maxlength="80"'))
+      + times('departureDate', 'departureTime', 'bookingStart', 'bookingStartTime', start, initial.bookingStartTime)
+      + times('arrivalDate', 'arrivalTime', 'bookingEnd', 'bookingEndTime', initial.bookingEnd, initial.bookingEndTime),
+    car: () => field('rentalCompany', 'provider', initial.provider, 'text', 'maxlength="120" placeholder="Budget"')
+      + times('pickUpDate', 'pickUpTime', 'bookingStart', 'bookingStartTime', start, initial.bookingStartTime)
+      + times('returnDate', 'returnTime', 'bookingEnd', 'bookingEndTime', initial.bookingEnd, initial.bookingEndTime)
+      + field('pickUpPlace', 'from', initial.from, 'text', 'maxlength="80" list="car-places"') + placeList('car-places')
+      + field('returnPlace', 'to', initial.to, 'text', `maxlength="80" list="car-places" placeholder="${e(t('sameAsPickUp'))}"`),
+    stay: () => field('title', 'title', initial.title, 'text', 'required maxlength="120"')
+      + `<label>${t('stayAddress')}<input name="address" value="${e(initial.address)}" maxlength="250" autocomplete="off" aria-describedby="address-help">
+        <small class="muted" id="address-help" data-address-status>${t('addressHelp')}</small></label><div class="place-results" data-address-results></div>`
+      + times('checkInDate', 'checkInTime', 'bookingStart', 'bookingStartTime', start, initial.bookingStartTime)
+      + times('checkOutDate', 'checkOutTime', 'bookingEnd', 'bookingEndTime', initial.bookingEnd, initial.bookingEndTime),
+    oneDay: () => field('title', 'title', initial.title, 'text', 'required maxlength="120"')
+      + times('date', 'time', 'bookingStart', 'bookingStartTime', start, initial.bookingStartTime)
+      + (kind === 'restaurant' ? '' : initial.bookingEnd
+        ? field('endDate', 'bookingEnd', initial.bookingEnd, 'date')
+        : `<button type="button" class="quiet add-end" data-add-end>${t('addEndDate')}</button><div data-end hidden>${field('endDate', 'bookingEnd', '', 'date')}</div>`)
+      + field('place', 'place', placeText(trip, initial), 'text', `maxlength="250" list="stop-places" placeholder="${e(t('placeHint'))}"`) + placeList('stop-places')
+  };
+  const fileKind = kind === 'rail' ? 'rail' : kind;
+  const referenceLabel = shared && journey ? 'yourConfirmationCode' : 'confirmationNumber';
+  const booked = (shared && journey ? `<p class="explainer-note" role="note">${t('personalNote_' + (kind === 'flight' ? 'flight' : 'rail'))}</p>` : '')
+    + field(referenceLabel, 'reference', code, 'text', `maxlength="120" placeholder="${e(t('optional'))}"`)
+    + `<label>${t('file_' + fileKind)}<input name="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple>
+      <small class="muted">${t(shared ? (journey ? 'fileLimitsPersonal' : 'fileLimitsShared') : 'fileLimits')}</small></label>`
+    + files.map(file => `<label class="check"><input type="checkbox" name="remove-file" value="${file.id}"> ${t('removeFile')} · ${e(file.name)}</label>`).join('');
+
+  const fields = (booking ? '' : '<p class="muted" data-import-summary role="status" hidden></p><div data-task-match hidden></div>')
+    + statusField + (oneDay ? parts.oneDay() : parts[kind]())
+    + whoField(trip, kind, booking, myId, whoKey)
+    + `<div data-booked-only>${booked}</div><p class="hint" data-booked-hint hidden>${t('hiddenUntilBooked')}</p>`
+    + notes(initial.notes);
+
+  openEditor((booking ? 'editKind_' : 'newKind_') + kind, fields, async (values, attachments, removed) => {
+    if (values.bookingStart && values.bookingEnd && values.bookingEnd < values.bookingStart) throw new Error('bookingDateOrder');
+    if (values.status === 'booked' && !values.bookingStart) throw new Error('bookingDateRequired');
+    const added = [];
+    for (const file of attachments) added.push(await prepareFile(file));
+    const { taskId, traveler, place, ...data } = values;
+    Object.assign(data, columnsFor(kind, values.kind));
+    // Fields this kind's form doesn't ask for keep what the booking or the confirmation had.
+    if (!('provider' in values)) data.provider = initial.provider ?? '';
+    const travelers = shared ? [...editor.querySelectorAll('[name=traveler]:checked')].map(control => control.value) : undefined;
+    if (shared && !travelers.length) throw new Error('travelerRequired');
+    Object.assign(data, normalizeJourney(data));
+    if (journey) data.title = journeyTitle(data) || initial.title || '';
+    if (kind === 'car') data.title = initial.title || t('kindCarRental');
+    if (kind === 'stay') data.city = pickedCity || townOf(data.address);
+    // Tickets, tables and the rest sit under a stop on their day or on the day itself (decision 9). Band bookings
+    // show on their own dates, so they leave any stop or day they were pinned to.
+    Object.assign(data, oneDay ? placeOn(trip, data.bookingStart, place) : { stopId: '', date: '' });
+    if (oneDay) data.city = data.address ? townOf(data.address) : '';
+    if (!['stay', ...ONE_DAY_KINDS].includes(kind)) data.address = '';
+    if (kind === 'restaurant') data.bookingEnd = '';
+    const task = imported ? trip.bookings.find(item => item.id === taskId && item.status === 'todo') : null;
+    if (task && task.category !== data.category) throw new Error('taskCategoryMismatch');
+    if (imported && duplicateImport(trip.bookings, data, task?.id)) throw new Error('importDuplicate');
+    const existing = task ?? booking;
+    const fields = { ...data, title: validateName(data.title) };
+    // A confirmed match completes the to-do in place: same booking ID, stop link and files (§6.4).
+    const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: booking?.id ?? id(), files: booking?.files ?? [] };
+    const saveOptions = { added, removed };
+    if (shared) {
+      saveOptions.travelers = travelers;
+      saveOptions.myId = myId;
+      if (isJourney(item)) {
+        // The reference field is the saver's own code; each traveler sees and edits only their own code and ticket.
+        saveOptions.codes = journeyCodes(item, travelers, myId, added.length);
+        saveOptions.fileMember = myId;
+      }
+    }
+    await saveBooking(trip, existing, item, saveOptions);
+  }, null, 'remove', {}, { closeButton: false });
+
+  const form = editor.querySelector('form');
+  const control = name => form.elements.namedItem(name);
+  // To book hides the confirmation and files until it's booked (decision 9 mockup, "Ticket, still to book").
+  const showBooked = () => {
+    const todo = control('status').value === 'todo';
+    form.querySelector('[data-booked-only]').hidden = todo;
+    form.querySelector('[data-booked-hint]').hidden = !todo;
+  };
+  form.querySelectorAll('[name=status]').forEach(radio => radio.addEventListener('change', showBooked));
+  showBooked();
+  form.querySelector('[data-invite]')?.addEventListener('click', () => { editor.close(); navigate(href('people', { tripId: trip.id })); });
+
+  if (kind === 'flight') {
+    const preview = form.querySelector('[data-shows-as]');
+    const update = () => {
+      const title = journeyTitle(normalizeJourney({ kind: 'flight', number: control('number').value, to: control('to').value }));
+      preview.textContent = title ? tf('showsAs', { title }) : '';
+    };
+    for (const name of ['number', 'to']) control(name).addEventListener('input', update);
+    update();
+  }
+  if (kind === 'rail') {
+    // The switch changes the words and the who label; the fields stay.
+    const relabel = () => {
+      const ferry = control('kind').value === 'ferry';
+      const set = (name, key) => { control(name).parentElement.firstChild.textContent = t(key); };
+      set('number', ferry ? 'ferryNumber' : 'trainNumber');
+      set('from', ferry ? 'fromPort' : 'fromStation');
+      set('to', ferry ? 'toPort' : 'toStation');
+      form.querySelector('[data-who-label]').textContent = t(ferry ? 'who_ferry' : 'who_train');
+    };
+    form.querySelectorAll('[name=kind]').forEach(radio => radio.addEventListener('change', relabel));
+  }
+  if (kind === 'car') {
+    // Pick-up suggests the airports and stations people arrive at that day.
+    const list = form.querySelector('#car-places');
+    const fill = () => {
+      const day = control('bookingStart').value;
+      const places = [...new Set(trip.bookings.filter(item => isJourney(item) && item.to && (item.bookingEnd || item.bookingStart) === day).map(item => item.to))];
+      list.innerHTML = places.map(place => `<option value="${e(place)}"></option>`).join('');
+    };
+    control('bookingStart').addEventListener('change', fill);
+    fill();
+  }
+  if (oneDay) {
+    // Place suggests the stops on the chosen day; picking one links the booking to that stop.
+    const list = form.querySelector('#stop-places');
+    const fill = () => {
+      const day = control('bookingStart').value;
+      list.innerHTML = trip.stops.filter(stop => stop.date && stop.date === day).map(stop => `<option value="${e(stop.title)}"></option>`).join('');
+    };
+    control('bookingStart').addEventListener('change', fill);
+    fill();
+    form.querySelector('[data-add-end]')?.addEventListener('click', event => {
+      event.currentTarget.hidden = true;
+      const end = form.querySelector('[data-end]');
+      end.hidden = false;
+      end.querySelector('input').focus();
+    });
+  }
+  if (kind === 'stay') {
+    // Address suggestions as you type, at most one lookup a second (README: user-triggered place lookup).
+    const address = control('address');
+    const results = form.querySelector('[data-address-results]');
+    const status = form.querySelector('[data-address-status]');
+    const controller = new AbortController();
+    editor.addEventListener('close', () => controller.abort(), { once: true });
+    let timer;
+    address.addEventListener('input', () => {
+      pickedCity = '';
+      clearTimeout(timer);
+      const query = address.value.trim();
+      if (query.length < 4) { results.replaceChildren(); return; }
+      timer = setTimeout(async () => {
+        try {
+          const places = await findPlaces(query, controller.signal);
+          if (controller.signal.aborted || address.value.trim() !== query) return;
+          results.replaceChildren(...places.map(place => {
+            const choice = document.createElement('button');
+            choice.type = 'button';
+            choice.textContent = place.label;
+            choice.addEventListener('click', () => {
+              address.value = place.label.slice(0, 250);
+              pickedCity = place.city ?? '';
+              results.replaceChildren();
+              address.focus();
+            });
+            return choice;
+          }));
+          status.textContent = t('addressHelp');
+        } catch (error) {
+          if (!controller.signal.aborted && error.message !== 'placeWait') status.textContent = t('placeFailed');
+        }
+      }, 700);
+    });
+  }
+  if (draft) showImport(trip, draft, forTask, () => { imported = true; });
+  form.querySelector(kind === 'flight' || kind === 'rail' ? '[name=number]' : kind === 'car' ? '[name=provider]' : '[name=title]')?.focus();
+}
+
+// The review line and the "complete a to-do" choice after a confirmation was read (§6.4).
+function showImport(trip, draft, forTask, markImported) {
+  const form = editor.querySelector('form');
+  const taskMatch = form.querySelector('[data-task-match]');
+  const chosen = trip.bookings.find(item => item.id === forTask && item.status === 'todo');
+  const candidates = matchingTasks(trip, draft);
+  if (chosen && !candidates.includes(chosen)) candidates.unshift(chosen);
+  taskMatch.hidden = !candidates.length;
+  taskMatch.innerHTML = candidates.length ? select('completeTask', 'taskId', [['', t('separateBooking')], ...candidates.map(task => {
+    const stop = trip.stops.find(item => item.id === task.stopId);
+    const day = stop?.date || task.date || task.bookingStart;
+    return [task.id, [task.title, day ? dateText(day) : '', stop?.city].filter(Boolean).join(' · ')];
+  })]) + `<p class="muted">${t('completeTaskHelp')}</p>` : '';
+  if (chosen) taskMatch.querySelector('select').value = chosen.id;
+  const messages = [t('reviewHelp')];
+  if (draft.foreignPrice) messages.push(t('importForeignPrice').replace('{price}', draft.foreignPrice).replace('{currency}', trip.currency));
+  if (draft.date && (draft.date < trip.start || draft.date > trip.end)) messages.push(t('importOutsideDates').replace('{date}', dateText(draft.date)));
+  markImported();
+  const summary = form.querySelector('[data-import-summary]');
+  summary.hidden = false;
+  summary.textContent = messages.join(' ');
+}

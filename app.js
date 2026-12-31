@@ -164,7 +164,6 @@ function render({ background = false } = {}) {
   unmount = undefined;
   if (current.name !== 'map') itineraryScreen.resetMap();
   if (current.name !== 'ticket') bookingsScreen.releaseTicket();
-  if (current.sheet !== 'booking') bookingsScreen.resetStaged();
 
   let view;
   if (state.loadFailed) view = { html: `<p class="empty">${t('readError')}</p>` };
