@@ -1,5 +1,5 @@
 // My trips, the New trip sheets and the Who's going sheet (design screens 0, 42–48).
-import { id } from '../model.js';
+import { id, DEFAULT_CURRENCY } from '../model.js';
 import { arrangeTrips, tripStatus } from '../countdown.js';
 import { readTripDraft, sameTrips, tripFromDraft } from '../trip-draft.js';
 import { tripDays } from '../itinerary.js';
@@ -16,7 +16,7 @@ import { sharedPeople } from './people.js';
 // A trip stored only on this device has one traveler: this device's user, as organizer.
 const roster = trip => trip.shared
   ? rosterRows(trip.members, account.user?.id).map(person => ({ ...person, name: person.self ? t('you') : person.name || t('traveler') }))
-  : [{ name: t('you'), role: 'organizer', self: true }];
+  : [{ name: t('you'), role: 'organizer', self: true, userId: account.user?.id }];
 const signedIn = () => account.status === 'signedIn';
 
 function statusLabel(trip) {
@@ -25,7 +25,7 @@ function statusLabel(trip) {
 }
 
 const photo = trip => trip.image ? ` style="background-image:linear-gradient(#0000 35%, #143e30d9), url('${encodeURI(trip.image)}')"` : '';
-const avatars = trip => `<span class="avatars">${roster(trip).slice(0, 5).map(person => avatar(person.name)).join('')}</span>`;
+const avatars = trip => `<span class="avatars">${roster(trip).slice(0, 5).map(person => avatar(person)).join('')}</span>`;
 // Once signed in, trips that aren't shared are labelled, so it's clear who can see them.
 const deviceTag = trip => !trip.shared && signedIn() ? `<span class="tag">${t('onThisDevice')}</span>` : '';
 
@@ -107,7 +107,7 @@ function scratch() {
             await refreshList();
           } else {
             const trip = { id: id(), title: values.title.trim(), destination: values.destination.trim(), start: values.start, end: values.end,
-              currency: 'USD', budget: null, stops: [], bookings: [], expenses: [] };
+              currency: DEFAULT_CURRENCY, budget: null, stops: [], bookings: [], expenses: [] };
             await persist(trip);
             tripId = trip.id;
           }
@@ -211,7 +211,7 @@ function people(route) {
   if (trip.shared) return sharedPeople(trip);
   return {
     html: sheetHead(t('whosGoing'), e(trip.title)) + `<ul class="roster">${roster(trip).map(person =>
-      `<li>${avatar(person.name)}<strong>${e(person.name)}</strong><span class="muted">${t(person.role)}</span></li>`).join('')}</ul>
+      `<li>${avatar(person)}<strong>${e(person.name)}</strong><span class="muted">${t(person.role)}</span></li>`).join('')}</ul>
       <section class="invite"><h3>${t('inviteTraveler')}</h3>
       <button type="button" class="primary wide" disabled aria-describedby="invite-later">${t('copyInvite')}</button>
       <p class="muted" id="invite-later">${t(signedIn() ? 'deviceTripInvite' : 'inviteLater')}</p></section>`

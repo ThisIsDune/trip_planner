@@ -113,7 +113,7 @@ export async function findPlaces(query, signal) {
     if (!validCoordinates(latitude, longitude)) return [];
     const { name, street, housenumber, city, state, country } = feature.properties ?? {};
     const label = [...new Set([name, [housenumber, street].filter(Boolean).join(' '), city, state, country].filter(Boolean))].join(', ');
-    return label ? [{ label, latitude, longitude }] : [];
+    return label ? [{ label, latitude, longitude, city: city ?? '' }] : [];
   });
   if (placeCache.size >= 64) placeCache.delete(placeCache.keys().next().value);
   placeCache.set(query, results);

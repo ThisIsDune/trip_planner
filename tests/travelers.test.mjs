@@ -68,6 +68,8 @@ test('journey form values: numbers upper-cased, flight places as codes, same-day
   assert.deepEqual([train.number, train.to, train.bookingEnd], ['FR 9512', 'Milano', '']);
   assert.equal(normalizeJourney({ kind: 'ferry', number: ' Moby  Aki ', from: '', to: '' }).number, 'Moby  Aki');
   assert.deepEqual(normalizeJourney({ kind: '', category: 'stay', number: 'x', from: 'y', to: 'z' }), { kind: '', category: 'stay', number: '', from: '', to: '' });
+  // A car rental's pick-up and return places stay, as typed.
+  assert.deepEqual(normalizeJourney({ kind: 'car_rental', number: 'x', from: ' Venice Airport (VCE) ', to: '' }), { kind: 'car_rental', number: '', from: 'Venice Airport (VCE)', to: '' });
 });
 
 test('a re-imported journey is a duplicate by my code or by number and day', () => {
@@ -118,18 +120,18 @@ test('myMemberId returns blank for a missing user', () => {
   assert.equal(myMemberId({ shared: true, members: [{ id: 'x', userId: undefined, state: 'active' }] }, undefined), '');
 });
 
-test('sheetButtons: editor on shared flight gets attachPass and removeMe', () => {
+test('sheetButtons: editor on shared flight gets removeMe, and no attach on the sheet (files go in Edit)', () => {
   const flight = { kind: 'flight', travelers: ['a', 'b'], files: [] };
-  assert.deepEqual(sheetButtons(shared(), flight, 'b'), { primary: 'attachPass', secondary: 'removeMe', edit: true });
+  assert.deepEqual(sheetButtons(shared(), flight, 'b'), { secondary: 'removeMe', edit: true });
   const withPass = { ...flight, files: [{ id: 'f', memberId: 'b' }] };
-  assert.equal(sheetButtons(shared(), withPass, 'b').primary, 'openPass');
+  assert.deepEqual(sheetButtons(shared(), withPass, 'b'), { secondary: 'removeMe', edit: true }, 'the pass opens from its row');
 });
 
-test('sheetButtons: viewer on flight gets openPass only when a file exists, never removeMe', () => {
+test('sheetButtons: viewer on flight gets no buttons, never removeMe', () => {
   const flight = { kind: 'flight', travelers: ['a', 'v'], files: [] };
-  assert.deepEqual(sheetButtons(shared('viewer'), flight, 'v'), { primary: null, secondary: null, edit: false });
+  assert.deepEqual(sheetButtons(shared('viewer'), flight, 'v'), { secondary: null, edit: false });
   const withPass = { ...flight, files: [{ id: 'f', memberId: 'v' }] };
-  assert.deepEqual(sheetButtons(shared('viewer'), withPass, 'v'), { primary: 'openPass', secondary: null, edit: false });
+  assert.deepEqual(sheetButtons(shared('viewer'), withPass, 'v'), { secondary: null, edit: false });
 });
 
 test('sheetButtons: only the sole traveler deletes a shared journey (the Edit form follows this)', () => {
@@ -140,15 +142,14 @@ test('sheetButtons: only the sole traveler deletes a shared journey (the Edit fo
 
 test('sheetButtons: editor off the flight gets edit and no delete', () => {
   const flight = { kind: 'flight', travelers: ['a'], files: [{ id: 'f', memberId: 'a' }] };
-  assert.deepEqual(sheetButtons(shared(), flight, 'b'), { primary: null, secondary: null, edit: true });
+  assert.deepEqual(sheetButtons(shared(), flight, 'b'), { secondary: null, edit: true });
 });
 
-test('sheetButtons: local trip flight gets delete, a stay opens its shared file', () => {
-  const flight = { kind: 'flight', files: [] };
-  assert.deepEqual(sheetButtons(local, flight, ''), { primary: 'attachPass', secondary: 'delete', edit: true });
-  assert.equal(sheetButtons(local, { ...flight, files: [{ id: 'f', memberId: '' }] }, '').primary, 'openPass');
+test('sheetButtons: local trip flight and a stay with a file get Edit and Delete only', () => {
+  const flight = { kind: 'flight', files: [{ id: 'f', memberId: '' }] };
+  assert.deepEqual(sheetButtons(local, flight, ''), { secondary: 'delete', edit: true });
   const stay = { category: 'stay', files: [{ id: 'f', memberId: '' }] };
-  assert.deepEqual(sheetButtons(shared(), stay, 'b'), { primary: 'openFile', secondary: 'delete', edit: true });
+  assert.deepEqual(sheetButtons(shared(), stay, 'b'), { secondary: 'delete', edit: true });
 });
 
 test('a journey\'s reference is the saver\'s own code only', () => {

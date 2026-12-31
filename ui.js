@@ -5,6 +5,7 @@ import { currencyDigits } from './model.js';
 import { clockText } from './times.js';
 import { localToday } from './countdown.js';
 import { account } from './sync.js';
+import { resolveAvatar, avatarSvg } from './avatars.js';
 
 let savedLocale = 'en';
 try { if (localStorage.getItem('trip-language') === 'zh-Hans') savedLocale = 'zh-Hans'; } catch {}
@@ -99,7 +100,14 @@ const iconPaths = {
 };
 export const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[name]}"/></svg>`;
 
-export const avatar = name => `<span class="avatar" aria-hidden="true">${e([...(name || '?')][0].toUpperCase())}</span>`;
+// A person's face: { userId, avatar, name } (a trip member, or the signed-in user). Your own face follows the
+// choice made in Account right away; anyone else shows their pick or their default. With no user id it's a letter.
+export function avatar(person = {}) {
+  const mine = person.userId && person.userId === account.user?.id;
+  const key = resolveAvatar(mine && account.avatar !== undefined ? account.avatar : person.avatar, person.userId);
+  if (key) return `<span class="avatar art" aria-hidden="true">${avatarSvg(key)}</span>`;
+  return `<span class="avatar" aria-hidden="true">${e([...(person.name || '?')][0].toUpperCase())}</span>`;
+}
 
 export const sheetHead = (title, subtitle = '') => `<div class="sheet-head"><div><h2 id="sheet-title">${title}</h2>${subtitle ? `<p class="muted">${subtitle}</p>` : ''}</div>
   <button type="button" class="icon-button" data-action="close-sheet" aria-label="${t('close')}">×</button></div>`;

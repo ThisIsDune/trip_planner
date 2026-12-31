@@ -74,7 +74,7 @@ function accountLink() {
   if (!configured() || account.status === 'loading') return '';
   if (account.status !== 'signedIn') return `<a class="pill mist small" href="/account">${t('signIn')}</a>`;
   const name = account.user.user_metadata?.full_name || account.user.email;
-  return `<a class="account-link" href="/account" aria-label="${e(t('account') + ' · ' + name)}">${avatar(name)}</a>`;
+  return `<a class="account-link" href="/account" aria-label="${e(t('account') + ' · ' + name)}">${avatar({ userId: account.user.id, name })}</a>`;
 }
 
 function renderHeader() {
@@ -164,7 +164,6 @@ function render({ background = false } = {}) {
   unmount = undefined;
   if (current.name !== 'map') itineraryScreen.resetMap();
   if (current.name !== 'ticket') bookingsScreen.releaseTicket();
-  if (current.sheet !== 'booking') bookingsScreen.resetStaged();
 
   let view;
   if (state.loadFailed) view = { html: `<p class="empty">${t('readError')}</p>` };

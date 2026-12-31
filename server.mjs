@@ -7,7 +7,7 @@ const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
 const assets = new Set([
   'index.html', 'style.css', 'app.js', 'ui.js', 'router.js', 'countdown.js', 'itinerary.js', 'editors.js',
   'strings.js', 'model.js', 'ledger.js', 'categories.js', 'rates.js', 'import-booking.js', 'gmail-import.js', 'storage.js', 'sw.js', 'trip-draft.js', 'day-map.js',
-  'config.js', 'auth.js', 'api.js', 'sync.js', 'sharing.js', 'plan.js', 'files.js', 'times.js', 'airports.js', 'travelers.js', 'band.js', 'matching.js', 'screens/account.js', 'screens/join.js', 'screens/people.js', 'screens/journey.js', 'screens/stop.js', 'vendor/supabase-2.121.0.js',
+  'config.js', 'auth.js', 'api.js', 'sync.js', 'sharing.js', 'plan.js', 'files.js', 'times.js', 'airports.js', 'travelers.js', 'avatars.js', 'booking-kinds.js', 'band.js', 'matching.js', 'screens/account.js', 'screens/join.js', 'screens/people.js', 'screens/journey.js', 'screens/stop.js', 'vendor/supabase-2.121.0.js',
   'spikes/calendar.html', 'spikes/calendar.js', 'spikes/storage.html', 'spikes/storage.js',
   'screens/trips.js', 'screens/itinerary.js', 'screens/bookings.js', 'screens/ideas.js', 'screens/expenses.js'
 ]);

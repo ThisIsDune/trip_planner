@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cities, filterIdeas, flexibleOrder, ideas, outsideTrip, stopsOutside, ticketDateMismatch, leadCard } from '../itinerary.js';
+import { cities, dayRows, filterIdeas, flexibleOrder, ideas, outsideTrip, stopsOutside, ticketDateMismatch, leadCard } from '../itinerary.js';
 import { fromSnapshot } from '../sharing.js';
 import { href, parse } from '../router.js';
 
@@ -71,4 +71,11 @@ test('stop and idea sheets are routes over the workspace', () => {
   assert.equal(parse(href('newIdea', { tripId: 't' })).sheet, 'newIdea');
   assert.deepEqual(parse(href('scheduleIdea', { tripId: 't', ideaId: 'i' })).params, { tripId: 't', ideaId: 'i' });
   assert.equal(parse('/trips/t/stops').name, 'missing');
+});
+
+test('day plan: untimed bookings first, timed bookings at their time among the stops', () => {
+  const stops = [{ id: 'a', time: '09:00' }, { id: 'b', time: '' }, { id: 'c', time: '14:00' }];
+  const bookings = [{ id: 'lunch', bookingStartTime: '12:30' }, { id: 'pass', bookingStartTime: '' }, { id: 'dinner', bookingStartTime: '19:30' }, { id: 'early', bookingStartTime: '08:00' }];
+  assert.deepEqual(dayRows(stops, bookings).map(row => row.stop?.id ?? row.booking.id), ['pass', 'early', 'a', 'b', 'lunch', 'c', 'dinner']);
+  assert.deepEqual(dayRows([], []), []);
 });

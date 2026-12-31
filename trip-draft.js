@@ -1,6 +1,6 @@
 import { id } from './model.js';
 
-export const bookingCategories = ['transport', 'stay', 'attraction'];
+export const bookingCategories = ['transport', 'stay', 'attraction', 'restaurant', 'other'];
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 
 export function validCoordinates(latitude, longitude) {

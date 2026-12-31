@@ -22,6 +22,18 @@ export const dayStops = (trip, date) => orderStops(trip.stops.filter(stop => sto
 // Band bookings (journeys, stays, cars) leave the day plan on the days the band shows them.
 export const stopBookings = (trip, stop) => trip.bookings.filter(booking => booking.stopId === stop.id && !onBandDay(booking, stop.date));
 export const dateBookings = (trip, date) => trip.bookings.filter(booking => !booking.stopId && booking.date === date && !onBandDay(booking, date));
+
+// The day plan's rows (bookings tab, decision 9): untimed bookings first, then the stops in their order with each
+// timed booking placed before the first timed stop that starts later. Rows are { stop } or { booking }.
+export function dayRows(stops, bookings) {
+  const timed = bookings.filter(booking => booking.bookingStartTime).sort((a, b) => a.bookingStartTime.localeCompare(b.bookingStartTime));
+  const rows = bookings.filter(booking => !booking.bookingStartTime).map(booking => ({ booking }));
+  for (const stop of stops) {
+    while (stop.time && timed.length && timed[0].bookingStartTime < stop.time) rows.push({ booking: timed.shift() });
+    rows.push({ stop });
+  }
+  return [...rows, ...timed.map(booking => ({ booking }))];
+}
 // Ideas available to schedule: a shared idea already on a day is left out until its stop is removed.
 export const ideas = trip => trip.ideas ? trip.ideas.filter(idea => !idea.scheduledStopId) : trip.stops.filter(stop => !stop.date);
 export const findIdea = (trip, ideaId) => (trip.ideas ?? trip.stops.filter(stop => !stop.date)).find(idea => idea.id === ideaId) ?? null;

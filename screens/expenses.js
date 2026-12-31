@@ -17,7 +17,7 @@ const num = (amount, currency) => formatAmount(amount, currency, state.locale);
 const me = trip => trip.members.find(member => member.userId === account.user?.id);
 const member = (trip, memberId) => trip.members.find(item => item.id === memberId);
 const nameOf = (trip, memberId) => memberId === me(trip)?.id ? t('you') : member(trip, memberId)?.name || t('traveler');
-const face = (trip, memberId) => avatar(memberId === me(trip)?.id ? account.user?.user_metadata?.full_name || 'You' : member(trip, memberId)?.name);
+const face = (trip, memberId) => avatar({ ...member(trip, memberId), name: memberId === me(trip)?.id ? account.user?.user_metadata?.full_name || 'You' : member(trip, memberId)?.name });
 const active = trip => trip.members.filter(item => item.state === 'active');
 
 // Computed once per render; a ledger that doesn't sum to zero shows an error instead of wrong numbers.

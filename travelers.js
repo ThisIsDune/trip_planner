@@ -60,17 +60,16 @@ export const writableCodes = (codes, travelers, myId) =>
 // My own ticket file: the one tagged with my member id on a shared trip, the booking's own file on a device trip.
 export const myFile = (trip, booking, myId) => trip.shared ? personalFile(booking, myId) : (booking.files ?? [])[0] ?? null;
 
-// Which buttons the booking sheet shows to this member (itinerary band design, "Details").
+// Which buttons the booking sheet shows to this member (itinerary band design, "Details"). Files open from their own
+// rows on the sheet and are added in Edit (bookings tab, decision 2), so the sheet ends with Edit and Delete only.
 export function sheetButtons(trip, booking, myId) {
   const edit = canEditContent(trip, 'bookings');
   const on = isOnBooking(trip, booking, myId);
   if (!isJourney(booking)) {
-    const shared = (booking.files ?? [])[0];
-    return { primary: shared ? 'openFile' : null, secondary: edit ? 'delete' : null, edit };
+    return { secondary: edit ? 'delete' : null, edit };
   }
-  const primary = !on ? null : myFile(trip, booking, myId) ? 'openPass' : canWritePersonal(trip, booking, myId) ? 'attachPass' : null;
   const secondary = !edit || !on ? null : trip.shared && travelersOf(trip, booking).length > 1 ? 'removeMe' : 'delete';
-  return { primary, secondary, edit };
+  return { secondary, edit };
 }
 
 // A shared journey's reference field is the saver's own code. Returns the codes to write, or throws a strings.js key
@@ -86,7 +85,9 @@ export function journeyCodes(values, travelers, myId, addedFiles = 0) {
 
 // A journey's form values made consistent: flight and train numbers upper-cased with single spaces (ferry names stay
 // as typed), flight places as IATA codes, and a blank end date read as the start date when there is an end time.
+// A car rental keeps its pick-up and return places in from and to (bookings tab, decision 8).
 export function normalizeJourney(values) {
+  if (values?.kind === 'car_rental') return { ...values, number: '', from: (values.from ?? '').trim(), to: (values.to ?? '').trim() };
   if (!isJourney(values)) return { ...values, number: '', from: '', to: '' };
   const out = { ...values, number: (values.number ?? '').trim(), from: (values.from ?? '').trim(), to: (values.to ?? '').trim() };
   if (out.kind !== 'ferry') out.number = out.number.replace(/\s+/g, ' ').toUpperCase();

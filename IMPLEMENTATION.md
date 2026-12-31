@@ -136,7 +136,7 @@ Every child table carries `trip_id`. Foreign keys are composite, for example `(t
 | `Invite` | ID, trip, role (`viewer` or `editor`), token digest, issuer, expiry, redeemed by and at, revoked at | Single-use. The organizer creates it. Expires after 7 days. A repeat redemption by the same account returns the existing membership. |
 | `Stop` | ID, trip, date, optional wall-clock time, title, city, address, optional latitude and longitude, notes, position, optional source idea, version | Date is within the trip range. Coordinates are both present or both absent and are stored only after a confirmed candidate or manual entry. Undated items are ideas, not stops. |
 | `Idea` | ID, trip, title, optional city, notes, optional suggested date, address, coordinates, version | Scheduled state is derived from an active stop with this source idea. A partial unique index on `stop(source_idea_id)` allows at most one. |
-| `Booking` | ID, trip, title, category (`transport`, `stay`, `attraction`), status (`todo`, `booked`), sold-out reported at, optional stop link or itinerary date, reservation start and end (date and optional time), city, party size, confirmation code, provider, booking URL, optional opening wall time and IANA zone, notes, version, optional kind (`flight`, `train`, `ferry`, `car_rental`), service number, departure place, arrival place | A sold-out report sits alongside `todo` status. The reservation date is independent of the linked stop's date. The URL is `https` only. Flight places are three-letter IATA codes. Train stations and ferry ports are names. For journeys the reservation start and end are the departure and arrival, with their times. |
+| `Booking` | ID, trip, title, category (`transport`, `stay`, `attraction`, `restaurant`, `other`), status (`todo`, `booked`), sold-out reported at, optional stop link or itinerary date, reservation start and end (date and optional time), city, address, party size, confirmation code, provider, booking URL, optional opening wall time and IANA zone, notes, version, optional kind (`flight`, `train`, `ferry`, `car_rental`), service number, departure place, arrival place | A sold-out report sits alongside `todo` status. The reservation date is independent of the linked stop's date. The URL is `https` only. Flight places are three-letter IATA codes. Train stations and ferry ports are names. For journeys the reservation start and end are the departure and arrival, with their times. A car rental keeps its pick-up and return places in departure and arrival place. A stay's address, or a ticket's or table's place when it isn't a stop, is the address; the town goes in city (design/bookings-tab-decisions.md). |
 | `Attachment` | ID, trip, booking, optional member (a personal file), storage key, original name, verified media type, byte size, state (`uploading`, `ready`), version | Access follows trip membership, except that a file with a member is personal: only that member, while on the booking, can read or delete it. Metadata becomes `ready` only after the storage object exists. |
 | `BookingTraveler` | Booking, member | Membership of a booking. One row per member and booking. No rows means everyone on the trip (legacy bookings). Saving from the booking form on a shared trip always writes explicit rows. Readable by all trip members. |
 | `TravelerCode` | Booking, member, code | A traveler's personal confirmation code, in a separate table so RLS can hide it. Readable only by its own traveler (`my_member`) while on the booking. Written only by that traveler, and only as an editor or organizer. |
@@ -278,7 +278,7 @@ Use path routes with the History API, which replaces today's hash routes. Old `#
 - Routes use stable trip and record IDs. Sheets are routes, so browser back and Escape close them.
 - Direct links and reloads restore the route after sign-in.
 - An inaccessible trip or missing record shows a recoverable page linking to **My trips**.
-- The ticket viewer's **Back** returns to the entry route (stop, day map, or Saved files) and falls back to Bookings.
+- The ticket viewer's **Back** returns to the entry route (stop, day map, or a booking) and falls back to Bookings.
 
 ### 5.2 Navigation map
 
@@ -350,7 +350,8 @@ The workspace header holds **‹ My trips** and the offline status. On phone wid
 
 **Bookings**
 - Heading summary: "{booked} of {total} booked / {n} files saved offline". **+ Booking** (editors).
-- Filter chips with counts. **All** counts bookings. **To book** counts `todo`. **Saved files** counts ready attachments. Filters are URL-addressable.
+- Filter chips with counts. **All** counts bookings. **To book** counts `todo`. **Booked** counts `booked`. Filters are URL-addressable. Each row shows the kind's tile, one detail line, the travelers' faces, and a To book or Saved badge (design/bookings-tab.html).
+- **+ Booking** opens a grid of kinds (Flight, Train/ferry, Car rental, Stay, Ticket, Restaurant, Other, From email). Each kind has its own form, which ends with Cancel and Save. Delete is only on the booking's details sheet, and the sheet opens files but doesn't attach them.
 - Featured card: the earliest `todo` booking with a future opening. It shows "Opens {date} / {time} {venue city}", the title, reservation summary, the traveler-local equivalent, and **Set reminder**.
 - Row actions: **Import** (to-do), **Open PDF** / **Open QR**, **Attach** (no file). Each row has a status line ("Saved offline", "To book", "No file yet").
 

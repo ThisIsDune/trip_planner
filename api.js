@@ -1,6 +1,7 @@
 // Supabase calls: snapshot, versioned update and RPCs with request IDs (IMPLEMENTATION.md §1.3, §4.1, §4.3).
 // Every failure becomes an ApiError whose code is a strings.js key the UI can show.
 import { authClient } from './auth.js';
+import { DEFAULT_CURRENCY } from './model.js';
 
 export class ApiError extends Error {
   constructor(code, current = null) {
@@ -67,7 +68,7 @@ export async function updateVersioned(table, id, version, values, columns) {
 
 export const createTrip = (request, values) => rpc('create_trip', {
   p_request_id: request, p_title: values.title, p_destination: values.destination,
-  p_start: values.start, p_end: values.end, p_currency: values.currency ?? 'USD'
+  p_start: values.start, p_end: values.end, p_currency: values.currency ?? DEFAULT_CURRENCY
 });
 
 export async function deleteSharedTrip(tripId) {
@@ -85,6 +86,14 @@ export async function revokeInvite(inviteId) {
   const rows = await run(db.from('invite').update({ revoked_at: new Date().toISOString() }).eq('id', inviteId).select('id'));
   if (!rows.length) throw new ApiError('forbidden');
 }
+
+// The signed-in person's chosen face, or null when they haven't picked one.
+export async function myAvatar(userId) {
+  const db = await authClient();
+  const rows = await run(db.from('profile').select('avatar').eq('user_id', userId));
+  return rows[0]?.avatar ?? null;
+}
+export const setAvatar = key => rpc('set_avatar', { p_avatar: key });
 
 export const updateMember = (member, values) => updateVersioned('trip_member', member.id, member.version, values, 'id, version, role, state');
 

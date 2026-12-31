@@ -114,6 +114,17 @@ main:focus { outline: none; }
 .avatars { display: inline-flex; }
 .avatar { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid #fff; background: #f3d9a8; color: var(--deep); font-weight: 700; font-size: 15px; }
 .avatars .avatar + .avatar { margin-left: -8px; }
+/* Drawn faces (avatars.js): the art fills the circle, and "you" gets a ring instead of the dark fill letters use. */
+.avatar.art { display: inline-block; overflow: hidden; background: none; }
+.avatar.art svg { display: block; width: 100%; height: 100%; }
+.face-me .avatar.art { background: none; box-shadow: 0 0 0 1.5px var(--evergreen); }
+.avatar-picker { display: grid; gap: 8px; margin-bottom: 18px; }
+.avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 12px 8px; margin: 6px 0 0; padding: 0; border: 0; min-width: 0; }
+.avatar-choice { position: relative; display: grid; place-items: center; padding: 4px 0; cursor: pointer; }
+.avatar-choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.avatar-choice .avatar { width: 52px; height: 52px; }
+.avatar-choice:has(input:checked) .avatar { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--evergreen); }
+.avatar-choice:has(input:focus-visible) .avatar { outline: 3px solid var(--focus); outline-offset: 5px; }
 .plus { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--mist); color: var(--evergreen); font-size: 22px; }
 .trip-list, .rows, .list, .map-list, .idea-list, .roster, .field-rows { list-style: none; margin: 0; padding: 0; }
 .trip-list { display: grid; gap: 12px; }
@@ -398,3 +409,67 @@ dialog.confirm .stack { display: grid; gap: 8px; margin-top: 16px; }
 .field-rows .face-me .avatar { background: var(--evergreen); color: #fff; }
 .duo { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 .duo:empty { display: none; }
+
+/* Bookings tab (design/bookings-tab.html): rows with a kind tile, detail line and faces; kind picker; per-kind forms. */
+.booking-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 0; color: var(--ink); text-decoration: none; }
+.booking-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.booking-text strong { font-size: 16px; overflow-wrap: anywhere; }
+.booking-text .muted { font-size: 13px; overflow-wrap: anywhere; }
+.booking-end { display: grid; justify-items: end; gap: 5px; flex: 0 0 auto; }
+.booking-end .avatar { width: 24px; height: 24px; font-size: 11px; }
+.booking-end .avatars .avatar + .avatar { margin-left: -7px; }
+.booking-end .face-me .avatar, .face-toggle .face-me .avatar { background: var(--evergreen); color: #fff; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 20px; font-size: 11.5px; font-weight: 700; background: var(--mist); color: var(--deep); white-space: nowrap; }
+.badge.todo { background: #fbe3d3; color: #9a4a1f; }
+.badge.saved::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #2e9a63; }
+.sheet-head h2 { display: flex; align-items: center; gap: 10px; }
+.journey.single { grid-template-columns: 1fr; }
+.journey.single .end:last-child { text-align: left; }
+.place-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 8px 12px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--divider); }
+.place-card > div { display: grid; gap: 1px; min-width: 0; }
+.place-card b { font-size: 14px; font-weight: 650; }
+.place-card .muted { font-size: 13px; overflow-wrap: anywhere; }
+.file-cards { display: grid; gap: 8px; margin-top: 4px; }
+.file-card { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 12px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--divider); color: inherit; text-decoration: none; }
+.file-card:hover, .file-card:focus-visible { box-shadow: inset 0 0 0 1.5px var(--evergreen); }
+.file-card:active { transform: scale(.99); }
+.file-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #f6e3dc; color: #a2432a; }
+.file-icon.qr { background: #e1ece5; color: var(--evergreen); }
+.file-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.file-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.file-text b { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-text .muted { font-size: 12.5px; font-weight: 400; }
+.file-open { flex: none; color: var(--evergreen); font-weight: 650; font-size: 14px; white-space: nowrap; }
+
+.kind-picker { display: grid; gap: 12px; }
+.kind-picker .section-head { margin-bottom: 0; }
+.kind-option { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 76px; padding: 10px 2px 8px;
+  border-radius: 14px; background: transparent; box-shadow: inset 0 0 0 1px var(--divider); color: var(--deep); font-size: 12px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.kind-option:hover { background: var(--mist); }
+.kind-option.email { box-shadow: none; border: 1px dashed #bdcfc5; color: var(--evergreen); }
+.kind-picker .form-actions { margin-top: 4px; }
+.kind-picker .form-actions button { width: 100%; }
+.kind-picker .form-actions > div { width: 100%; margin: 0; }
+
+.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin: 0; padding: 3px; border: 0; border-radius: 12px; background: var(--mist); }
+.form-fields .segmented label { position: relative; display: block; font-weight: 650; font-size: 14px; }
+.segmented input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.segmented span { display: block; padding: 8px 4px; border-radius: 9px; text-align: center; color: var(--muted); }
+.segmented input:checked + span { background: #fff; color: var(--deep); box-shadow: 0 1px 2px #143e3033; }
+.segmented input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 1px; }
+.who-field { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.who-field legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-size: 15px; }
+.face-toggles { display: flex; flex-wrap: wrap; gap: 12px; }
+.form-fields .face-toggle { position: relative; display: grid; justify-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.face-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.face-toggle .avatar { width: 40px; height: 40px; font-size: 15px; border: 0; opacity: .4; }
+.face-toggle:has(input:checked), .face-toggle.on { color: var(--deep); }
+.face-toggle:has(input:checked) .avatar, .face-toggle.on .avatar { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--evergreen); }
+.face-toggle:has(input:focus-visible) .avatar { outline: 3px solid var(--focus); outline-offset: 4px; }
+.face-toggle.invite { min-height: 0; padding: 0; background: transparent; color: var(--evergreen); font-size: 12px; }
+.face-toggle.invite .plus { width: 40px; height: 40px; }
+.form-fields input.code { text-transform: uppercase; }
+.form-fields small.muted { font-weight: 400; font-size: 12.5px; }
+.shows-as { margin: -6px 0 0; font-size: 13px; }
+.add-end { justify-self: start; min-height: 36px; padding-inline: 0; font-size: 14px; }
+.form-fields [data-booked-only] { display: grid; gap: 14px; }
