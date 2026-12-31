@@ -21,6 +21,17 @@ test('jsonLd reads BusReservation blocks and skips broken ones', () => {
   assert.deepEqual(jsonLd(html), [{ '@type': 'BusReservation', reservationNumber: '1' }]);
 });
 
+test('jsonLd skips scripts in comments', () => {
+  const html = '<!-- <script type="application/ld+json">{"@type":"BusReservation"}</script> -->';
+  assert.deepEqual(jsonLd(html), []);
+});
+
+test('jsonLd requires an actual JSON-LD type attribute', () => {
+  const html = '<script data-type="application/ld+json">{"@type":"BusReservation"}</script>'
+    + '<script type="application/ld+json-other">{"@type":"BusReservation"}</script>';
+  assert.deepEqual(jsonLd(html), []);
+});
+
 test('microdata nests items like JSON-LD', () => {
   const html = `<div itemscope itemtype="http://schema.org/FlightReservation">
     <meta itemprop="reservationNumber" content="Q1KJ7Z">

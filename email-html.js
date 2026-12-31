@@ -21,8 +21,7 @@ function attributes(source) {
   return attrs;
 }
 
-// Walks the markup as events: { text }, { open, attrs, selfClosing } and { close }. The body of script and style is
-// raw text, so a "<" inside it is not a tag.
+// Walks the markup as text, opening tags, closing tags, and raw script or style bodies marked with their tag and attributes.
 function* tokens(html) {
   const pattern = /<!--[\s\S]*?(?:-->|$)|<[!?][^>]*>|<(\/?)([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
   let last = 0;
@@ -33,11 +32,12 @@ function* tokens(html) {
     if (!match[2]) continue;
     const name = match[2].toLowerCase();
     if (match[1]) { yield { close: name }; continue; }
-    yield { open: name, attrs: attributes(match[3]), selfClosing: voidTags.has(name) || match[3].trimEnd().endsWith('/') };
+    const attrs = attributes(match[3]);
+    yield { open: name, attrs, selfClosing: voidTags.has(name) || match[3].trimEnd().endsWith('/') };
     if (name === 'script' || name === 'style') {
-      const end = html.slice(last).search(new RegExp('</' + name, 'i'));
+      const end = html.slice(last).search(new RegExp('</' + name + '(?=[\\s/>])', 'i'));
       const stop = end < 0 ? html.length : last + end;
-      yield { raw: html.slice(last, stop) };
+      yield { raw: html.slice(last, stop), tag: name, attrs, closed: end >= 0 };
       pattern.lastIndex = last = stop;
     }
   }
@@ -79,11 +79,10 @@ export function htmlLines(html) {
 // not valid JSON ("{oops") is skipped.
 export function jsonLd(html) {
   const items = [];
-  const pattern = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
-  for (const [, attrs, body] of html.matchAll(pattern)) {
-    if (!/type\s*=\s*["']?application\/ld\+json/i.test(attrs)) continue;
+  for (const { raw, tag, attrs, closed } of tokens(html)) {
+    if (tag !== 'script' || !closed || attrs.type?.trim().toLowerCase() !== 'application/ld+json') continue;
     try {
-      items.push(...[JSON.parse(body)].flat());
+      items.push(...[JSON.parse(raw)].flat());
     } catch { /* a broken block is skipped */ }
   }
   return items;

@@ -45,10 +45,13 @@ function draftOf(item) {
     case 'TrainReservation':
       return journey(item, trip, 'train', name(trip.departureStation), name(trip.arrivalStation), text(first(trip.trainNumber)), name(trip.provider));
     case 'LodgingReservation': {
-      const stay = first(item.reservationFor) ?? {};
+      const title = text(first(trip.name));
       const start = stamp(item.checkinTime ?? item.checkinDate);
       const end = stamp(item.checkoutTime ?? item.checkoutDate);
-      return present({ category: 'stay', title: text(first(stay.name)), reference: text(first(item.reservationNumber)), date: start.date, startTime: start.time, endDate: end.date, endTime: end.time, address: address(stay.address) });
+      return present({
+        category: 'stay', title, provider: title, reference: text(first(item.reservationNumber)),
+        date: start.date, startTime: start.time, endDate: end.date, endTime: end.time, address: address(trip.address),
+      });
     }
     case 'RentalCarReservation': {
       const start = stamp(item.pickupTime);

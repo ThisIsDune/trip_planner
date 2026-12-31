@@ -25,7 +25,7 @@ test('a LodgingReservation gives a stay', () => {
   const ld = { '@type': 'LodgingReservation', reservationNumber: 'X1', reservationFor: { '@type': 'LodgingBusiness', name: 'Test Inn ', address: { '@type': 'PostalAddress', streetAddress: '1 Test St', addressLocality: 'Copenhagen ' } }, checkinTime: '2027-01-23T15:00:00', checkoutTime: '2027-01-25T11:00:00' };
   const [stay, ...rest] = structuredDrafts('<script type="application/ld+json">' + JSON.stringify(ld) + '</script>');
   assert.equal(rest.length, 0);
-  assert.deepEqual({ ...stay, address: undefined }, { category: 'stay', title: 'Test Inn', reference: 'X1', date: '2027-01-23', startTime: '15:00', endDate: '2027-01-25', endTime: '11:00', address: undefined });
+  assert.deepEqual({ ...stay, address: undefined }, { category: 'stay', title: 'Test Inn', provider: 'Test Inn', reference: 'X1', date: '2027-01-23', startTime: '15:00', endDate: '2027-01-25', endTime: '11:00', address: undefined });
   assert.match(stay.address, /1 Test St/);
   assert.match(stay.address, /Copenhagen/);
 });
