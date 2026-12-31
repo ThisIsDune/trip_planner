@@ -3,9 +3,9 @@
 // client IDs and record versions, and the screen is refreshed from the next snapshot (§4.3).
 import { id } from './model.js';
 import { persist } from './ui.js';
-import { ApiError, insertRow, deleteRow, rpc, updateVersioned, upsertRow } from './api.js';
+import { ApiError, insertRow, deleteRow, rpc, updateVersioned, insertOrUpdate } from './api.js';
 import { refreshTrip } from './sync.js';
-import { deleteFile, uploadFile } from './files.js';
+import { deleteFile, removeBookingFiles, uploadFile } from './files.js';
 import { isJourney, replacedFiles, travelersOf, writableCodes } from './travelers.js';
 import { flexibleOrder, moveFlexibleStop, stopsOutside } from './itinerary.js';
 
@@ -174,7 +174,7 @@ export async function saveBooking(trip, existing, item, { added = [], removed = 
     // Only the caller's own code, and only when the caller is on the booking after this save.
     const resulting = travelers ?? travelersOf(trip, existing ?? {});
     for (const [memberId, code] of Object.entries(writableCodes(codes, resulting, myId))) {
-      await writeCode(trip, saved.id, memberId, code);
+      if (cleanCode(code) !== (existing?.codes?.[memberId] ?? '')) await writeCode(trip, saved.id, memberId, code);
     }
     for (const file of added) await uploadFile(trip, { id: saved.id }, file, { memberId: fileMember });
     for (const fileId of replacedFiles(existing?.files, fileMember, added.length, removed)) await deleteFile(trip, fileId);
@@ -182,8 +182,9 @@ export async function saveBooking(trip, existing, item, { added = [], removed = 
   return saved;
 }
 
-const writeCode = (trip, bookingId, memberId, code) => upsertRow('traveler_code',
-  { trip_id: trip.id, booking_id: bookingId, member_id: memberId, code: (code ?? '').toString().trim().slice(0, 120) }, 'booking_id,member_id');
+const cleanCode = code => (code ?? '').toString().trim().slice(0, 120);
+const writeCode = (trip, bookingId, memberId, code) => insertOrUpdate('traveler_code',
+  { trip_id: trip.id, booking_id: bookingId, member_id: memberId }, { code: cleanCode(code) });
 
 // Remove me from a booking: my personal file goes, then the server drops me. When I'm the only traveler the whole
 // booking goes instead (deleteBooking removes the stored files, which a server-side delete would orphan).
@@ -197,15 +198,14 @@ export async function leaveBooking(trip, booking, myId) {
 }
 
 // Objects go first: the attachment rows disappear with the booking, and the paths would be lost with them. The server
-// is asked first whether this caller may delete the booking (a journey only by its sole traveler), so a refused
-// delete never costs the files.
+// lists the files only to a caller who may delete the booking (a journey: anyone on it, or the organizer), so a
+// refused delete never costs the files. The list includes other travelers' personal tickets.
 export async function deleteBooking(trip, booking) {
   if (!trip.shared) {
     await persist({ ...trip, bookings: trip.bookings.filter(item => item.id !== booking.id) }, { remove: booking.files.map(file => file.id) });
     return;
   }
-  if (!await rpc('can_delete_booking', { p_booking: booking.id })) throw new ApiError('forbidden');
-  for (const file of booking.files) await deleteFile(trip, file.id);
+  await removeBookingFiles(trip, await rpc('booking_file_ids', { p_booking: booking.id }));
   await deleteRow('booking', booking.id);
   await refreshed(trip);
 }

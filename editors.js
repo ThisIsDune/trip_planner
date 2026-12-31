@@ -8,7 +8,7 @@ import { validCoordinates } from './trip-draft.js';
 import { BOOKING_KINDS, ONE_DAY_KINDS, bookingIcon, columnsFor, kindOf, placeOn, placeText, toneOf, townOf } from './booking-kinds.js';
 import { completeTask, matchingTasks } from './matching.js';
 import { findPlaces } from './day-map.js';
-import { state, t, tf, e, dateText, dayText, dates, today, amountValue, button, render, closeSheet, announce, persist, navigate, forgetLocal, avatar } from './ui.js';
+import { state, t, tf, e, findTrip, dateText, dayText, dates, today, amountValue, button, render, closeSheet, announce, persist, navigate, forgetLocal, avatar } from './ui.js';
 import { href } from './router.js';
 import { deleteSharedTrip, updateVersioned } from './api.js';
 import { account, refreshTrip, refreshList } from './sync.js';
@@ -444,12 +444,24 @@ function pickKind(trip) {
   if (!editor.open) editor.showModal();
 }
 
+// A rental's street addresses and booking site go in the notes, since the car form has no field for them, and so
+// does a stay's or venue's phone number.
+function draftNotes(draft) {
+  const { pickUpAddress: pick = '', returnAddress: back = '', bookedVia = '', phone = '' } = draft;
+  return [
+    pick && back && pick !== back ? tf('notePickUp', { address: pick }) + '\n' + tf('noteReturn', { address: back })
+      : pick || back ? tf('notePickUpAndReturn', { address: pick || back }) : '',
+    bookedVia ? tf('noteBookedVia', { site: bookedVia }) : '',
+    phone ? tf('notePhone', { phone }) : ''
+  ].filter(Boolean).join('\n');
+}
+
 // The form's starting values from a confirmation: dates, times, places and the code; Booked, since it was confirmed.
 function fromDraft(draft) {
   return {
     ...columnsFor(kindOf(draft), draft.kind), title: draft.title ?? '', status: 'booked', reference: draft.reference ?? '', provider: draft.provider ?? '',
     bookingStart: draft.date ?? '', bookingEnd: draft.endDate ?? '', bookingStartTime: draft.startTime ?? '', bookingEndTime: draft.endTime ?? '',
-    number: draft.number ?? '', from: draft.from ?? '', to: draft.to ?? '', notes: '', files: []
+    number: draft.number ?? '', from: draft.from ?? '', to: draft.to ?? '', address: draft.address ?? '', notes: draftNotes(draft), files: []
   };
 }
 
@@ -478,6 +490,8 @@ function whoField(trip, kind, initial, myId, label) {
 function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } = {}) {
   const shared = Boolean(trip.shared);
   const myId = myMemberId(trip, account.user?.id);
+  // Made once per form, so a retry after a failed save finds the row the first try inserted instead of adding another.
+  const newId = booking?.id ?? id();
   const initial = booking ?? (draft ? fromDraft(draft) : { ...columnsFor(kind), status: 'booked', files: [] });
   const journey = kind === 'flight' || kind === 'rail';
   const rail = kind === 'rail' ? (initial.kind === 'ferry' ? 'ferry' : 'train') : '';
@@ -574,7 +588,7 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
     const existing = task ?? booking;
     const fields = { ...data, title: validateName(data.title) };
     // A confirmed match completes the to-do in place: same booking ID, stop link and files (§6.4).
-    const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: booking?.id ?? id(), files: booking?.files ?? [] };
+    const item = task ? completeTask(task, fields) : { ...booking, ...fields, id: newId, files: booking?.files ?? [] };
     const saveOptions = { added, removed };
     if (shared) {
       saveOptions.travelers = travelers;
@@ -586,6 +600,9 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
       }
     }
     await saveBooking(trip, existing, item, saveOptions);
+    // An email with several flights: once this one is saved and the form has closed, the next opens pre-filled.
+    const [next, ...rest] = draft?.legs ?? [];
+    if (next) setTimeout(() => bookingForm(findTrip(trip.id) ?? trip, kindOf(next), { draft: { ...next, legs: rest } }));
   }, null, 'remove', {}, { closeButton: false });
 
   const form = editor.querySelector('form');
@@ -598,6 +615,21 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
   };
   form.querySelectorAll('[name=status]').forEach(radio => radio.addEventListener('change', showBooked));
   showBooked();
+
+  if (journey) {
+    // The landing or arrival date starts as the departure date and follows it until it's set to another day, so its
+    // picker opens on the right month and a same-day journey needs no second pick.
+    const depart = control('bookingStart');
+    const land = control('bookingEnd');
+    let following = !land.value || land.value === depart.value;
+    const follow = () => {
+      if (following || (land.value && land.value < depart.value)) land.value = depart.value;
+      land.min = depart.value;
+    };
+    depart.addEventListener('change', follow);
+    land.addEventListener('change', () => { following = !land.value || land.value === depart.value; });
+    follow();
+  }
 
   if (kind === 'flight') {
     const preview = form.querySelector('[data-shows-as]');
@@ -709,6 +741,7 @@ function showImport(trip, draft, forTask, markImported) {
   })]) + `<p class="muted">${t('completeTaskHelp')}</p>` : '';
   if (chosen) taskMatch.querySelector('select').value = chosen.id;
   const messages = [t('reviewHelp')];
+  if (draft.legCount > 1) messages.push(tf(draft.legIndex < draft.legCount ? 'importLegNext' : 'importLegLast', { n: draft.legIndex, count: draft.legCount }));
   if (draft.foreignPrice) messages.push(t('importForeignPrice').replace('{price}', draft.foreignPrice).replace('{currency}', trip.currency));
   if (draft.date && (draft.date < trip.start || draft.date > trip.end)) messages.push(t('importOutsideDates').replace('{date}', dateText(draft.date)));
   markImported();

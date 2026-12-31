@@ -79,7 +79,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
 - **Who's on it:** changing who's on a booking is a shared edit, for editors and organizers.
 - **Shared fields:** shared booking fields keep today's role rules, editors and organizers only.
 - **Edit:** changes shared fields (flight number, title, times, airports) for everyone.
-- **Delete:** a journey is deleted only by its sole traveler, and the server enforces this too (`can_delete_booking`). Other bookings keep the editor rule.
+- **Delete:** a journey is deleted by anyone on it or by the organizer, and the server enforces this too (`can_delete_booking`). Deleting it removes the other travelers' tickets too. Other bookings keep the editor rule (revised 2026-12-31, decision 28).
 - **Remove me:** an editor or organizer on a flight with more than one traveler sees Remove me. It deletes their `booking_traveler` row and their personal attachment. If the booking has no traveler rows, which means everyone, it first creates rows for everyone else. When the last traveler is removed, the booking is deleted.
 - **Not on the flight:** an editor who isn't on a flight sees Edit, but no Delete or Remove.
 - **Viewers:** they see no Edit, Delete or Remove, as today.
@@ -89,7 +89,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
 ### Band (itinerary screen)
 
 - **Where it sits:** under the date strip, above the dark day card. It shows only when the day has at least one item.
-- **Items for a day, sorted by time.** Items with a date but no time are included too (confirmed). They show with an empty time column after the timed items, so existing date-only stays and cars appear in the band straight away. The items are:
+- **Items for a day, sorted by time** (real time across zones since 2026-12-31; see IMPLEMENTATION.md, Booking band). Items with a date but no time are included too (confirmed). They show with an empty time column after the timed items, so existing date-only stays and cars appear in the band straight away. The items are:
   - each journey whose start date (Departs) or end date (Lands, or Arrives for trains and ferries) is that day
   - each stay whose check-in or check-out is that day
   - each car rental whose pick-up or return is that day
@@ -117,7 +117,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
   - **Who's on it:** names and faces. The same label for a car means everyone in the car.
   - **Your confirmation** with Copy (flights). A stay or car shows the single shared Confirmation.
   - **Your boarding pass** (flights).
-  - **Others on this flight:** the other travelers' names and faces only, with no pass state and no Open (revised 2026-12-30).
+  - **Others on this flight:** removed (2026-12-31). It repeated Who's on it.
   - **You're not on this flight:** shown when the signed-in traveler isn't on it, with a link to their own flight that day if there is one.
 - **Actions:**
   - The main button is Open boarding pass, Attach your boarding pass, or Open {file} for a stay or car.

@@ -9,7 +9,7 @@ import { deleteBooking, leaveBooking } from '../plan.js';
 import { ONE_DAY_KINDS, bookingIcon, kindOf, placeText, tileOf } from '../booking-kinds.js';
 import { account } from '../sync.js';
 import { bandItems, endOf } from '../band.js';
-import { durationText, flightMinutes } from '../times.js';
+import { durationText, flightMinutes, zoneLabel } from '../times.js';
 import { codeFor, isJourney, journeyTitle, myFile, myMemberId, sharedFiles, sheetButtons, travelersOf } from '../travelers.js';
 import { saving } from './stop.js';
 import { fileCard, loadPinned } from './bookings.js';
@@ -28,8 +28,11 @@ function end(booking, side) {
   // "Sat, Jan 23": short enough to keep each end on two lines at phone width.
   const dateLine = date ? dayText(date) : '';
   if (booking.kind === 'flight') {
-    return { label: withoutColon(t(start ? 'bandDeparts' : 'bandLands')), big: (start ? booking.from : booking.to) || '–',
-      sub: [time && formatTime(time), dateLine].filter(Boolean).join(', ') };
+    // Each time is local to its airport, so it carries the zone ("1:06pm GMT"); the duration between them is real.
+    const airport = start ? booking.from : booking.to;
+    const zone = time && zoneLabel(airport, date, time);
+    return { label: withoutColon(t(start ? 'bandDeparts' : 'bandLands')), big: airport || '–',
+      sub: [time && [formatTime(time), zone].filter(Boolean).join(' '), dateLine].filter(Boolean).join(', ') };
   }
   const label = booking.kind === 'car_rental' ? t(start ? 'startLabelCar' : 'endLabelCar')
     : isJourney(booking) ? withoutColon(t(start ? 'bandDeparts' : 'bandArrives')) : t(start ? 'checkIn' : 'checkOut');
@@ -112,18 +115,15 @@ export function journeySheet(trip, booking) {
       code ? `<button type="button" class="quiet" data-copy="${e(code)}">${t('copyCode')}</button>` : ''));
     if (journey && !mine) rows.push(fieldRow(t(passLabel), e(t('notAddedYet'))));
   }
-  // Others on the journey are names only: each traveler sees just their own code and ticket.
-  if (journey && trip.shared && on) {
-    const others = who.filter(id => id !== myId);
-    if (others.length) rows.push(fieldRow(e(t('othersOnThis').replace('{kind}', kind)), e(others.map(nameOf).join(state.locale === 'en' ? ', ' : '、')), faces(trip, others, myId)));
-  }
   if (booking.notes) rows.push(fieldRow(t('notes'), e(booking.notes)));
   // Files sit under the details as cards you tap to open; my own pass comes first.
   const files = [...(on && journey && mine ? [fileCard(trip, mine, t(passLabel))] : []), ...sharedFiles(trip, booking).map(file => fileCard(trip, file))];
 
-  const second = buttons.secondary === 'removeMe' ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-leave>${t('removeMe')}</button>`
-    : buttons.secondary === 'delete' ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-delete>${t('remove')}</button>` : '';
+  const leave = buttons.removeMe ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-leave>${t('removeMe')}</button>` : '';
+  const remove = buttons.delete ? `<button type="button" class="pill mist wide danger-text content-edit" data-booking-delete>${t('remove')}</button>` : '';
   const edit = buttons.edit ? `<button type="button" class="pill primary wide content-edit" data-booking-edit>${t('edit')}</button>` : '';
+  // Three actions: Edit gets its own row, and Remove me and Delete share the one below.
+  const actions = leave && remove ? `${edit}<div class="duo">${leave}${remove}</div>` : `<div class="duo">${edit}${leave}${remove}</div>`;
   // A to-do can still be completed from its confirmation email (§6.4).
   const importButton = booking.status !== 'booked' && buttons.edit ? `<button type="button" class="pill mist wide content-edit" data-booking-import>${t('importConfirmation')}</button>` : '';
   const { icon, tone } = tileOf(booking);
@@ -135,7 +135,7 @@ export function journeySheet(trip, booking) {
         e([booking.provider, t('kindTile_' + kindOf(booking)), booking.status !== 'booked' ? t('todo') : ''].filter(Boolean).join(' · ')))
       + journeyBlock(trip, booking)
       + `<ul class="field-rows">${rows.join('')}</ul>${files.length ? `<div class="file-cards">${files.join('')}</div>` : ''}${note}<p class="error" role="alert"></p>
-      <div class="stack">${importButton}<div class="duo">${edit}${second}</div></div>`,
+      <div class="stack">${importButton}${actions}</div>`,
     mount(sheet) {
       loadPinned(trip);
       const editable = () => canEditContent(trip, 'bookings');
@@ -153,7 +153,8 @@ export function journeySheet(trip, booking) {
         if (!closeSheet()) render();
       });
       sheet.querySelector('[data-booking-delete]')?.addEventListener('click', async () => {
-        if (!editable() || !confirm(tf('deleteBookingPrompt', { booking: booking.title }))) return;
+        const others = journey && trip.shared && travelersOf(trip, booking).some(id => id !== myId);
+        if (!editable() || !confirm(tf(others ? 'deleteForEveryonePrompt' : 'deleteBookingPrompt', { booking: booking.title }))) return;
         let done = false;
         await saving(sheet, async () => { await deleteBooking(trip, booking); done = true; });
         if (!done) return;

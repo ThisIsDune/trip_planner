@@ -62,14 +62,14 @@ export const myFile = (trip, booking, myId) => trip.shared ? personalFile(bookin
 
 // Which buttons the booking sheet shows to this member (itinerary band design, "Details"). Files open from their own
 // rows on the sheet and are added in Edit (bookings tab, decision 2), so the sheet ends with Edit and Delete only.
+// A journey is deleted by anyone on it or by the organizer (decision 2026-12-31); Remove me shows only when others stay
+// on it. Other bookings are deleted by any editor. The server's can_delete_booking holds the same rule.
 export function sheetButtons(trip, booking, myId) {
   const edit = canEditContent(trip, 'bookings');
+  if (!isJourney(booking)) return { edit, removeMe: false, delete: edit };
   const on = isOnBooking(trip, booking, myId);
-  if (!isJourney(booking)) {
-    return { secondary: edit ? 'delete' : null, edit };
-  }
-  const secondary = !edit || !on ? null : trip.shared && travelersOf(trip, booking).length > 1 ? 'removeMe' : 'delete';
-  return { secondary, edit };
+  const removeMe = edit && on && Boolean(trip.shared) && travelersOf(trip, booking).length > 1;
+  return { edit, removeMe, delete: edit && (on || trip.role === 'organizer') };
 }
 
 // A shared journey's reference field is the saver's own code. Returns the codes to write, or throws a strings.js key

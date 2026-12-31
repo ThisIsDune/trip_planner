@@ -10,7 +10,7 @@ import { reorderStop } from '../plan.js';
 import { sheet as stopSheet } from './stop.js';
 import { account } from '../sync.js';
 import { bandItems, waitNote, waitWording } from '../band.js';
-import { durationText } from '../times.js';
+import { durationText, zoneLabel } from '../times.js';
 import { isJourney, journeyTitle, myMemberId } from '../travelers.js';
 
 // Picks the selected day: the URL, then the day last viewed in this trip, then today if within the trip, else the start.
@@ -119,6 +119,13 @@ function waitText(wait, myId, nameOf) {
   return tf(key, { time: durationText(wait.minutes, state.locale), names: list, kind: t((wait.kind || 'flight') + 'Word') });
 }
 
+// A flight's time is local to its airport, so it carries the zone on a small line below ("GMT", "ET").
+function bandZone(item, day) {
+  if (item.booking.kind !== 'flight') return '';
+  const zone = zoneLabel(item.moment === 'depart' ? item.booking.from : item.booking.to, day, item.time);
+  return zone ? `<small class="band-zone">${e(zone)}</small>` : '';
+}
+
 export function bandHtml(trip, day) {
   const myId = myMemberId(trip, account.user?.id);
   const items = bandItems(trip, day, myId);
@@ -127,7 +134,7 @@ export function bandHtml(trip, day) {
   const rows = items.map((item, index) => {
     const wait = waitNote(items, index);
     const note = wait ? e(waitText(wait, myId, nameOf)) : '';
-    return `<a class="band-row" href="${bookingHref(trip, item.booking)}"><span class="band-time">${item.time ? e(formatTime(item.time)) : ''}</span>
+    return `<a class="band-row" href="${bookingHref(trip, item.booking)}"><span class="band-time">${item.time ? e(formatTime(item.time)) + bandZone(item, day) : ''}</span>
       <span class="band-dot${item.mine ? ' mine' : ''}" aria-hidden="true"></span>
       <span class="band-text"><b>${bandTitle(trip, item, myId)}</b><span>${e(bandDetail(item))}</span></span>${note ? `<span class="band-gap">${note}</span>` : ''}</a>`;
   }).join('');

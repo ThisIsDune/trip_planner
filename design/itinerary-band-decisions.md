@@ -46,6 +46,8 @@ Full design: docs/superpowers/specs/2026-12-30-itinerary-band-design.md
 - **Per-traveler confirmation and file.** Each traveler on a booking gets their own confirmation code and ticket file. This builds on "who's on a booking".
 - **Importer.** Read times (check-in from 15:00, lands 09:05) and the landing airport code from confirmations.
 
+28. **Anyone on a journey, or the organizer, deletes it for everyone (2026-12-31).** Delete sits next to Remove me, and its prompt says it's for everyone and deletes their tickets. Editors not on it still get Edit only, and viewers get nothing. Supersedes 12 and 27. Migration `20270108120000_booking_delete_by_traveler.sql`.
+
 ## Open
 
 - Nothing.

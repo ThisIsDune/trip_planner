@@ -57,7 +57,7 @@ Thursday, 31 December 2026 13:00
 Drop-off
 Sunday, 03 January 2027 13:00`, 'CAD');
   assert.deepEqual(draft, {
-    provider: 'Booking.com',
+    provider: 'Example Rental',
     title: 'Car Rental',
     reference: 'EXAMPLE123',
     date: '2026-12-31',
@@ -65,8 +65,44 @@ Sunday, 03 January 2027 13:00`, 'CAD');
     cost: null,
     foreignPrice: '',
     category: 'transport',
-    kind: 'car_rental', number: '', from: '', to: '', startTime: '13:00', endTime: '13:00'
+    kind: 'car_rental', number: '', from: '', to: '', startTime: '13:00', endTime: '13:00',
+    bookedVia: 'Booking.com', pickUpAddress: '', returnAddress: ''
   });
+});
+
+// Laid out like Booking.com's car hire email after Gmail's HTML is turned into text (cells end in tabs).
+const recordGo = `From: "Booking.com" <email@cars.booking.com>
+Subject: Thanks! Your car rental with Record+Go at Orio Al Serio International Airport is confirmed
+Confirmation: 756787241
+Yuyao, your car hire for Orio Al Serio International Airport is confirmed!
+The counter staff will need to see your voucher when you pick your car up.
+When you pick your car up, you'll need:
+MG ZS  or similar
+\tAutomatic gearbox\t
+Pick-up\t
+\tSaturday, 23 January 2027 13:00\t
+Orio Al Serio International Airport
+Via Aldo Moro 9-11, Orio Al Serio, Bergamo, Italy, 24050
+Drop-off\t
+\tFriday, 29 January 2027 19:00\t
+Bergamo Centrale
+Piazzale Guglielmo Marconi 1, Bergamo, Italy, 24122
+Main driver
+Yuyao Song
+Total price\tGBP 203.77`;
+
+test('a rental reads its company, places and addresses, not just the booking site', () => {
+  const draft = readConfirmation(recordGo, 'EUR', { start: '2027-01-23', end: '2027-01-29' });
+  assert.equal(draft.provider, 'Record Go');
+  assert.equal(draft.bookedVia, 'Booking.com');
+  assert.deepEqual([draft.from, draft.pickUpAddress], ['Orio Al Serio International Airport', 'Via Aldo Moro 9-11, Orio Al Serio, Bergamo, Italy, 24050']);
+  assert.deepEqual([draft.to, draft.returnAddress], ['Bergamo Centrale', 'Piazzale Guglielmo Marconi 1, Bergamo, Italy, 24122']);
+  assert.deepEqual([draft.date, draft.startTime, draft.endDate, draft.endTime], ['2027-01-23', '13:00', '2027-01-29', '19:00']);
+});
+
+test('a rental company line wins over the subject', () => {
+  const draft = readConfirmation('Subject: Your car rental is confirmed\nSupplier: Sixt\nPick-up\n23 January 2027 10:00\nDrop-off\n25 January 2027 10:00', 'EUR');
+  assert.deepEqual([draft.provider, draft.bookedVia], ['Sixt', '']);
 });
 
 test('reads confirmations from official sites: hotel', () => {
@@ -212,4 +248,122 @@ Departure: 2027-01-26 10:25`, 'EUR');
   assert.deepEqual([draft.from, draft.to, draft.title], ['Venezia S. Lucia', 'Milano Centrale', 'FR 9512 Milano Centrale']);
   const plain = readConfirmation('To: Yuyao Song\nSubject: Ferry booking\nFerry: GN 41\nTo: Split\nDeparture: 2027-05-12 21:00', 'EUR');
   assert.equal(plain.to, 'Split');
+});
+
+test('a stay keeps its address and phone from the reservation details', () => {
+  const draft = readConfirmation(`From: noreply@booking.com
+Subject: Thanks! Your booking is confirmed at Moarhof - Apartments and moar
+Reservation details
+Check-in\tSaturday, January 23, 2027 (3:00 PM - 11:30 PM)\t
+Check-out\tFriday, January 29, 2027 (7:00 AM - 10:00 AM)\t
+Your reservation\t6 nights, One-Bedroom Apartment\t
+Location\t15 Eisackstraße, 39040 Varna, Italy\t
+Phone\t+39 346 966 3808\t
+Contact\tEmail property\t
+Total price\t£755.63`, 'EUR');
+  assert.deepEqual([draft.title, draft.address, draft.phone], ['Moarhof - Apartments and moar', '15 Eisackstraße, 39040 Varna, Italy', '+39 346 966 3808']);
+  assert.deepEqual([draft.date, draft.startTime, draft.endDate, draft.endTime], ['2027-01-23', '15:00', '2027-01-29', '07:00']);
+});
+
+test('a location that is not an address is left out', () => {
+  const draft = readConfirmation('Reservation details\nCheck-in\tSaturday, January 23, 2027\nLocation\tSee map\nPhone\tCall us', 'EUR');
+  assert.equal(draft.address, undefined);
+  assert.equal(draft.phone, undefined);
+});
+
+// Laid out like Trip.com's flight confirmation as Gmail gives it (names and numbers made up).
+const tripFlights = `From: Trip.com <en_flight@trip.com>
+Subject: Flight Booking Confirmed
+Booking No. 11112222333
+Booking number:\t11112222333
+PIN\t1234
+Booking Details
+ALEX TRAVELER ( Adult ticket )
+1 . Taipei - Shanghai   Sep 28
+Airline Booking Reference ABCDE1
+2 . Shanghai - Chengdu   Sep 28
+Airline Booking Reference FGHIJ2
+Flight Info
+All departure/arrival times are in local time.
+September 28, 2027|Taipei - Shanghai - Chengdu
+12:20
+
+Taipei Songshan AirportT1\t
+\t
+Shanghai Airlines   FM802
+2 hr 15 mins
+14:35
+
+Sep 28, 2027
+
+Shanghai Pudong International AirportT1
+Transfer: 2 hr 5 mins
+16:40
+
+Shanghai Pudong International AirportT1\t
+\t
+Shanghai Airlines   FM9543
+3 hr 25 mins
+20:05
+
+Sep 28, 2027
+
+Chengdu Tianfu International AirportT2
+Baggage Allowance
+·Please arrive at Taipei Songshan Airport at least 3hr before departure.`;
+
+test('an itinerary email with two flights gives one draft per flight', () => {
+  const first = readConfirmation(tripFlights, 'CAD', { start: '2027-09-27', end: '2027-10-05' });
+  const pick = draft => [draft.kind, draft.number, draft.from, draft.to, draft.date, draft.startTime, draft.endDate, draft.endTime, draft.reference, draft.title];
+  assert.deepEqual(pick(first), ['flight', 'FM 802', 'TSA', 'PVG', '2027-09-28', '12:20', '2027-09-28', '14:35', 'ABCDE1', 'FM 802 PVG']);
+  assert.deepEqual([first.provider, first.legIndex, first.legCount, first.legs.length], ['Trip.com', 1, 2, 1]);
+  assert.deepEqual(pick(first.legs[0]), ['flight', 'FM 9543', 'PVG', 'TFU', '2027-09-28', '16:40', '2027-09-28', '20:05', 'FGHIJ2', 'FM 9543 TFU']);
+});
+
+test('a labelled flight is not read as an itinerary', () => {
+  const draft = readConfirmation('Flight: BA 2584\nLHR → VCE\nDeparture: 2027-01-23 06:10\nArrival: 2027-01-23 09:05', 'EUR');
+  assert.deepEqual([draft.number, draft.from, draft.to, draft.legs], ['BA 2584', 'LHR', 'VCE', undefined]);
+});
+
+// Laid out like Ryanair's itinerary email (names, codes and card made up).
+const ryanair = `From: Ryanair <donotreply@ryanair.com>
+Subject: Travel Itinerary
+myRyanair
+Destination::
+Copenhagen
+Reservation:
+AB12CD
+Your flight information
+Flight out icon\t
+To Copenhagen FR2618
+London (Stansted) - Copenhagen
+Fri, 17 Jul 26
+Departure time - 06:20
+Arrival time - 09:05
+(STN) - (CPH)
+
+Passenger(s):
+Ms ALEX TRAVELER
+●\tFlight out:\tFR2618\t
+Receipt:
+Total price of your trip purchased via ApplePay Amex ending in: 0000\t203.46 GBP
+Check in now
+Manage Booking`;
+
+test('an airline itinerary with a bullet label, a short year and a hyphen route', () => {
+  const draft = readConfirmation(ryanair, 'EUR', { start: '2026-07-15', end: '2026-07-25' });
+  assert.deepEqual([draft.kind, draft.category, draft.number, draft.from, draft.to, draft.title],
+    ['flight', 'transport', 'FR 2618', 'STN', 'CPH', 'FR 2618 CPH']);
+  assert.deepEqual([draft.date, draft.startTime, draft.endDate, draft.endTime], ['2026-07-17', '06:20', '2026-07-17', '09:05']);
+  assert.deepEqual([draft.provider, draft.reference, draft.foreignPrice], ['Ryanair', 'AB12CD', 'GBP 203.46']);
+});
+
+test('"Check in now" is a button, not a hotel check-in', () => {
+  assert.notEqual(readConfirmation('Flight: BA 2584\nLHR → VCE\nDate: 2027-01-23\nCheck in now', 'EUR').category, 'stay');
+  assert.equal(readConfirmation('Check-in: 23 January 2027\nCheck-out: 25 January 2027', 'EUR').category, 'stay');
+});
+
+test('a short year reads only after a month name', () => {
+  assert.equal(readConfirmation('Flight: BA 2584\nLHR → VCE\nDate: Fri, 17 Jul 26', 'EUR').date, '2026-07-17');
+  assert.equal(readConfirmation('Flight: BA 2584\nLHR → VCE\nDate: 17/07/26', 'EUR').date, '');
 });

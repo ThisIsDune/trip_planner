@@ -79,7 +79,11 @@ select throws_ok(format('insert into public.traveler_code (trip_id, booking_id, 
   current_setting('test.trip'), current_setting('test.booking'), current_setting('test.m_v'), 'A-WRITE'), '42501', null, 'co-traveler cannot write another traveler''s code');
 select is_empty(format('update public.traveler_code set code = %L where booking_id = %L and member_id = %L returning 1', 'A-WRITE',
   current_setting('test.booking'), current_setting('test.m_v')), 'co-traveler cannot change another traveler''s code');
-select is_empty(format('delete from public.booking where id = %L returning 1', current_setting('test.booking')), 'co-traveler cannot delete a shared flight');
+select is(public.can_delete_booking(current_setting('test.booking')::uuid), true, 'a co-traveler may delete the shared flight');
+select is(public.booking_file_ids(current_setting('test.booking')::uuid) @> array[current_setting('test.personal_file')::uuid], true,
+  'the deleter is given the other traveler''s personal file');
+select ok(public.ticket_delete_allowed('trips/' || current_setting('test.trip') || '/' || current_setting('test.personal_file')),
+  'the deleter may remove the other traveler''s pass');
 select ok((select b -> 'codes' = jsonb_build_object(current_setting('test.m_a'), 'A-CODE')
     and (select array_agg(f ->> 'id') from jsonb_array_elements(b -> 'files') f) = array[current_setting('test.shared_file')]
   from jsonb_array_elements(public.trip_snapshot(current_setting('test.trip')::uuid) -> 'bookings') b
@@ -99,6 +103,9 @@ select ok((select b -> 'codes' = '{}'::jsonb
   from jsonb_array_elements(public.trip_snapshot(current_setting('test.trip')::uuid) -> 'bookings') b
   where b ->> 'id' = current_setting('test.booking')), 'non-traveler snapshot has no codes and no personal files');
 select is_empty(format('delete from public.booking where id = %L returning 1', current_setting('test.booking')), 'editor off the flight cannot delete it');
+select throws_ok(format('select public.booking_file_ids(%L)', current_setting('test.booking')), '42501', null, 'editor off the flight gets no file list');
+select ok(not public.ticket_delete_allowed('trips/' || current_setting('test.trip') || '/' || current_setting('test.personal_file')),
+  'editor off the flight cannot remove a traveler''s pass');
 
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000b7'); end $$;
 select isnt_empty(format('select 1 from storage.objects where bucket_id = %L and name = %L', 'tickets',
@@ -106,6 +113,8 @@ select isnt_empty(format('select 1 from storage.objects where bucket_id = %L and
 select throws_ok(format('insert into public.traveler_code (trip_id, booking_id, member_id, code) values (%L, %L, %L, %L)',
   current_setting('test.trip'), current_setting('test.booking'), current_setting('test.m_v'), 'MINE'), '42501', null, 'viewer cannot write own code');
 select throws_ok(format('select public.leave_booking(%L)', current_setting('test.booking')), '42501', null, 'viewer cannot remove themselves');
+select is_empty(format('delete from public.booking where id = %L returning 1', current_setting('test.booking')), 'a viewer on the flight cannot delete it');
+select throws_ok(format('select public.booking_file_ids(%L)', current_setting('test.booking')), '42501', null, 'a viewer gets no file list');
 
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000a7'); end $$;
 select throws_ok(format('select public.set_booking_travelers(%L, array[%L, %L]::uuid[])', current_setting('test.booking'),
@@ -127,7 +136,7 @@ do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000a7'); end 
 select throws_ok(format('update public.booking set depart_place = %L where id = %L', 'London', current_setting('test.booking')),
   '23514', null, 'flight places must be IATA');
 
--- Delete follows the app's button: only a journey's sole traveler deletes it; other bookings keep the editor rule.
+-- Delete follows the app's button: anyone on a journey or the organizer deletes it; other bookings keep the editor rule.
 do $$ begin perform set_config('test.solo', '77777777-7777-4777-8777-777777777774', true);
   perform set_config('test.everyone', '77777777-7777-4777-8777-777777777775', true);
   perform set_config('test.hotel', '77777777-7777-4777-8777-777777777776', true);
@@ -136,8 +145,7 @@ do $$ begin perform set_config('test.solo', '77777777-7777-4777-8777-77777777777
     (current_setting('test.everyone')::uuid, current_setting('test.trip')::uuid, 'GN 41', 'transport', 'ferry'),
     (current_setting('test.hotel')::uuid, current_setting('test.trip')::uuid, 'Hotel', 'stay', null);
   perform public.set_booking_travelers(current_setting('test.solo')::uuid, array[current_setting('test.m_e')]::uuid[]); end $$;
-select is_empty(format('delete from public.booking where id = %L returning 1', current_setting('test.solo')), 'organizer off the train cannot delete it');
-select is_empty(format('delete from public.booking where id = %L returning 1', current_setting('test.everyone')), 'a journey everyone is on is not deleted');
+select is(public.can_delete_booking(current_setting('test.solo')::uuid), true, 'the organizer may delete a train they are not on');
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000c7'); end $$;
 select is(public.can_delete_booking(current_setting('test.hotel')::uuid), false, 'a non-member may not delete a stay');
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000a7'); end $$;
@@ -145,7 +153,8 @@ select isnt_empty(format('delete from public.booking where id = %L returning 1',
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000e7'); end $$;
 select is(public.can_delete_booking(current_setting('test.solo')::uuid), true, 'the sole traveler may delete');
 select isnt_empty(format('delete from public.booking where id = %L returning 1', current_setting('test.solo')), 'the sole traveler deletes the train');
-select is(public.can_delete_booking(current_setting('test.everyone')::uuid), false, 'one of several travelers may not delete');
+select is(public.can_delete_booking(current_setting('test.everyone')::uuid), true, 'one of several travelers may delete');
+select isnt_empty(format('delete from public.booking where id = %L returning 1', current_setting('test.everyone')), 'one of several travelers deletes the ferry');
 
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000a7'); end $$;
 update public.trip_member set state = 'removed' where id = current_setting('test.m_v')::uuid;
