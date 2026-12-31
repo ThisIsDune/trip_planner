@@ -300,7 +300,7 @@ export const labels = {
   openExistingTrip: ['Open existing trip','打开已有旅行'], createAnotherCopy: ['Create another copy','再创建一份'],
   storageBlocked: ['Another Trip Manager tab is using an older version. Close or reload other Trip Manager tabs, then try again.','另一个 Trip Manager 标签页正在使用旧版本。请关闭或重新加载其他 Trip Manager 标签页后重试。'],
   whoOnIt: ['Who’s on it','同行人员'], yourConfirmation: ['Your confirmation','你的确认信息'], yourBoardingPass: ['Your boarding pass','你的登机牌'], yourTicket: ['Your ticket','你的票券'],
-  othersOnThis: ['Others on this {kind}','同{kind}的其他人'], notOnThis: ['You’re not on this {kind}','你不在这趟{kind}上'],
+  notOnThis: ['You’re not on this {kind}','你不在这趟{kind}上'],
   attachYourPass: ['Attach your boarding pass','添加你的登机牌'], attachYourTicket: ['Attach your ticket','添加你的票券'], openBoardingPass: ['Open boarding pass','打开登机牌'], openNamed: ['Open {name}','打开 {name}'],
   removeMe: ['Remove me','把我移出'], leaveBookingPrompt: ['Remove yourself from “{booking}”? It stays for the other travelers.','把你从“{booking}”移出？其他同行者仍保留此预订。'],
   bookingKind: ['Type','类型'], kindOther: ['Other','其他'], kindFlight: ['Flight','航班'], kindTrain: ['Train','火车'], kindFerry: ['Ferry','渡轮'], kindCarRental: ['Car rental','租车'],

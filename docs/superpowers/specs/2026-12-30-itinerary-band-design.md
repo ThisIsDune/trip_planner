@@ -117,7 +117,7 @@ Hotels and car rentals span several days, but a booking can show on only one day
   - **Who's on it:** names and faces. The same label for a car means everyone in the car.
   - **Your confirmation** with Copy (flights). A stay or car shows the single shared Confirmation.
   - **Your boarding pass** (flights).
-  - **Others on this flight:** the other travelers' names and faces only, with no pass state and no Open (revised 2026-12-30).
+  - **Others on this flight:** removed (2026-12-31). It repeated Who's on it.
   - **You're not on this flight:** shown when the signed-in traveler isn't on it, with a link to their own flight that day if there is one.
 - **Actions:**
   - The main button is Open boarding pass, Attach your boarding pass, or Open {file} for a stay or car.

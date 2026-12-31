@@ -112,11 +112,6 @@ export function journeySheet(trip, booking) {
       code ? `<button type="button" class="quiet" data-copy="${e(code)}">${t('copyCode')}</button>` : ''));
     if (journey && !mine) rows.push(fieldRow(t(passLabel), e(t('notAddedYet'))));
   }
-  // Others on the journey are names only: each traveler sees just their own code and ticket.
-  if (journey && trip.shared && on) {
-    const others = who.filter(id => id !== myId);
-    if (others.length) rows.push(fieldRow(e(t('othersOnThis').replace('{kind}', kind)), e(others.map(nameOf).join(state.locale === 'en' ? ', ' : '、')), faces(trip, others, myId)));
-  }
   if (booking.notes) rows.push(fieldRow(t('notes'), e(booking.notes)));
   // Files sit under the details as cards you tap to open; my own pass comes first.
   const files = [...(on && journey && mine ? [fileCard(trip, mine, t(passLabel))] : []), ...sharedFiles(trip, booking).map(file => fileCard(trip, file))];
