@@ -46,3 +46,19 @@ export function journeyTitle({ number, to }) {
 // The codes a save may write: none unless the caller is among the booking's travelers, then only the travelers' own.
 export const writableCodes = (codes, travelers, myId) => !myId || !travelers.includes(myId) ? {}
   : Object.fromEntries(Object.entries(codes ?? {}).filter(([memberId]) => travelers.includes(memberId)));
+
+// My own ticket file: the one tagged with my member id on a shared trip, the booking's own file on a device trip.
+export const myFile = (trip, booking, myId) => trip.shared ? personalFile(booking, myId) : (booking.files ?? [])[0] ?? null;
+
+// Which buttons the booking sheet shows to this member (itinerary band design, "Details").
+export function sheetButtons(trip, booking, myId) {
+  const edit = canEditContent(trip, 'bookings');
+  const on = isOnBooking(trip, booking, myId);
+  if (!isJourney(booking)) {
+    const shared = (booking.files ?? [])[0];
+    return { primary: shared ? 'openFile' : null, secondary: edit ? 'delete' : null, edit };
+  }
+  const primary = !on ? null : myFile(trip, booking, myId) ? 'openPass' : canWritePersonal(trip, booking, myId) ? 'attachPass' : null;
+  const secondary = !edit || !on ? null : trip.shared && travelersOf(trip, booking).length > 1 ? 'removeMe' : 'delete';
+  return { primary, secondary, edit };
+}

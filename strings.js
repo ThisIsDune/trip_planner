@@ -292,5 +292,15 @@ export const labels = {
   alreadyImportedHelp: ['“{title}” with the same dates is already in My trips.','“{title}”（日期相同）已在我的旅行中。'],
   openExistingTrip: ['Open existing trip','打开已有旅行'], createAnotherCopy: ['Create another copy','再创建一份'],
   storageBlocked: ['Another Trip Manager tab is using an older version. Close or reload other Trip Manager tabs, then try again.','另一个 Trip Manager 标签页正在使用旧版本。请关闭或重新加载其他 Trip Manager 标签页后重试。'],
+  whoOnIt: ['Who’s on it','同行人员'], yourConfirmation: ['Your confirmation','你的确认信息'], yourBoardingPass: ['Your boarding pass','你的登机牌'], yourTicket: ['Your ticket','你的票券'],
+  othersOnThis: ['Others on this {kind}','同{kind}的其他人'], notOnThis: ['You’re not on this {kind}','你不在这趟{kind}上'],
+  attachYourPass: ['Attach your boarding pass','添加你的登机牌'], attachYourTicket: ['Attach your ticket','添加你的票券'], openBoardingPass: ['Open boarding pass','打开登机牌'], openNamed: ['Open {name}','打开 {name}'],
+  removeMe: ['Remove me','把我移出'], leaveBookingPrompt: ['Remove yourself from “{booking}”? It stays for the other travelers.','把你从“{booking}”移出？其他同行者仍保留此预订。'],
+  removedFromBooking: ['Removed from this booking','已从此预订中移出'],
+  personalVisibility: ['Your confirmation and ticket are visible only to travelers on this {kind}.','你的确认信息和票券仅同一{kind}上的同行者可见。'],
+  nightsN: ['{n} nights','{n} 晚'], daysN: ['{n} days','{n} 天'], flightWord: ['flight','航班'], trainWord: ['train','火车'], ferryWord: ['ferry','渡轮'],
+  notAddedYet: ['Not added yet','尚未添加'], otherSaved: ['{name}: saved','{name}：已保存'], otherMissing: ['{name}: not added yet','{name}：尚未添加'],
+  yourOwnJourney: ['Your journey: {title}','你的行程：{title}'], viewLink: ['View ›','查看 ›'], openLink: ['Open ›','打开 ›'], copyCode: ['Copy','复制'], codeCopied: ['Copied','已复制'],
+  startLabelCar: ['Pick up','取车'], endLabelCar: ['Return','还车'],
   notReadyFiles: ['Open these saved tickets while online: {files}.','请在联网时打开这些已保存的票券：{files}。']
 };

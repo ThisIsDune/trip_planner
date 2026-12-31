@@ -8,6 +8,8 @@ import { canEditContent } from '../sharing.js';
 import { attachFiles, deleteBooking } from '../plan.js';
 import { FileError, deleteFile, openFile, pinnedIds, prepareFile, saveOffline } from '../files.js';
 import { saving } from './stop.js';
+import { isBandBooking } from '../travelers.js';
+import { journeySheet } from './journey.js';
 
 const filters = ['all', 'todo', 'files'];
 const fileKind = file => file.type?.startsWith('image/') ? 'qr' : 'pdf';
@@ -25,7 +27,7 @@ function when(trip, booking) {
 // Which shared files this device has saved offline. Device trips keep every file on the device.
 let pinned = { tripId: '', ids: new Set() };
 const savedHere = (trip, file) => !trip.shared || (pinned.tripId === trip.id && pinned.ids.has(file.id));
-function loadPinned(trip) {
+export function loadPinned(trip) {
   if (!trip.shared) return;
   void pinnedIds(trip).then(ids => {
     const before = pinned.tripId === trip.id ? [...pinned.ids].sort().join() : null;
@@ -33,9 +35,9 @@ function loadPinned(trip) {
     if (before !== [...ids].sort().join()) render({ background: true });
   });
 }
-const fileState = (trip, file) => t(savedHere(trip, file) ? 'savedOffline' : 'notSavedOffline');
+export const fileState = (trip, file) => t(savedHere(trip, file) ? 'savedOffline' : 'notSavedOffline');
 
-const openFileLink = (trip, file) => `<a class="quiet-link" href="${href('ticket', { tripId: trip.id, fileId: file.id })}">${t(fileKind(file) === 'qr' ? 'openQr' : 'openPdf')}</a>`;
+export const openFileLink = (trip, file) => `<a class="quiet-link" href="${href('ticket', { tripId: trip.id, fileId: file.id })}">${t(fileKind(file) === 'qr' ? 'openQr' : 'openPdf')}</a>`;
 
 function bookingRow(trip, booking) {
   const file = booking.files[0];
@@ -90,7 +92,7 @@ async function attachChosen(trip, booking, input, root, after = async () => {}) 
 // Files chosen on the booking sheet, checked but not uploaded until Save. Kept outside the DOM, so a background
 // refresh of the sheet doesn't lose them; dropped when another booking's sheet opens.
 let staged = { bookingId: '', files: [] };
-const stagedFor = booking => {
+export const stagedFor = booking => {
   if (staged.bookingId !== booking.id) staged = { bookingId: booking.id, files: [] };
   return staged.files;
 };
@@ -100,6 +102,7 @@ export const resetStaged = () => { staged = { bookingId: '', files: [] }; };
 function bookingSheet(trip, route) {
   const booking = trip.bookings.find(item => item.id === route.params.bookingId);
   if (!booking) return { html: sheetHead(t('notAvailable')) + `<p class="muted">${t('notAvailableHelp')}</p>` };
+  if (isBandBooking(booking)) return journeySheet(trip, booking);
   const pending = stagedFor(booking);
   const stop = linkedStop(trip, booking);
   const shows = stop ? t('showUnderStop').replace('{stop}', () => stop.title) + (stop.date ? ' · ' + dateText(stop.date) : '')

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canWritePersonal, codeFor, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, writableCodes, personalFile, travelersOf } from '../travelers.js';
+import { canWritePersonal, codeFor, sheetButtons, isBandBooking, isJourney, isOnBooking, journeyTitle, myMemberId, writableCodes, personalFile, travelersOf } from '../travelers.js';
 
 const members = [
   { id: 'a', userId: 'ua', state: 'active', role: 'organizer' },
@@ -78,4 +78,31 @@ test('writableCodes: none when the caller is off the booking, else only traveler
 
 test('myMemberId returns blank for a missing user', () => {
   assert.equal(myMemberId({ shared: true, members: [{ id: 'x', userId: undefined, state: 'active' }] }, undefined), '');
+});
+
+test('sheetButtons: editor on shared flight gets attachPass and removeMe', () => {
+  const flight = { kind: 'flight', travelers: ['a', 'b'], files: [] };
+  assert.deepEqual(sheetButtons(shared(), flight, 'b'), { primary: 'attachPass', secondary: 'removeMe', edit: true });
+  const withPass = { ...flight, files: [{ id: 'f', memberId: 'b' }] };
+  assert.equal(sheetButtons(shared(), withPass, 'b').primary, 'openPass');
+});
+
+test('sheetButtons: viewer on flight gets openPass only when a file exists, never removeMe', () => {
+  const flight = { kind: 'flight', travelers: ['a', 'v'], files: [] };
+  assert.deepEqual(sheetButtons(shared('viewer'), flight, 'v'), { primary: null, secondary: null, edit: false });
+  const withPass = { ...flight, files: [{ id: 'f', memberId: 'v' }] };
+  assert.deepEqual(sheetButtons(shared('viewer'), withPass, 'v'), { primary: 'openPass', secondary: null, edit: false });
+});
+
+test('sheetButtons: editor off the flight gets edit and no delete', () => {
+  const flight = { kind: 'flight', travelers: ['a'], files: [{ id: 'f', memberId: 'a' }] };
+  assert.deepEqual(sheetButtons(shared(), flight, 'b'), { primary: null, secondary: null, edit: true });
+});
+
+test('sheetButtons: local trip flight gets delete, a stay opens its shared file', () => {
+  const flight = { kind: 'flight', files: [] };
+  assert.deepEqual(sheetButtons(local, flight, ''), { primary: 'attachPass', secondary: 'delete', edit: true });
+  assert.equal(sheetButtons(local, { ...flight, files: [{ id: 'f', memberId: '' }] }, '').primary, 'openPass');
+  const stay = { category: 'stay', files: [{ id: 'f', memberId: '' }] };
+  assert.deepEqual(sheetButtons(shared(), stay, 'b'), { primary: 'openFile', secondary: 'delete', edit: true });
 });
