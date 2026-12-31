@@ -1,6 +1,7 @@
 // Itinerary rules shared by the day plan, day map and lead card (IMPLEMENTATION.md §5.3, §6.3).
 // Shared trips keep ideas as their own records (trip.ideas). Device trips keep them as undated stops.
 import { addDays, daysBetween } from './countdown.js';
+import { onBandDay } from './band.js';
 
 const maxDays = 366;
 
@@ -18,8 +19,9 @@ export function orderStops(stops) {
 }
 
 export const dayStops = (trip, date) => orderStops(trip.stops.filter(stop => stop.date === date));
-export const stopBookings = (trip, stop) => trip.bookings.filter(booking => booking.stopId === stop.id);
-export const dateBookings = (trip, date) => trip.bookings.filter(booking => !booking.stopId && booking.date === date);
+// Band bookings (journeys, stays, cars) leave the day plan on the days the band shows them.
+export const stopBookings = (trip, stop) => trip.bookings.filter(booking => booking.stopId === stop.id && !onBandDay(booking, stop.date));
+export const dateBookings = (trip, date) => trip.bookings.filter(booking => !booking.stopId && booking.date === date && !onBandDay(booking, date));
 // Ideas available to schedule: a shared idea already on a day is left out until its stop is removed.
 export const ideas = trip => trip.ideas ? trip.ideas.filter(idea => !idea.scheduledStopId) : trip.stops.filter(stop => !stop.date);
 export const findIdea = (trip, ideaId) => (trip.ideas ?? trip.stops.filter(stop => !stop.date)).find(idea => idea.id === ideaId) ?? null;
