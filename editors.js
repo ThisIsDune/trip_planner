@@ -514,7 +514,9 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
       + times('pickUpDate', 'pickUpTime', 'bookingStart', 'bookingStartTime', start, initial.bookingStartTime)
       + times('returnDate', 'returnTime', 'bookingEnd', 'bookingEndTime', initial.bookingEnd, initial.bookingEndTime)
       + field('pickUpPlace', 'from', initial.from, 'text', 'maxlength="80" list="car-places"') + placeList('car-places')
-      + field('returnPlace', 'to', initial.to, 'text', `maxlength="80" list="car-places" placeholder="${e(t('sameAsPickUp'))}"`),
+      // Returned where it was picked up unless the box is unticked; a blank return place means the same place.
+      + `<label class="check"><input type="checkbox" name="sameReturn" ${!initial.to || initial.to === initial.from ? 'checked' : ''}> ${t('sameAsPickUp')}</label>`
+      + `<div data-return-place>${field('returnPlace', 'to', initial.to === initial.from ? '' : initial.to, 'text', 'maxlength="80" list="car-places"')}</div>`,
     stay: () => field('title', 'title', initial.title, 'text', 'required maxlength="120"')
       + `<label>${t('stayAddress')}<input name="address" value="${e(initial.address)}" maxlength="250" autocomplete="off" aria-describedby="address-help">
         <small class="muted" id="address-help" data-address-status>${t('addressHelp')}</small></label><div class="place-results" data-address-results></div>`
@@ -554,7 +556,11 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
     if (shared && !travelers.length) throw new Error('travelerRequired');
     Object.assign(data, normalizeJourney(data));
     if (journey) data.title = journeyTitle(data) || initial.title || '';
-    if (kind === 'car') data.title = initial.title || t('kindCarRental');
+    if (kind === 'car') {
+      data.title = initial.title || t('kindCarRental');
+      if (values.sameReturn) data.to = '';
+      delete data.sameReturn;
+    }
     if (kind === 'stay') data.city = pickedCity || townOf(data.address);
     // Tickets, tables and the rest sit under a stop on their day or on the day itself (decision 9). Band bookings
     // show on their own dates, so they leave any stop or day they were pinned to.
@@ -625,6 +631,13 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '' } 
     };
     control('bookingStart').addEventListener('change', fill);
     fill();
+    const same = control('sameReturn');
+    const showReturn = () => {
+      form.querySelector('[data-return-place]').hidden = same.checked;
+      if (!same.checked) control('to').focus();
+    };
+    same.addEventListener('change', showReturn);
+    form.querySelector('[data-return-place]').hidden = same.checked;
   }
   if (oneDay) {
     // Place suggests the stops on the chosen day; picking one links the booking to that stop.
