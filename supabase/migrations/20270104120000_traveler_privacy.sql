@@ -26,6 +26,7 @@ declare
 begin
   select trip_id, kind into v_trip, v_kind from public.booking where id = p_booking;
   if not found then return false; end if;
+  if public.auth_role(v_trip) is null then return false; end if;
   if v_kind is null or v_kind not in ('flight', 'train', 'ferry') then return true; end if;
   if not public.on_booking(p_booking) then return false; end if;
   v_member := public.my_member(v_trip);

@@ -78,10 +78,12 @@ export async function uploadFile(trip, booking, prepared, { memberId = null } = 
   return fileId;
 }
 
-// Deletes the row first, so the file leaves shared results at once, then the object (§6.5).
+// Removes the stored object first, since storage reads need the attachment row, then the row (§6.5).
+// If the object can't be removed, the row stays so the delete can be retried.
 export async function deleteFile(trip, fileId) {
+  const { error } = await (await bucket()).remove([storageKey(trip.id, fileId)]).catch(cause => ({ error: cause }));
+  if (error) throw error;
   await deleteRow('attachment', fileId);
-  await (await bucket()).remove([storageKey(trip.id, fileId)]).catch(() => {});
   await accountFiles()?.removeFiles([fileId]).catch(() => {});
 }
 

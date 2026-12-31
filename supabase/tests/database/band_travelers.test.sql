@@ -138,6 +138,9 @@ do $$ begin perform set_config('test.solo', '77777777-7777-4777-8777-77777777777
   perform public.set_booking_travelers(current_setting('test.solo')::uuid, array[current_setting('test.m_e')]::uuid[]); end $$;
 select is_empty(format('delete from public.booking where id = %L returning 1', current_setting('test.solo')), 'organizer off the train cannot delete it');
 select is_empty(format('delete from public.booking where id = %L returning 1', current_setting('test.everyone')), 'a journey everyone is on is not deleted');
+do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000c7'); end $$;
+select is(public.can_delete_booking(current_setting('test.hotel')::uuid), false, 'a non-member may not delete a stay');
+do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000a7'); end $$;
 select isnt_empty(format('delete from public.booking where id = %L returning 1', current_setting('test.hotel')), 'any editor deletes a stay');
 do $$ begin perform pg_temp.act_as('00000000-0000-4000-8000-0000000000e7'); end $$;
 select is(public.can_delete_booking(current_setting('test.solo')::uuid), true, 'the sole traveler may delete');

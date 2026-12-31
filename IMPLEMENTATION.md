@@ -864,7 +864,7 @@ flowchart LR
 - [ ] Lead-card rules for timed, flexible, transfer, open, departure, and empty days.
 - [ ] Moving a ticketed stop shows the ticket-date check. The booking date is unchanged.
 - [ ] Removing a scheduled idea's stop returns the idea to Idea Hub.
-- [ ] The band lists flights, trains, ferries, stays and cars in time order. A traveler sees only their own journey code and ticket, and can open co-travelers' tickets. **Remove me** removes only them.
+- [ ] The band lists flights, trains, ferries, stays and cars in time order. Each traveler sees and edits only their own confirmation code and ticket; only the booking details are shared. **Remove me** removes only them.
 
 **Calendar**
 - [ ] Two travelers create separate events for one booking, and changes affect only the owner's event.
