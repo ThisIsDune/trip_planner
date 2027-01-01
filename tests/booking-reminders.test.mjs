@@ -1,23 +1,37 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calendarEvent, calendarEventLink, deleteCalendarEvent, futureOffsets, writeCalendarEvent } from '../booking-reminders.js';
+import { calendarEvent, calendarEventLink, calendarReminderTime, deleteCalendarEvent, writeCalendarEvent } from '../booking-reminders.js';
 import { href, parse } from '../router.js';
+import { reminderSheet } from '../screens/reminders.js';
 
 const record = { id: 'owner-reminder', event_id: 'tm012345', event_confirmed: false };
-const instant = '2027-03-07T23:57:00Z';
+const opening = '2027-01-14T08:00:00-05:00';
+const instant = calendarReminderTime(opening);
 const body = calendarEvent({ eventId: record.event_id, reminderId: record.id, title: 'Booking reminder: Dinner',
-  instant, offsets: [10, 0], bookingUrl: 'https://example.test/trips/t/bookings/b' });
+  instant, bookingUrl: 'https://example.test/trips/t/bookings/b' });
 const owned = { ...body, etag: 'event-version' };
 
-test('schedules only future offsets and keeps a zero-minute popup', () => {
-  assert.deepEqual(futureOffsets(instant, [1440, 10, 0, 10, -1, 40321], Date.parse('2027-03-07T23:45Z')), [10, 0]);
-  assert.deepEqual(futureOffsets(instant, [0], Date.parse(instant)), []);
-  assert.equal(body.end.dateTime, '2027-03-08T00:02:00.000Z');
-  assert.deepEqual(body.reminders, { useDefault: false, overrides: [{ method: 'popup', minutes: 10 }, { method: 'popup', minutes: 0 }] });
+test('an 8 am opening places the event and its only notification at 7 am', () => {
+  assert.equal(body.start.dateTime, '2027-01-14T12:00:00.000Z');
+  assert.equal(body.end.dateTime, '2027-01-14T12:05:00.000Z');
+  assert.deepEqual(body.reminders, { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] });
   assert.equal(body.visibility, 'private');
   assert.equal(body.transparency, 'transparent');
   assert.deepEqual(body.attendees, []);
   assert.equal(body.extendedProperties.private.reminderId, record.id);
+});
+
+test('subtracts one elapsed hour across midnight and daylight saving changes', () => {
+  assert.equal(calendarReminderTime('2027-01-14T00:30:00Z'), '2027-01-13T23:30:00.000Z');
+  assert.equal(calendarReminderTime('2027-03-14T03:30:00-04:00'), '2027-03-14T06:30:00.000Z');
+  assert.equal(calendarReminderTime(''), '');
+});
+
+test('the reminder sheet offers a single Calendar action and an in-app-only choice', () => {
+  const { html } = reminderSheet({ id: 't' }, { id: 'b', title: 'Dinner', status: 'todo', opensAt: opening });
+  assert.match(html, /Add to Google Calendar/);
+  assert.match(html, /Keep in-app reminder only/);
+  assert.doesNotMatch(html, /type="checkbox"|type="datetime-local"/);
 });
 
 test('a lost insert response reconciles to the same owned event', async () => {
@@ -31,37 +45,25 @@ test('a lost insert response reconciles to the same owned event', async () => {
   assert.equal(result.id, record.event_id);
 });
 
-test('one day before keeps the event at opening and saves only a day-before notification', async () => {
-  const requested = calendarEvent({ eventId: record.event_id, reminderId: record.id,
-    title: 'Booking opens: Dinner', instant, offsets: [1440], bookingUrl: body.description });
-  const result = await writeCalendarEvent(async (method, id, data) => {
-    assert.equal(method, 'POST');
-    assert.equal(data.start.dateTime, '2027-03-07T23:57:00.000Z');
-    assert.deepEqual(data.reminders, { useDefault: false, overrides: [{ method: 'popup', minutes: 1440 }] });
-    return { status: 200, data };
-  }, record, requested);
-  assert.deepEqual(result.reminders, requested.reminders);
-});
-
-test('verifies all three notifications when an update response omits them', async () => {
-  const requested = calendarEvent({ eventId: record.event_id, reminderId: record.id,
-    title: 'Booking opens: Dinner', instant, offsets: [1440, 10, 0], bookingUrl: body.description });
+test('moves an existing opening-time event and reads it back if needed', async () => {
   const methods = [];
-  const returned = { ...requested, reminders: { useDefault: false, overrides: [...requested.reminders.overrides].reverse() } };
+  const legacy = { ...owned, start: { dateTime: opening } };
   const result = await writeCalendarEvent(async (method, id, data) => {
     methods.push(method);
+    assert.equal(id, record.event_id);
     if (method === 'PATCH') {
-      assert.deepEqual(data.reminders, requested.reminders);
+      assert.deepEqual(data.start, body.start);
+      assert.deepEqual(data.reminders, body.reminders);
       return { status: 200, data: { ...owned, reminders: undefined } };
     }
-    return { status: 200, data: methods.length === 1 ? owned : returned };
-  }, { ...record, event_confirmed: true }, requested);
+    return { status: 200, data: methods.length === 1 ? legacy : owned };
+  }, { ...record, event_confirmed: true }, body);
   assert.deepEqual(methods, ['GET', 'PATCH', 'GET']);
-  assert.deepEqual(result.reminders, returned.reminders);
+  assert.deepEqual(result, owned);
 });
 
-test('does not confirm a save when Calendar kept only the at-opening notification', async () => {
-  const returned = { ...owned, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] } };
+test('does not confirm a save when Calendar kept the event at the opening time', async () => {
+  const returned = { ...owned, start: { dateTime: opening } };
   const methods = [];
   await assert.rejects(writeCalendarEvent(async method => {
     methods.push(method);
