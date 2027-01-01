@@ -360,5 +360,16 @@ export const labels = {
   keepFiles: ['Saved files','已保存的文件'], mapLink: ['Map ↗','地图 ↗'], placeLabel: ['Where','地点'],
   importConfirmation: ['Import confirmation','导入确认邮件'],
   savedShort: ['Saved','已保存'],
-  bookingDateRequired: ['Add the date. A booked booking needs one to show in the itinerary.','请添加日期。已预订的项目需要日期才能显示在行程中。']
+  bookingDateRequired: ['Add the date. A booked booking needs one to show in the itinerary.','请添加日期。已预订的项目需要日期才能显示在行程中。'],
+  bookingOpens: ['Booking opens','开放预订'], bookingOpenNow: ['Booking open','已开放预订'],
+  openingDate: ['Opening date','开放日期'], openingTime: ['Venue time','当地时间'], openingZone: ['Venue time zone','场所时区'],
+  openingOccurrence: ['Which occurrence?','选择时间'], openingPick: ['Choose a time','请选择时间'],
+  openingFirst: ['First occurrence ({offset})','第一次出现（{offset}）'], openingSecond: ['Second occurrence ({offset})','第二次出现（{offset}）'],
+  openingChoose: ['This time occurs twice. Choose one of the two times.','这个时间会出现两次，请选择其中一个。'],
+  openingIncomplete: ['Enter the opening date, venue time, and venue time zone.','请输入开放日期、当地时间和场所时区。'],
+  openingInvalid: ['Enter a valid date and time zone, such as America/Toronto.','请输入有效的日期和时区，例如 America/Toronto。'],
+  openingGap: ['This time is skipped when the clocks change. Choose another venue time.','时钟调整时会跳过这个时间，请选择其他当地时间。'],
+  openingYourTime: ['Your time: {time}','你的当地时间：{time}'],
+  openingBeforeOneDay: ['1 day before the reservation','比预订日期早 1 天'],
+  openingBeforeDays: ['{n} days before the reservation','比预订日期早 {n} 天']
 };

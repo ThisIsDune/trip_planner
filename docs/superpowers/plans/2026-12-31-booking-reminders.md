@@ -37,10 +37,10 @@
 
 **Files** `editors.js`, `plan.js`, `screens/bookings.js`, `screens/journey.js`, `strings.js`, `server.mjs`, `sw.js`, a new migration and `supabase/tests/database/phase6_reminders.test.sql`.
 
-- [ ] Expose `opensAtLocal`, `opensZone` and `opensAt` on bookings. Reuse `booking.opens_at_local` and `booking.opens_zone`, add `opens_at timestamptz`, grant editor writes through existing booking policies, and return the fields from `bookings_json`. Test editor acceptance of both Toronto overlap instants, viewer write rejection and snapshot round-trip. The server rejects a supplied instant that does not round-trip to the supplied wall time and zone.
-- [ ] Show optional venue date and time controls on to-dos. Require a correction for a gap and a deliberate choice for an overlap. Display both overlap offsets and preserve the saved choice on edit. Save the same fields for on-device and shared trips and allow an editor to clear an opening time.
-- [ ] Show full venue and device dates on the booking sheet, a relative hint against the reservation date when present, and **Booking open** once due. Feature the earliest upcoming opening in Bookings, with a link to its details. Wire **Set reminder** to the reminder form in Task 4. Add the consumed browser modules to the local server allowlist and service worker shell, and bump the cache for the release.
-- [ ] Run the Node tests and build, and verify saved, cleared, ambiguous and nonexistent opening times through the editor.
+- [x] Expose `opensAtLocal`, `opensZone` and `opensAt` on bookings. Reuse `booking.opens_at_local` and `booking.opens_zone`, add `opens_at timestamptz`, grant editor writes through existing booking policies, and return the fields from `bookings_json`. Test editor acceptance of both Toronto overlap instants, viewer write rejection and snapshot round-trip. The server rejects a supplied instant that does not round-trip to the supplied wall time and zone.
+- [x] Show optional venue date and time controls on to-dos. Require a correction for a gap and a deliberate choice for an overlap. Display both overlap offsets and preserve the saved choice on edit. Save the same fields for on-device and shared trips and allow an editor to clear an opening time.
+- [x] Show full venue and device dates on the booking sheet, a relative hint against the reservation date when present, and **Booking open** once due. Feature the earliest upcoming opening in Bookings, with a link to its details. Add the consumed browser modules to the local server allowlist and service worker shell, and bump the cache for the release.
+- [x] Run the Node tests and build, and verify saved, cleared, ambiguous and nonexistent opening times through the editor. The new SQL assertions also pass in disposable PostgreSQL using synthetic Supabase auth and storage schemas.
 
 ### Task 3 — Persist private reminders and reconcile Calendar writes
 
@@ -55,7 +55,7 @@
 
 **Files** `router.js`, `app.js`, `screens/reminders.js`, `screens/bookings.js`, `screens/journey.js`, `screens/account.js`, `strings.js`, `sw.js` and `server.mjs`.
 
-- [ ] Add the `reminders` sheet route under a booking and an owner-only cleanup view on Account. Offer 1,440, 10 and 0 minutes, preview the exact local dates and times, mark elapsed choices, and require a future choice or a new check time. Keep shared controls locked for viewers while leaving personal reminder controls enabled.
+- [ ] Add the `reminders` sheet route under a booking, connect **Set reminder** on the featured opening card, and add an owner-only cleanup view on Account. Offer 1,440, 10 and 0 minutes, preview the exact local dates and times, mark elapsed choices, and require a future choice or a new check time. Keep shared controls locked for viewers while leaving personal reminder controls enabled.
 - [ ] Show the Google account and primary calendar before enabling Save, then confirm the next reminder only after Calendar acknowledges the write. Add **Open in calendar**, **Edit reminders**, **Remove from calendar**, and missing-event recovery. Keep input on retry, distinguish denied access from offline and retryable errors, and maintain working booking screens with Calendar unavailable.
 - [ ] Run browser checks with a viewer and editor. Open the same booking on two accounts, edit one reminder, and verify the other event and offsets are unchanged.
 
