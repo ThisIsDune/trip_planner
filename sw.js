@@ -1,4 +1,4 @@
-const CACHE = 'trip-manager-v51';
+const CACHE = 'trip-manager-v52';
 const shell = ['/', '/index.html', '/style.css', '/app.js', '/ui.js', '/router.js', '/countdown.js', '/itinerary.js', '/editors.js',
   '/model.js', '/ledger.js', '/categories.js', '/rates.js', '/storage.js', '/strings.js', '/import-booking.js', '/gmail-import.js', '/trip-draft.js', '/day-map.js',
   '/email-html.js', '/email-structured.js', '/email-senders.js', '/email-import.js',

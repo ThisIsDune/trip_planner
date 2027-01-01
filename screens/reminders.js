@@ -26,6 +26,7 @@ export function reminderSheet(trip, booking) {
         <label class="check"><input type="checkbox" name="checkAgain"> ${t('reminderUseCheckTime')}</label>
         <label data-check-time hidden>${t('reminderCheckTime')}<input type="datetime-local" name="checkTime"></label>
         <fieldset class="form-fields"><legend>${t('reminderTimes')}</legend>
+          <p class="muted">${t('reminderEventHelp')}</p>
           ${reminderPresets.map(offset => `<label class="check"><input type="checkbox" name="offset" value="${offset}" checked>
             <span><span data-offset-label>${t(presetName[offset])}</span><small class="muted" data-offset-preview="${offset}"></small></span></label>`).join('')}
         </fieldset>
@@ -105,8 +106,8 @@ function mountReminders(form, trip, booking) {
     else link.removeAttribute('href');
     if (review) status.textContent = t('reminderNeedsReview');
     else if (active && current.state === 'applied' && !missing) {
-      const next = futureOffsets(current.event_at, current.offsets)[0];
-      status.textContent = next === undefined ? t('reminderSaved') : tf('reminderNext', { time: displayTime(new Date(Date.parse(current.event_at) - next * 60000).toISOString()) });
+      const times = current.offsets.map(offset => displayTime(new Date(Date.parse(current.event_at) - offset * 60000).toISOString()));
+      status.textContent = tf('reminderNotificationsSaved', { times: new Intl.ListFormat(state.locale).format(times) });
     } else status.textContent = current?.state === 'removed' ? t('calendarRemoved') : '';
   }
 
@@ -148,12 +149,14 @@ function mountReminders(form, trip, booking) {
       event_link: fresh ? '' : current.event_link, event_confirmed: !fresh && current.event_confirmed, last_error: ''
     };
     current = await saveReminder(trip.shared, proposed, current);
-    const body = calendarEvent({ eventId: current.event_id, reminderId: current.id, title: tf('calendarEventTitle', { title: booking.title }),
+    const body = calendarEvent({ eventId: current.event_id, reminderId: current.id,
+      title: tf(again.checked ? 'calendarCheckTitle' : 'calendarEventTitle', { title: booking.title }),
       instant: target, offsets: requested, bookingUrl: new URL(bookingHref(trip, booking), location.origin).href });
     let event;
     try { event = await writeCalendarEvent(call, current, body); }
     catch (error) {
-      current = await saveReminder(trip.shared, { ...current, last_error: errorKey(error) }, current).catch(() => current);
+      const savedEvent = error.event && { event_confirmed: true, event_link: calendarEventLink(error.event.htmlLink) };
+      current = await saveReminder(trip.shared, { ...current, ...savedEvent, last_error: errorKey(error) }, current).catch(() => current);
       throw error;
     }
     current = await saveReminder(trip.shared, { ...current, state: 'applied', event_confirmed: true,
