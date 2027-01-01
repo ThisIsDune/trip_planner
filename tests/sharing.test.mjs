@@ -111,6 +111,9 @@ test('API failures become messages the traveler can act on', () => {
   assert.equal(classify({ code: 'P0001', message: 'too_many_invites' }), 'tooManyInvites');
   assert.equal(classify({ code: '23514', message: 'violates check constraint' }), 'invalidInput');
   assert.equal(classify({ code: 'XX000', message: 'boom' }), 'saveError');
+  assert.equal(classify({ code: 'PGRST204', message: "Could not find the 'opens_at' column of 'booking' in the schema cache" }), 'bookingOpeningUnavailable');
+  assert.equal(classify({ code: 'PGRST205', message: "Could not find the table 'public.booking_reminder' in the schema cache" }), 'reminderStorageUnavailable');
+  assert.equal(classify({ code: 'PGRST204', message: "Could not find the 'other' column of 'booking' in the schema cache" }), 'saveError');
 });
 
 test('copies saved before Phase 4 are refetched, and bookings always have file lists', () => {
