@@ -8,6 +8,8 @@ const assets = new Set([
   'index.html', 'style.css', 'app.js', 'ui.js', 'router.js', 'countdown.js', 'itinerary.js', 'editors.js',
   'strings.js', 'model.js', 'ledger.js', 'categories.js', 'rates.js', 'import-booking.js', 'gmail-import.js', 'storage.js', 'sw.js', 'trip-draft.js', 'day-map.js',
   'email-html.js', 'email-structured.js', 'email-senders.js', 'email-import.js',
+  'zones.js', 'booking-opening.js',
+  'calendar.js', 'booking-reminders.js', 'reminder-store.js', 'screens/reminders.js',
   'config.js', 'auth.js', 'api.js', 'sync.js', 'sharing.js', 'plan.js', 'files.js', 'times.js', 'airports.js', 'travelers.js', 'avatars.js', 'booking-kinds.js', 'band.js', 'matching.js', 'screens/account.js', 'screens/join.js', 'screens/people.js', 'screens/journey.js', 'screens/stop.js', 'vendor/supabase-2.121.0.js',
   'spikes/calendar.html', 'spikes/calendar.js', 'spikes/storage.html', 'spikes/storage.js',
   'screens/trips.js', 'screens/itinerary.js', 'screens/bookings.js', 'screens/ideas.js', 'screens/expenses.js'

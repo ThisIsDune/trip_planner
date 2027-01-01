@@ -16,6 +16,8 @@ const offline = () => globalThis.navigator?.onLine === false;
 export function classify(error) {
   if (offline() || (!error.code && /fetch|network|load failed/i.test(error.message ?? ''))) return 'offlineSave';
   if (error.code === '42501' || error.code === 'PGRST301' || error.status === 401 || error.status === 403) return 'forbidden';
+  if (error.code === 'PGRST204' && /\bopens_(?:at(?:_local)?|zone)\b/.test(error.message)) return 'bookingOpeningUnavailable';
+  if (error.code === 'PGRST205' && /\bbooking_reminder\b/.test(error.message)) return 'reminderStorageUnavailable';
   if (error.message === 'organizer_fixed') return 'organizerFixed';
   if (error.message === 'too_many_invites') return 'tooManyInvites';
   if (error.message === 'date_outside_trip') return 'dateOutsideTrip';
@@ -94,6 +96,11 @@ export async function myAvatar(userId) {
   return rows[0]?.avatar ?? null;
 }
 export const setAvatar = key => rpc('set_avatar', { p_avatar: key });
+
+export async function myBookingReminders() {
+  const db = await authClient();
+  return run(db.from('booking_reminder').select('*'));
+}
 
 export const updateMember = (member, values) => updateVersioned('trip_member', member.id, member.version, values, 'id, version, role, state');
 

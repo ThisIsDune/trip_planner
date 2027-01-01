@@ -17,6 +17,8 @@ import { stopsOutside, tripDays } from './itinerary.js';
 import { bandStart, codeFor, duplicateImport, isJourney, journeyCodes, journeyTitle, myMemberId, normalizeJourney, travelersOf } from './travelers.js';
 import { deleteIdea, removeStop, saveBooking, saveIdea, saveStop, setTripDates } from './plan.js';
 import { prepareFile, removeTripFiles } from './files.js';
+import { bookingOpening, deviceZone, openingTimeText } from './booking-opening.js';
+import { resolveWallTime } from './zones.js';
 
 // The words each Train/ferry/bus option puts on the form's labels.
 const RAIL_WORDS = {
@@ -477,6 +479,62 @@ const field = (label, name, value, type = 'text', attributes = '', help = '') =>
   `<label>${t(label)}<input name="${name}" type="${type}" value="${e(value)}" ${attributes}>${help ? `<small class="muted">${help}</small>` : ''}</label>`;
 const pair = (a, b) => `<div class="field-row">${a}${b}</div>`;
 
+function openingFields(booking, todo) {
+  const local = booking.opensAtLocal ?? '';
+  const zoneHint = `maxlength="64" list="venue-zones" spellcheck="false" autocomplete="off" placeholder="${e(deviceZone())}"`;
+  const zones = new Set([deviceZone(), 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])]);
+  return `<fieldset class="form-fields" data-opening ${todo ? '' : 'hidden disabled'}>
+    <legend>${t('bookingOpens')}</legend>
+    ${pair(field('openingDate', 'openingDate', local.slice(0, 10), 'date'), field('openingTime', 'openingTime', local.slice(11, 16), 'time'))}
+    ${field('openingZone', 'openingZone', booking.opensZone ?? '', 'text', zoneHint)}
+    <datalist id="venue-zones">${[...zones].map(zone => `<option value="${e(zone)}"></option>`).join('')}</datalist>
+    <div data-opening-choice hidden>${select('openingOccurrence', 'openingChoice', [], '')}</div>
+    <p class="hint" data-opening-preview role="status" hidden></p>
+  </fieldset>`;
+}
+
+function mountOpening(form, booking) {
+  const group = form.querySelector('[data-opening]');
+  const choices = group.querySelector('[data-opening-choice]');
+  const choice = form.elements.namedItem('openingChoice');
+  const preview = group.querySelector('[data-opening-preview]');
+  let previousKey = '';
+  const saved = Date.parse(booking.opensAt);
+  const update = () => {
+    const value = name => form.elements.namedItem(name).value;
+    const date = value('openingDate');
+    const time = value('openingTime');
+    const zone = value('openingZone').trim();
+    const local = `${date}T${time}`;
+    const key = `${local}|${zone}`;
+    const { status, instants } = resolveWallTime(local, zone);
+    const selected = previousKey === key ? Date.parse(choice.value)
+      : !previousKey && local === booking.opensAtLocal?.slice(0, 16) && zone === booking.opensZone ? saved : NaN;
+    previousKey = key;
+    choices.hidden = status !== 'overlap';
+    if (status === 'overlap') {
+      const offset = new Intl.DateTimeFormat(state.locale, { timeZone: zone, timeZoneName: 'longOffset' });
+      choice.replaceChildren(new Option(t('openingPick'), ''), ...instants.map((instant, index) => {
+        const name = offset.formatToParts(new Date(instant)).find(part => part.type === 'timeZoneName').value;
+        return new Option(tf(index === 0 ? 'openingFirst' : 'openingSecond', { offset: name }), instant);
+      }));
+      choice.value = instants.find(instant => Date.parse(instant) === selected) ?? '';
+    } else {
+      choice.replaceChildren();
+    }
+    preview.hidden = !(date || time || zone);
+    try {
+      const { opensAt } = bookingOpening({ date, time, zone, choice: choice.value });
+      preview.textContent = opensAt ? tf('openingYourTime', { time: openingTimeText(opensAt, deviceZone(), state.locale) }) : '';
+    } catch (error) {
+      preview.textContent = t(error.message);
+    }
+  };
+  group.addEventListener('input', update);
+  group.addEventListener('change', update);
+  update();
+}
+
 // The face toggles for who's on a booking (decisions 7 and 10). Only people who have joined the trip are listed;
 // inviting happens from the People page, not from a booking.
 function whoField(trip, kind, initial, myId, label) {
@@ -564,6 +622,7 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '', i
 
   const fields = (booking ? '' : '<p class="muted" data-import-summary role="status" hidden></p><div data-task-match hidden></div>')
     + statusField + (oneDay ? parts.oneDay() : parts[kind]())
+    + openingFields(initial, status === 'todo')
     + whoField(trip, kind, booking, myId, whoKey)
     + `<div data-booked-only>${booked}</div><p class="hint" data-booked-hint hidden>${t('hiddenUntilBooked')}</p>`
     + notes(initial.notes);
@@ -573,8 +632,11 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '', i
     if (values.status === 'booked' && !values.bookingStart) throw new Error('bookingDateRequired');
     const added = [];
     for (const file of attachments) added.push(await prepareFile(file));
-    const { taskId, traveler, place, ...data } = values;
+    const { taskId, traveler, place, openingDate, openingTime, openingZone, openingChoice, ...data } = values;
     delete data['email-file'];
+    if (data.status === 'todo' && (openingDate || openingTime || openingZone || initial.opensAtLocal)) {
+      Object.assign(data, bookingOpening({ date: openingDate, time: openingTime, zone: openingZone, choice: openingChoice }));
+    }
     Object.assign(data, columnsFor(kind, values.kind));
     // Fields this kind's form doesn't ask for keep what the booking or the confirmation had.
     if (!('provider' in values)) data.provider = initial.provider ?? '';
@@ -637,11 +699,15 @@ function bookingForm(trip, kind, { booking = null, draft = null, forTask = '', i
 
   const form = editor.querySelector('form');
   const control = name => form.elements.namedItem(name);
+  mountOpening(form, initial);
   // To book hides the confirmation and files until it's booked (decision 9 mockup, "Ticket, still to book").
   const showBooked = () => {
     const todo = control('status').value === 'todo';
     form.querySelector('[data-booked-only]').hidden = todo;
     form.querySelector('[data-booked-hint]').hidden = !todo;
+    const opening = form.querySelector('[data-opening]');
+    opening.hidden = !todo;
+    opening.disabled = !todo;
   };
   form.querySelectorAll('[name=status]').forEach(radio => radio.addEventListener('change', showBooked));
   showBooked();
