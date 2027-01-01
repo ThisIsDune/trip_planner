@@ -40,25 +40,40 @@ function accepted(response, record) {
   return ownedEvent(response.data, record);
 }
 
+function matchesSchedule(event, body) {
+  if (Date.parse(event.start?.dateTime) !== Date.parse(body.start.dateTime) || event.reminders?.useDefault !== false) return false;
+  const expected = body.reminders.overrides.map(item => item.minutes).sort((a, b) => a - b);
+  const overrides = event.reminders.overrides ?? [];
+  if (overrides.length !== expected.length || overrides.some(item => item.method !== 'popup')) return false;
+  const actual = overrides.map(item => item.minutes).sort((a, b) => a - b);
+  return actual.every((minutes, index) => minutes === expected[index]);
+}
+
 export async function writeCalendarEvent(call, record, body) {
   const { id, ...patch } = body;
+  async function save(method, eventId, payload, etag) {
+    const written = accepted(await call(method, eventId, payload, etag), record);
+    if (matchesSchedule(written, body)) return written;
+    const { event } = await getEvent(call, record);
+    if (!event) throw new Error('calendarMissing');
+    if (matchesSchedule(event, body)) return event;
+    throw Object.assign(new Error('calendarNotificationMismatch'), { event });
+  }
+
   if (record.event_confirmed) {
     const { event } = await getEvent(call, record);
     if (!event) throw new Error('calendarMissing');
-    return accepted(await call('PATCH', record.event_id, patch, event.etag), record);
+    return save('PATCH', record.event_id, patch, event.etag);
   }
-  try { return accepted(await call('POST', '', body), record); }
+  try { return await save('POST', '', body); }
   catch (error) {
     if (!error.uncertain && error.message !== 'calendarConflict') throw error;
     const { event, cancelled } = await getEvent(call, record);
     if (event) {
-      const expected = body.reminders.overrides.map(item => item.minutes).sort((a, b) => a - b);
-      const actual = (event.reminders?.overrides ?? []).map(item => item.minutes).sort((a, b) => a - b);
-      if (Date.parse(event.start?.dateTime) === Date.parse(body.start.dateTime) && String(actual) === String(expected)) return event;
-      return accepted(await call('PATCH', record.event_id, patch, event.etag), record);
+      return matchesSchedule(event, body) ? event : save('PATCH', record.event_id, patch, event.etag);
     }
     if (cancelled) throw new Error('calendarMissing');
-    return accepted(await call('POST', '', body), record);
+    return save('POST', '', body);
   }
 }
 
