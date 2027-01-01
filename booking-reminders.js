@@ -1,18 +1,16 @@
-export const reminderPresets = [1440, 10, 0];
 const minute = 60000;
 
-export function futureOffsets(instant, offsets, now = Date.now()) {
-  const at = Date.parse(instant);
-  return [...new Set(offsets)].filter(offset => Number.isInteger(offset) && offset >= 0 && offset <= 40320 && at - offset * minute > now)
-    .sort((a, b) => b - a).slice(0, 5);
+export function calendarReminderTime(opening) {
+  const timestamp = Date.parse(opening) - 60 * minute;
+  return Number.isNaN(timestamp) ? '' : new Date(timestamp).toISOString();
 }
 
-export function calendarEvent({ eventId, reminderId, title, instant, offsets, bookingUrl }) {
+export function calendarEvent({ eventId, reminderId, title, instant, bookingUrl }) {
   return {
     id: eventId, summary: title, description: bookingUrl,
     start: { dateTime: new Date(instant).toISOString() }, end: { dateTime: new Date(Date.parse(instant) + 5 * minute).toISOString() },
     visibility: 'private', transparency: 'transparent', attendees: [],
-    reminders: { useDefault: false, overrides: offsets.map(minutes => ({ method: 'popup', minutes })) },
+    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] },
     extendedProperties: { private: { reminderId } }
   };
 }
@@ -42,11 +40,8 @@ function accepted(response, record) {
 
 function matchesSchedule(event, body) {
   if (Date.parse(event.start?.dateTime) !== Date.parse(body.start.dateTime) || event.reminders?.useDefault !== false) return false;
-  const expected = body.reminders.overrides.map(item => item.minutes).sort((a, b) => a - b);
   const overrides = event.reminders.overrides ?? [];
-  if (overrides.length !== expected.length || overrides.some(item => item.method !== 'popup')) return false;
-  const actual = overrides.map(item => item.minutes).sort((a, b) => a - b);
-  return actual.every((minutes, index) => minutes === expected[index]);
+  return overrides.length === 1 && overrides[0].method === 'popup' && overrides[0].minutes === 0;
 }
 
 export async function writeCalendarEvent(call, record, body) {

@@ -1,15 +1,13 @@
 import { href } from '../router.js';
-import { e, findTrip, sheetHead, state, t, tf } from '../ui.js';
+import { e, findTrip, navigate, sheetHead, state, t, tf } from '../ui.js';
 import { labels } from '../strings.js';
 import { deviceZone, openingTimeText } from '../booking-opening.js';
-import { resolveWallTime, wallTimeInZone } from '../zones.js';
 import { calendarAccount, calendarClient, calendarIdentity, connectCalendar, disconnectCalendar } from '../calendar.js';
-import { calendarEvent, calendarEventLink, deleteCalendarEvent, futureOffsets, reminderPresets, writeCalendarEvent } from '../booking-reminders.js';
+import { calendarEvent, calendarEventLink, calendarReminderTime, deleteCalendarEvent, writeCalendarEvent } from '../booking-reminders.js';
 import { readReminder, remindersForAccount, saveReminder } from '../reminder-store.js';
 
 export const reminderHref = (trip, booking) => href('reminders', { tripId: trip.id, bookingId: booking.id });
 const bookingHref = (trip, booking) => href('booking', { tripId: trip.id, bookingId: booking.id });
-const presetName = { 1440: 'reminderOneDay', 10: 'reminderTenMinutes', 0: 'reminderAtOpening' };
 const sameInstant = (a, b) => Date.parse(a) === Date.parse(b);
 const displayTime = instant => openingTimeText(instant, deviceZone(), state.locale);
 const newEventId = () => 'tm' + crypto.randomUUID().replaceAll('-', '');
@@ -23,24 +21,15 @@ export function reminderSheet(trip, booking) {
     html: sheetHead(t('setReminder'), e(booking.title)) + (enabled ? `
       <form class="form-fields" data-reminders novalidate>
         <p class="muted">${e(tf('reminderOpening', { time: displayTime(booking.opensAt) }))}</p>
-        <label class="check"><input type="checkbox" name="checkAgain"> ${t('reminderUseCheckTime')}</label>
-        <label data-check-time hidden>${t('reminderCheckTime')}<input type="datetime-local" name="checkTime"></label>
-        <fieldset class="form-fields"><legend>${t('reminderTimes')}</legend>
-          <p class="muted">${t('reminderEventHelp')}</p>
-          ${reminderPresets.map(offset => `<label class="check"><input type="checkbox" name="offset" value="${offset}" checked>
-            <span><span data-offset-label>${t(presetName[offset])}</span><small class="muted" data-offset-preview="${offset}"></small></span></label>`).join('')}
-        </fieldset>
-        <p data-reminder-account class="muted" role="status"></p>
+        <p data-reminder-offer class="muted"></p>
         <p data-reminder-status class="muted" role="status"></p>
         <p data-reminder-error class="error" role="alert"></p>
         <div class="item-actions">
-          <button type="button" data-calendar-connect disabled>${t('calendarConnect')}</button>
-          <button class="primary" type="submit" data-reminder-save disabled>${t('saveReminders')}</button>
+          <button class="primary" type="submit" data-reminder-save disabled>${t('reminderAddCalendar')}</button>
+          <button type="button" data-calendar-skip disabled>${t('reminderInAppOnly')}</button>
         </div>
         <div class="item-actions">
           <a class="quiet-link" data-calendar-open hidden target="_blank" rel="noopener noreferrer">${t('calendarOpen')}</a>
-          <button type="button" class="quiet" data-calendar-remove hidden>${t('calendarRemove')}</button>
-          <button type="button" class="quiet" data-calendar-recreate hidden>${t('calendarRecreate')}</button>
         </div>
       </form>` : `<p>${t('openingNeededForReminder')}</p>`) + back,
     mount(sheet) {
@@ -50,15 +39,11 @@ export function reminderSheet(trip, booking) {
 }
 
 function mountReminders(form, trip, booking) {
-  const again = form.elements.namedItem('checkAgain');
-  const checkTime = form.elements.namedItem('checkTime');
-  const offsets = [...form.querySelectorAll('[name=offset]')];
-  const connect = form.querySelector('[data-calendar-connect]');
+  const target = calendarReminderTime(booking.opensAt);
   const save = form.querySelector('[data-reminder-save]');
-  const remove = form.querySelector('[data-calendar-remove]');
-  const recreate = form.querySelector('[data-calendar-recreate]');
+  const skip = form.querySelector('[data-calendar-skip]');
   const link = form.querySelector('[data-calendar-open]');
-  const accountLine = form.querySelector('[data-reminder-account]');
+  const offer = form.querySelector('[data-reminder-offer]');
   const status = form.querySelector('[data-reminder-status]');
   const errorLine = form.querySelector('[data-reminder-error]');
   let current;
@@ -67,48 +52,39 @@ function mountReminders(form, trip, booking) {
   let busy = false;
   let missing = false;
 
-  function instant() {
-    if (!again.checked) return booking.opensAt;
-    const resolved = resolveWallTime(checkTime.value, deviceZone());
-    return resolved.status === 'unique' ? resolved.instants[0] : '';
-  }
+  const isActive = () => current && current.state !== 'removed';
+  const isFuture = () => Date.parse(target) > Date.now();
 
   function refresh() {
-    const account = calendarAccount();
-    const target = instant();
-    const available = futureOffsets(target, reminderPresets);
-    const active = current && current.state !== 'removed';
-    const review = active && (current.state === 'needs_review' || !sameInstant(current.source_opening_at, booking.opensAt));
-    const correctAccount = account && (!active || account.subject === current.calendar_subject);
+    const active = isActive();
+    const correctSchedule = active && sameInstant(current.source_opening_at, booking.opensAt) &&
+      sameInstant(current.event_at, target) && current.offsets.length === 1 && current.offsets[0] === 0;
+    const saved = correctSchedule && current.state === 'applied' && current.event_confirmed && !missing;
     const url = active && !missing ? calendarEventLink(current.event_link) : '';
-    checkTime.closest('[data-check-time]').hidden = !again.checked;
-    again.disabled = checkTime.disabled = busy;
-    for (const control of offsets) {
-      const offset = Number(control.value);
-      control.disabled = busy || !available.includes(offset);
-      const hint = control.parentElement.querySelector('[data-offset-preview]');
-      if (offset === 0) control.parentElement.querySelector('[data-offset-label]').textContent = t(again.checked ? 'reminderAtCheckTime' : 'reminderAtOpening');
-      hint.textContent = target ? ` · ${displayTime(new Date(Date.parse(target) - offset * 60000).toISOString())}${available.includes(offset) ? '' : ` · ${t('reminderElapsed')}`}` : '';
-    }
-    connect.textContent = t(account ? 'calendarChange' : 'calendarConnect');
-    connect.disabled = busy;
-    accountLine.textContent = account
-      ? [tf('calendarDestination', { email: account.email }), !correctAccount && t('calendarWrongAccount')].filter(Boolean).join(' · ')
-      : t('calendarConnectionNeeded');
-    save.textContent = t(active && current.event_confirmed ? 'editReminders' : 'saveReminders');
-    save.disabled = busy || !loaded || !correctAccount || missing;
-    remove.hidden = !active;
-    remove.disabled = busy || !correctAccount;
-    recreate.hidden = !missing;
-    recreate.disabled = busy || !correctAccount;
+    const future = isFuture();
+    offer.textContent = saved ? '' : future
+      ? tf('reminderCalendarOffer', { time: displayTime(target) })
+      : t('reminderTimePassed');
+    save.textContent = t(missing ? 'calendarRecreate' : active && current.event_confirmed ? 'reminderUpdateCalendar' : 'reminderAddCalendar');
+    save.hidden = saved || !future;
+    save.disabled = busy || !loaded || saved || !future;
+    skip.textContent = t(active ? 'calendarRemove' : 'reminderInAppOnly');
+    skip.disabled = busy || !loaded;
     link.hidden = !url;
     if (url) link.href = url;
     else link.removeAttribute('href');
-    if (review) status.textContent = t('reminderNeedsReview');
-    else if (active && current.state === 'applied' && !missing) {
-      const times = current.offsets.map(offset => displayTime(new Date(Date.parse(current.event_at) - offset * 60000).toISOString()));
-      status.textContent = tf('reminderNotificationsSaved', { times: new Intl.ListFormat(state.locale).format(times) });
-    } else status.textContent = current?.state === 'removed' ? t('calendarRemoved') : '';
+    status.textContent = saved ? tf('reminderCalendarSaved', { time: displayTime(target) })
+      : active && (current.state === 'needs_review' || current.state === 'applied' && !correctSchedule)
+        ? t('reminderNeedsReview') : '';
+  }
+
+  async function accountForReminder() {
+    const account = calendarAccount();
+    const subject = isActive() && current.calendar_subject;
+    if (account && (!subject || account.subject === subject)) return account;
+    const selected = await connectCalendar(oauth ??= await calendarIdentity());
+    if (subject && selected.subject !== subject) throw new Error('calendarWrongAccount');
+    return selected;
   }
 
   const showError = error => { errorLine.textContent = t(errorKey(error)); };
@@ -127,13 +103,11 @@ function mountReminders(form, trip, booking) {
     }
   }
 
-  async function submit(replacing = false) {
-    const target = instant();
-    const requested = futureOffsets(target, offsets.filter(control => control.checked).map(control => Number(control.value)));
-    if (!requested.length) throw new Error('reminderFutureTime');
-    const google = calendarAccount();
-    if (!google) throw new Error('calendarReconnect');
-    const active = current && current.state !== 'removed';
+  async function submit(replacing) {
+    if (!isFuture()) throw new Error('reminderTimePassed');
+    const google = await accountForReminder();
+    if (!isFuture()) throw new Error('reminderTimePassed');
+    const active = isActive();
     const fresh = !active || replacing;
     const subject = active ? current.calendar_subject : google.subject;
     const call = calendarClient(subject);
@@ -145,13 +119,13 @@ function mountReminders(form, trip, booking) {
     const proposed = {
       id: current?.id ?? crypto.randomUUID(), trip_id: trip.id, booking_id: booking.id, booking_key: booking.id,
       calendar_subject: subject, event_id: fresh ? newEventId() : current.event_id, event_at: target,
-      source_opening_at: booking.opensAt, offsets: requested, state: 'requested',
+      source_opening_at: booking.opensAt, offsets: [0], state: 'requested',
       event_link: fresh ? '' : current.event_link, event_confirmed: !fresh && current.event_confirmed, last_error: ''
     };
     current = await saveReminder(trip.shared, proposed, current);
     const body = calendarEvent({ eventId: current.event_id, reminderId: current.id,
-      title: tf(again.checked ? 'calendarCheckTitle' : 'calendarEventTitle', { title: booking.title }),
-      instant: target, offsets: requested, bookingUrl: new URL(bookingHref(trip, booking), location.origin).href });
+      title: tf('calendarEventTitle', { title: booking.title }),
+      instant: target, bookingUrl: new URL(bookingHref(trip, booking), location.origin).href });
     let event;
     try { event = await writeCalendarEvent(call, current, body); }
     catch (error) {
@@ -164,34 +138,27 @@ function mountReminders(form, trip, booking) {
     missing = false;
   }
 
-  form.addEventListener('change', refresh);
-  form.addEventListener('input', refresh);
-  connect.addEventListener('click', () => work(async () => connectCalendar(oauth ??= await calendarIdentity())));
-  form.addEventListener('submit', event => { event.preventDefault(); void work(() => submit()); });
-  recreate.addEventListener('click', () => work(() => submit(true)));
-  remove.addEventListener('click', () => {
-    if (!confirm(t('calendarRemovePrompt'))) return;
-    return work(async () => {
-      await deleteCalendarEvent(calendarClient(current.calendar_subject), current);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!save.disabled) void work(() => submit(missing));
+  });
+  skip.addEventListener('click', () => work(async () => {
+    if (isActive()) {
+      const google = await accountForReminder();
+      await deleteCalendarEvent(calendarClient(google.subject), current);
       current = await saveReminder(trip.shared, { ...current, state: 'removed', event_confirmed: false, event_link: '', last_error: '' }, current);
       missing = false;
-    });
-  });
-
-  again.checked = Date.parse(booking.opensAt) <= Date.now();
+    }
+    navigate(bookingHref(trip, booking), { replace: true });
+  }));
   refresh();
   void readReminder(trip, booking).then(record => {
     current = record;
     loaded = true;
-    if (record && record.state !== 'removed') {
-      again.checked = !sameInstant(record.event_at, record.source_opening_at) || Date.parse(booking.opensAt) <= Date.now();
-      if (again.checked) checkTime.value = wallTimeInZone(record.event_at, deviceZone());
-      for (const control of offsets) control.checked = record.offsets.includes(Number(control.value));
-      missing = record.last_error === 'calendarMissing';
-    }
+    missing = isActive() && record.last_error === 'calendarMissing';
     refresh();
   }, showError);
-  void calendarIdentity().then(identity => { oauth = identity; refresh(); }, showError);
+  void calendarIdentity().then(identity => { oauth = identity; }, () => {});
 }
 
 export function mountAccountReminders(section, signedIn) {
