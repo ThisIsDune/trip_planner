@@ -3,6 +3,7 @@
 // and fetches the full snapshot when it changed. Snapshots are cached per account; sign-out deletes the cache.
 import { configured } from './config.js';
 import { authClient, currentUser, signOut } from './auth.js';
+import { disconnectCalendar } from './calendar.js';
 import { accountStore, dropAccount } from './storage.js';
 import * as api from './api.js';
 import { fromSnapshot, reconcile } from './sharing.js';
@@ -118,6 +119,7 @@ export function setActiveTrip(tripId) {
 }
 
 async function wipe() {
+  disconnectCalendar();
   const user = account.user;
   clearInterval(timer);
   await store?.close();

@@ -95,6 +95,11 @@ export async function myAvatar(userId) {
 }
 export const setAvatar = key => rpc('set_avatar', { p_avatar: key });
 
+export async function myBookingReminders() {
+  const db = await authClient();
+  return run(db.from('booking_reminder').select('*'));
+}
+
 export const updateMember = (member, values) => updateVersioned('trip_member', member.id, member.version, values, 'id, version, role, state');
 
 // Inserts with a client-assigned ID, so a retry after a lost response finds the first row instead of a duplicate.

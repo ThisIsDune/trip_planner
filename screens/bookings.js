@@ -13,6 +13,7 @@ import { FILTERS, bookingIcon, detailLine, filterBookings, kindOf, tileOf } from
 import { account } from '../sync.js';
 import { journeySheet, faces } from './journey.js';
 import { deviceZone, nextBookingOpening, openingTimeText } from '../booking-opening.js';
+import { reminderHref, reminderSheet } from './reminders.js';
 
 const fileKind = file => file.type?.startsWith('image/') ? 'qr' : 'pdf';
 const linkedStop = (trip, booking) => trip.stops.find(stop => stop.id === booking.stopId);
@@ -77,7 +78,7 @@ export function bookingsView(trip, route) {
       <h2>${t('bookingOpens')} · ${e(journeyTitle(next) || next.title)}</h2>
       <p>${e(openingTimeText(next.opensAt, next.opensZone, state.locale))}</p>
       <p>${e(tf('openingYourTime', { time: openingTimeText(next.opensAt, deviceZone(), state.locale) }))}</p>
-      <a class="pill lime" href="${bookingHref(trip, next)}">${t('viewBooking')}</a>
+      <a class="pill lime" href="${reminderHref(trip, next)}">${t('setReminder')}</a>
     </section>` : '';
   return {
     html: `<div class="page-head"><h1>${t('bookings')}</h1><button type="button" class="pill primary content-edit" data-action="booking" data-id="">+ ${t('bookingSingular')}</button></div>
@@ -112,7 +113,14 @@ function bookingSheet(trip, route) {
   return journeySheet(trip, booking);
 }
 
-export const sheet = (trip, route) => route.sheet === 'booking' ? bookingSheet(trip, route) : null;
+export function sheet(trip, route) {
+  if (route.sheet === 'booking') return bookingSheet(trip, route);
+  if (route.sheet === 'reminders') {
+    const booking = trip.bookings.find(item => item.id === route.params.bookingId);
+    return booking ? reminderSheet(trip, booking) : null;
+  }
+  return null;
+}
 
 let objectURL;
 export function releaseTicket() {

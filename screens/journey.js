@@ -11,6 +11,7 @@ import { account } from '../sync.js';
 import { bandItems, endOf } from '../band.js';
 import { durationText, flightMinutes, zoneLabel } from '../times.js';
 import { deviceZone, openingTimeText } from '../booking-opening.js';
+import { reminderHref } from './reminders.js';
 import { codeFor, isJourney, journeyTitle, myFile, myMemberId, sharedFiles, sheetButtons, travelersOf } from '../travelers.js';
 import { saving } from './stop.js';
 import { fileCard, loadPinned } from './bookings.js';
@@ -135,6 +136,9 @@ export function journeySheet(trip, booking) {
   const actions = leave && remove ? `${edit}<div class="duo">${leave}${remove}</div>` : `<div class="duo">${edit}${leave}${remove}</div>`;
   // A to-do can still be completed from its confirmation email (§6.4).
   const importButton = booking.status !== 'booked' && buttons.edit ? `<button type="button" class="pill mist wide content-edit" data-booking-import>${t('importConfirmation')}</button>` : '';
+  const reminder = booking.status !== 'todo' ? '' : booking.opensAt
+    ? `<a class="pill mist wide" href="${reminderHref(trip, booking)}">${t('setReminder')}</a>`
+    : `<p class="muted">${t('openingNeededForReminder')}</p>`;
   const { icon, tone } = tileOf(booking);
   const note = journey ? (trip.shared ? `<p class="muted">${e(tf('personalVisibility', { kind }))}</p>` : '')
     : trip.shared ? `<p class="muted content-edit">${t('sharedWithTravelers')}</p>` : '';
@@ -144,7 +148,7 @@ export function journeySheet(trip, booking) {
         e([booking.provider, t('kindTile_' + kindOf(booking)), booking.status !== 'booked' ? t('todo') : ''].filter(Boolean).join(' · ')))
       + journeyBlock(trip, booking)
       + `<ul class="field-rows">${rows.join('')}</ul>${files.length ? `<div class="file-cards">${files.join('')}</div>` : ''}${note}<p class="error" role="alert"></p>
-      <div class="stack">${importButton}${actions}</div>`,
+      <div class="stack">${reminder}${importButton}${actions}</div>`,
     mount(sheet) {
       loadPinned(trip);
       const editable = () => canEditContent(trip, 'bookings');
