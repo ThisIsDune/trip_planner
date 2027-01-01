@@ -31,6 +31,45 @@ test('a lost insert response reconciles to the same owned event', async () => {
   assert.equal(result.id, record.event_id);
 });
 
+test('one day before keeps the event at opening and saves only a day-before notification', async () => {
+  const requested = calendarEvent({ eventId: record.event_id, reminderId: record.id,
+    title: 'Booking opens: Dinner', instant, offsets: [1440], bookingUrl: body.description });
+  const result = await writeCalendarEvent(async (method, id, data) => {
+    assert.equal(method, 'POST');
+    assert.equal(data.start.dateTime, '2027-03-07T23:57:00.000Z');
+    assert.deepEqual(data.reminders, { useDefault: false, overrides: [{ method: 'popup', minutes: 1440 }] });
+    return { status: 200, data };
+  }, record, requested);
+  assert.deepEqual(result.reminders, requested.reminders);
+});
+
+test('verifies all three notifications when an update response omits them', async () => {
+  const requested = calendarEvent({ eventId: record.event_id, reminderId: record.id,
+    title: 'Booking opens: Dinner', instant, offsets: [1440, 10, 0], bookingUrl: body.description });
+  const methods = [];
+  const returned = { ...requested, reminders: { useDefault: false, overrides: [...requested.reminders.overrides].reverse() } };
+  const result = await writeCalendarEvent(async (method, id, data) => {
+    methods.push(method);
+    if (method === 'PATCH') {
+      assert.deepEqual(data.reminders, requested.reminders);
+      return { status: 200, data: { ...owned, reminders: undefined } };
+    }
+    return { status: 200, data: methods.length === 1 ? owned : returned };
+  }, { ...record, event_confirmed: true }, requested);
+  assert.deepEqual(methods, ['GET', 'PATCH', 'GET']);
+  assert.deepEqual(result.reminders, returned.reminders);
+});
+
+test('does not confirm a save when Calendar kept only the at-opening notification', async () => {
+  const returned = { ...owned, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] } };
+  const methods = [];
+  await assert.rejects(writeCalendarEvent(async method => {
+    methods.push(method);
+    return { status: 200, data: returned };
+  }, record, body), error => error.message === 'calendarNotificationMismatch' && error.event.id === record.event_id);
+  assert.deepEqual(methods, ['POST', 'GET']);
+});
+
 test('a conflict with another event never patches or deletes it', async () => {
   const methods = [];
   const call = async method => {
