@@ -51,12 +51,14 @@
 - [ ] Connect Calendar from its own user action using Google Identity Services and `calendar.events.owned`. Use the standard Google identity scopes to verify the connected account before showing the primary destination and enabling writes. Bind stored events to that account's subject. Clear the Calendar token on sign-out or disconnect and isolate it from Gmail.
 - [ ] Implement create, read, patch and delete against `calendars/primary/events`. Persist a `requested` row with a client-assigned ID before insert. On insert conflict or network failure, look up that ID and match the private ownership property before accepting it. Retry insert once only when that lookup confirms absence. Patch and delete must also verify account and ownership, with an event precondition when supported. On missing or cancelled events, allow explicit recreation with a new ID. Test a lost response, conflicting ownership, revoked consent, wrong account, deletion and recreation with mocked requests.
 
+The reminder table, owner policies, Google connector, and event reconciliation are implemented. The private reminder policies and booking-change checks ran in disposable PostgreSQL. Live two-account verification is tracked below.
+
 ### Task 4 — Manage reminders in the booking and account screens
 
 **Files** `router.js`, `app.js`, `screens/reminders.js`, `screens/bookings.js`, `screens/journey.js`, `screens/account.js`, `strings.js`, `sw.js` and `server.mjs`.
 
-- [ ] Add the `reminders` sheet route under a booking, connect **Set reminder** on the featured opening card, and add an owner-only cleanup view on Account. Offer 1,440, 10 and 0 minutes, preview the exact local dates and times, mark elapsed choices, and require a future choice or a new check time. Keep shared controls locked for viewers while leaving personal reminder controls enabled.
-- [ ] Show the Google account and primary calendar before enabling Save, then confirm the next reminder only after Calendar acknowledges the write. Add **Open in calendar**, **Edit reminders**, **Remove from calendar**, and missing-event recovery. Keep input on retry, distinguish denied access from offline and retryable errors, and maintain working booking screens with Calendar unavailable.
+- [x] Add the `reminders` sheet route under a booking, connect **Set reminder** on the featured opening card, and add an owner-only cleanup view on Account. Offer 1,440, 10 and 0 minutes, preview the exact local dates and times, mark elapsed choices, and require a future choice or a new check time. Keep shared controls locked for viewers while leaving personal reminder controls enabled.
+- [x] Show the Google account and primary calendar before enabling Save, then confirm the next reminder only after Calendar acknowledges the write. Add **Open in calendar**, **Edit reminders**, **Remove from calendar**, and missing-event recovery. Keep input on retry, distinguish denied access from offline and retryable errors, and maintain working booking screens with Calendar unavailable.
 - [ ] Run browser checks with a viewer and editor. Open the same booking on two accounts, edit one reminder, and verify the other event and offsets are unchanged.
 
 ### Task 5 — Report booking outcomes and verify the release
