@@ -12,6 +12,7 @@ import { isJourney, journeyTitle, myMemberId, travelersOf } from '../travelers.j
 import { FILTERS, bookingIcon, detailLine, filterBookings, kindOf, tileOf } from '../booking-kinds.js';
 import { account } from '../sync.js';
 import { journeySheet, faces } from './journey.js';
+import { deviceZone, nextBookingOpening, openingTimeText } from '../booking-opening.js';
 
 const fileKind = file => file.type?.startsWith('image/') ? 'qr' : 'pdf';
 const linkedStop = (trip, booking) => trip.stops.find(stop => stop.id === booking.stopId);
@@ -71,10 +72,18 @@ export function bookingsView(trip, route) {
   const chips = FILTERS.map(key => `<a class="chip" href="${href('bookings', { tripId: trip.id }, { filter: key === 'all' ? '' : key })}" data-replace
     ${key === filter ? 'aria-current="true"' : ''}>${labels[key]} <span class="count">${counts[key]}</span></a>`).join('');
   const list = filterBookings(trip.bookings, filter).map(item => bookingRow(trip, item, myId)).join('');
+  const next = nextBookingOpening(trip.bookings);
+  const featured = next && filter !== 'booked' ? `<section class="explainer">
+      <h2>${t('bookingOpens')} · ${e(journeyTitle(next) || next.title)}</h2>
+      <p>${e(openingTimeText(next.opensAt, next.opensZone, state.locale))}</p>
+      <p>${e(tf('openingYourTime', { time: openingTimeText(next.opensAt, deviceZone(), state.locale) }))}</p>
+      <a class="pill lime" href="${bookingHref(trip, next)}">${t('viewBooking')}</a>
+    </section>` : '';
   return {
     html: `<div class="page-head"><h1>${t('bookings')}</h1><button type="button" class="pill primary content-edit" data-action="booking" data-id="">+ ${t('bookingSingular')}</button></div>
       <p class="muted subhead">${e(tf('bookedSummary', { booked: counts.booked, total: counts.all }))}  /  ${e(tf('filesSummary', { n: files }))}</p>
       <nav class="chips" aria-label="${t('bookings')}">${chips}</nav>
+      ${featured}
       ${list ? `<ul class="list booking-list">${list}</ul>` : `<p class="empty">${t(trip.bookings.length ? 'none' : 'noBookings')}</p>`}`,
     mount() { loadPinned(trip); }
   };

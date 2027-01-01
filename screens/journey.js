@@ -10,6 +10,7 @@ import { ONE_DAY_KINDS, bookingIcon, kindOf, placeText, tileOf } from '../bookin
 import { account } from '../sync.js';
 import { bandItems, endOf } from '../band.js';
 import { durationText, flightMinutes, zoneLabel } from '../times.js';
+import { deviceZone, openingTimeText } from '../booking-opening.js';
 import { codeFor, isJourney, journeyTitle, myFile, myMemberId, sharedFiles, sheetButtons, travelersOf } from '../travelers.js';
 import { saving } from './stop.js';
 import { fileCard, loadPinned } from './bookings.js';
@@ -100,6 +101,14 @@ export function journeySheet(trip, booking) {
   const mine = myFile(trip, booking, myId);
   const passLabel = booking.kind === 'flight' ? 'yourBoardingPass' : 'yourTicket';
   const rows = [];
+  if (booking.status === 'todo' && booking.opensZone && Number.isFinite(Date.parse(booking.opensAt))) {
+    const venue = openingTimeText(booking.opensAt, booking.opensZone, state.locale);
+    const traveler = openingTimeText(booking.opensAt, deviceZone(), state.locale);
+    const before = dayCount(booking.opensAtLocal?.slice(0, 10), booking.bookingStart);
+    const lead = before > 0 ? `<br>${e(tf(before === 1 ? 'openingBeforeOneDay' : 'openingBeforeDays', { n: before }))}` : '';
+    rows.push(fieldRow(t(Date.parse(booking.opensAt) <= Date.now() ? 'bookingOpenNow' : 'bookingOpens'),
+      `${e(venue)}<br>${e(tf('openingYourTime', { time: traveler }))}${lead}`));
+  }
   if (trip.shared && who.length) {
     rows.push(fieldRow(t('whoOnIt'), e(who.map(nameOf).join(state.locale === 'en' ? ', ' : '、')), faces(trip, who, myId)));
   }
